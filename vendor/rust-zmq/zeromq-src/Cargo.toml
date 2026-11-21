@@ -13,7 +13,7 @@
 [package]
 edition = "2018"
 name = "zeromq-src"
-version = "0.1.10+4.3.2"
+version = "0.1.10+4.3.4"
 authors = ["jean-airoldie <maxence.caron@protonmail.com>"]
 description = "Source code and logic to build ZeroMQ from source\n"
 readme = "README.md"
