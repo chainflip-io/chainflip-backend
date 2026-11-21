@@ -2,6 +2,16 @@
 
 All notable changes included in each Chainflip release will be documented in this file.
 
+## [2.3.9] - 2026-11-21
+
+### Features
+
+- Disable sub-accounts pending redesign ([#7143](https://github.com/chainflip-io/chainflip-backend/issues/7143))
+
+### Chores
+
+- Vendor the engine's zmq dependency and build libzmq 4.3.4
+
 ## [2.3.8] - 2026-11-17
 
 ### Features
