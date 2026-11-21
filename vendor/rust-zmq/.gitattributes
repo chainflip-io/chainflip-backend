@@ -1,0 +1,2 @@
+# Keep the upstream tarball byte-for-byte: no line-ending conversion.
+zeromq-src/vendor/** -text
