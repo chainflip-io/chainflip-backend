@@ -25,6 +25,11 @@
 
     You should have received a copy of the GNU Lesser General Public License
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+    Modified by Chainflip Labs GmbH on 2026-11-21: stop the heartbeat
+    interval timer and PONG replies from writing to an engine that has hit
+    an I/O error (libzmq issues #4364 and #4841). The modified file is
+    distributed under the same license and special exception as above.
 */
 
 #include "precompiled.hpp"
@@ -268,6 +273,16 @@ bool zmq::stream_engine_base_t::in_event_internal ()
     if (_input_stopped) {
         rm_fd (_handle);
         _io_error = true;
+
+        //  The engine now lives on only until restart_input () has pushed
+        //  what is already decoded into the pipe, after which it errors out.
+        //  Nothing can be written in the meantime, so the heartbeat interval
+        //  timer must not fire: its out_event () call would trip the
+        //  !_io_error assertion.
+        if (_has_heartbeat_timer) {
+            cancel_timer (heartbeat_ivl_timer_id);
+            _has_heartbeat_timer = false;
+        }
         return true; // TODO or return false in this case too?
     }
 

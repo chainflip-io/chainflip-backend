@@ -25,6 +25,11 @@
 
     You should have received a copy of the GNU Lesser General Public License
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+    Modified by Chainflip Labs GmbH on 2026-11-21: stop the heartbeat
+    interval timer and PONG replies from writing to an engine that has hit
+    an I/O error (libzmq issues #4364 and #4841). The modified file is
+    distributed under the same license and special exception as above.
 */
 
 #ifndef __ZMQ_STREAM_ENGINE_BASE_HPP_INCLUDED__
@@ -79,6 +84,10 @@ class stream_engine_base_t : public io_object_t, public i_engine
   protected:
     typedef metadata_t::dict_t properties_t;
     bool init_properties (properties_t &properties_);
+
+    //  True once the connection has failed while input was stopped; nothing
+    //  may be written to the engine from then on.
+    bool io_error () const { return _io_error; }
 
     //  Function to handle network disconnections.
     virtual void error (error_reason_t reason_);
