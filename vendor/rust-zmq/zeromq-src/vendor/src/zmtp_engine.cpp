@@ -25,6 +25,11 @@
 
     You should have received a copy of the GNU Lesser General Public License
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+    Modified by Chainflip Labs GmbH on 2026-11-21: stop the heartbeat
+    interval timer and PONG replies from writing to an engine that has hit
+    an I/O error (libzmq issues #4364 and #4841). The modified file is
+    distributed under the same license and special exception as above.
 */
 
 #include "precompiled.hpp"
@@ -546,9 +551,15 @@ int zmq::zmtp_engine_t::process_heartbeat_message (msg_t *msg_)
                     static_cast<uint8_t *> (msg_->data ()) + ping_ttl_len,
                     context_len);
 
-        _next_msg = static_cast<int (stream_engine_base_t::*) (msg_t *)> (
-          &zmtp_engine_t::produce_pong_message);
-        out_event ();
+        //  A PING can still be decoded from restart_input () after the
+        //  connection is already gone (I/O error set while input was
+        //  stopped); the reply cannot be sent, and out_event () must not be
+        //  entered in that state.
+        if (!io_error ()) {
+            _next_msg = static_cast<int (stream_engine_base_t::*) (msg_t *)> (
+              &zmtp_engine_t::produce_pong_message);
+            out_event ();
+        }
     }
 
     return 0;
