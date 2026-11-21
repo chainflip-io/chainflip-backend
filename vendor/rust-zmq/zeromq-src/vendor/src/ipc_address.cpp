@@ -28,26 +28,14 @@
 */
 
 #include "precompiled.hpp"
+#include "compat.hpp"
 #include "ipc_address.hpp"
 
-#if !defined ZMQ_HAVE_WINDOWS && !defined ZMQ_HAVE_OPENVMS                     \
-  && !defined ZMQ_HAVE_VXWORKS
+#if defined ZMQ_HAVE_IPC
 
 #include "err.hpp"
 
 #include <string>
-
-#ifndef HAVE_STRNLEN
-static size_t strnlen (const char *s, size_t len)
-{
-    for (size_t i = 0; i < len; i++) {
-        if (s[i] == '\0')
-            return i + 1;
-    }
-
-    return len;
-}
-#endif
 
 zmq::ipc_address_t::ipc_address_t ()
 {
@@ -86,7 +74,8 @@ int zmq::ipc_address_t::resolve (const char *path_)
     if (path_[0] == '@')
         *_address.sun_path = '\0';
 
-    _addrlen = offsetof (sockaddr_un, sun_path) + path_len;
+    _addrlen =
+      static_cast<socklen_t> (offsetof (sockaddr_un, sun_path) + path_len);
     return 0;
 }
 
