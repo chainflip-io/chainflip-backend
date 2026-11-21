@@ -304,3 +304,8 @@ async fn reconnect_timer_keeps_stale_peer() {
 	context.reconnect_to_peer(&peer_id);
 	assert!(matches!(connection_state(&context, &peer_id), Some(ConnectionState::Stale)));
 }
+
+#[test]
+fn bundled_libzmq_is_at_least_4_3_4() {
+	assert!(zmq::version() >= (4, 3, 4), "unexpected libzmq version: {:?}", zmq::version());
+}
