@@ -25,18 +25,24 @@ Relative to the tag above:
 - `zmq-sys/Cargo.toml`: comment on the `zeromq-src` dependency.
 - The fork's AppVeyor and Travis configuration is not included.
 - `rustfmt.toml` added so that the workspace's `cargo fmt --all` leaves this directory alone.
+- `zmq-sys/build/vendored.rs`: `zeromq-src/vendor` is declared as a build input, so that a change
+  to the libzmq source rebuilds it.
 
 Relative to the libzmq 4.3.4 tarball, four files carry a modification notice in their header:
 
 - `src/stream_engine_base.cpp`: the heartbeat interval timer is cancelled once the engine has
   recorded an I/O error with input stopped.
-- `src/zmtp_engine.cpp`: no PONG is produced in that state.
+- `src/zmtp_engine.cpp`: no PONG is produced in that state. A PING without the TTL that ZMTP 3.1
+  requires is ignored; the `engine-p2p` test `zmtp_ping` covers it. This is the check proposed
+  in [zeromq/libzmq#4944](https://github.com/zeromq/libzmq/pull/4944), which no upstream release
+  includes yet.
 - `src/stream_engine_base.hpp`: protected `io_error ()` accessor used by the above.
 - `src/secure_allocator.hpp`: the allocator used without libsodium declares `rebind` and a
   converting constructor, which current libc++ requires. No change in behaviour.
 
-The first three carry forward the change that `chainflip-v0.9.2+2` made to libzmq 4.3.2's
-`src/stream_engine.cpp`. `tests/heartbeat_io_error.rs` covers it (Linux only).
+Apart from the PING check, the first three carry forward the change that `chainflip-v0.9.2+2`
+made to libzmq 4.3.2's `src/stream_engine.cpp`. `tests/heartbeat_io_error.rs` covers it (Linux
+only).
 
 To review the libzmq changes, unpack the tarball and run
 `diff -ru zeromq-4.3.4 vendor/rust-zmq/zeromq-src/vendor`.
