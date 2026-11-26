@@ -134,7 +134,13 @@ jobs:
         run: |
           BINARY_DIR="./target/${BINARY_SUBDIR}"
           mkdir -p "${BINARY_DIR}"
-          cp "${BINARY_DIR}"/deps/libchainflip_engine_v*.so "${BINARY_DIR}/" || true
+          # The build cache keeps engine libraries from earlier versions, so take only those
+          # the runner links.
+          rm -f "${BINARY_DIR}"/libchainflip_engine_v*.so
+          readelf -d "${BINARY_DIR}/engine-runner" | grep -oE 'libchainflip_engine_v[0-9_]+\.so' | while read -r lib; do
+            cp "${BINARY_DIR}/deps/${lib}" "${BINARY_DIR}/"
+          done
+          ls -la "${BINARY_DIR}"/libchainflip_engine_v*.so
 
       - name: Extract version from binary 🔦
         id: extract-version
