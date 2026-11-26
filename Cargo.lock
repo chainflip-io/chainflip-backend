@@ -3884,7 +3884,6 @@ dependencies = [
  "engine-proc-macros",
  "engine-upgrade-utils",
  "predicates",
- "reqwest",
  "tempfile",
 ]
 

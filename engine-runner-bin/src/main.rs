@@ -15,92 +15,33 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use anyhow::bail;
-use engine_upgrade_utils::{CStrArray, NEW_VERSION, OLD_VERSION};
+use engine_upgrade_utils::{CStrArray, NEW_VERSION};
 
-// Declare the entrypoints into each version of the engine
-mod old {
-	#[engine_proc_macros::link_engine_library_version("2.3.6")]
-	extern "C" {
-		pub fn cfe_entrypoint(
-			c_args: engine_upgrade_utils::CStrArray,
-			start_from: u32,
-		) -> engine_upgrade_utils::ExitStatus;
-	}
+#[engine_proc_macros::link_engine_library_version("2.3.9")]
+extern "C" {
+	fn cfe_entrypoint(
+		c_args: engine_upgrade_utils::CStrArray,
+		start_from: u32,
+	) -> engine_upgrade_utils::ExitStatus;
 }
 
-mod new {
-	#[engine_proc_macros::link_engine_library_version("2.3.9")]
-	extern "C" {
-		fn cfe_entrypoint(
-			c_args: engine_upgrade_utils::CStrArray,
-			start_from: u32,
-		) -> engine_upgrade_utils::ExitStatus;
-	}
-}
-
-fn filter_args_and_run_old(args: Vec<String>) -> anyhow::Result<engine_upgrade_utils::ExitStatus> {
-	let compatible_args = engine_upgrade_utils::args_compatible_with_old(args);
-	let c_str_array = CStrArray::from_rust_strings(&compatible_args)?;
-	Ok(old::cfe_entrypoint(c_str_array, engine_upgrade_utils::NO_START_FROM))
-}
-
-// Define the runner function.
-// 1. Run the new version first - this is so the new version can provide settings that are backwards
-//    compatible with the old settings.
-// 2. If the new version is not yet compatible, run the old version. If it's no longer compatible,
-//    then this runner is too old and needs to be updated.
-// 3. If the old version is no longer compatible, run the new version, as we've just done an
-//    upgrade, making the new version copmatible now.
-// 4. If this new version completes, then we're done. The engine should be upgraded before this is
-//    the case.
+// Engine compatibility with the runtime depends on the major and minor version only, so a runtime
+// that this engine can't run with yet can't be served by an earlier engine of the same minor
+// series either. The runner therefore runs this version's engine only.
 fn main() -> anyhow::Result<()> {
-	let env_args = std::env::args().collect::<Vec<String>>();
+	let exit_status = cfe_entrypoint(
+		CStrArray::from_rust_strings(&std::env::args().collect::<Vec<String>>())?,
+		engine_upgrade_utils::NO_START_FROM,
+	);
 
-	let c_str_array = CStrArray::from_rust_strings(&env_args)?;
-
-	// Attempt to run the new version first
-	let exit_status_new_first =
-		new::cfe_entrypoint(c_str_array.clone(), engine_upgrade_utils::NO_START_FROM);
-
-	println!("The new version has exited with exit status: {:?}", exit_status_new_first);
-
-	match exit_status_new_first.status_code {
-		engine_upgrade_utils::NO_LONGER_COMPATIBLE => {
-			bail!(
-				"You need to update your CFE. The current version of the CFE you are running is not compatible with the latest runtime update."
-			);
-		},
-		engine_upgrade_utils::NOT_YET_COMPATIBLE => {
-			// The new version is not compatible yet, so run the old version
-			println!(
-				"The latest version {NEW_VERSION} is not yet compatible. Running the old version {OLD_VERSION}..."
-			);
-
-			let exit_status_old = filter_args_and_run_old(env_args)?;
-
-			println!("Old version has exited with exit status: {:?}", exit_status_old);
-
-			// Check if we need to switch back to the new version
-			if exit_status_old.status_code == engine_upgrade_utils::NO_LONGER_COMPATIBLE {
-				println!(
-					"Switching to the new version {NEW_VERSION} after the old version {OLD_VERSION} is no longer compatible."
-				);
-				// Attempt to run the new version again
-				let exit_status_new = new::cfe_entrypoint(c_str_array, exit_status_old.at_block);
-				bail!("New version has exited with exit status: {:?}", exit_status_new);
-			} else {
-				bail!(
-					"An error has occurred running the old version with exit status: {:?}",
-					exit_status_old
-				);
-			}
-		},
-		_ => {
-			bail!(
-				"An error has occurred running the new version on first run with exit status: {:?}",
-				exit_status_new_first
-			);
-		},
+	match exit_status.status_code {
+		engine_upgrade_utils::NO_LONGER_COMPATIBLE => bail!(
+			"You need to update your CFE. The current version of the CFE you are running is not compatible with the latest runtime update."
+		),
+		engine_upgrade_utils::NOT_YET_COMPATIBLE => bail!(
+			"Version {NEW_VERSION} is not yet compatible with the runtime. Run the latest CFE release for the current runtime until the runtime is upgraded."
+		),
+		_ => bail!("The engine has exited with exit status: {:?}", exit_status),
 	}
 }
 
@@ -111,13 +52,8 @@ mod tests {
 
 	use super::*;
 
-	// This tests:
-	// 1. We can run by providing all necessary settings via command line.
-	// 2. That args are filtered out correctly before passing them into the old version.
-	// 3. That the old version can run with the filtered args. implying that the settings in the new
-	//    version are backwards compatible.
 	#[test]
-	fn incompatible_args_should_be_filtered_out() {
+	fn all_settings_can_be_provided_as_args() {
 		// create temporary file
 		let tempdir = tempfile::TempDir::new().unwrap();
 		let config_root = tempdir.path();
@@ -200,16 +136,12 @@ mod tests {
 		// There should be no error reading settings error - it will likely error due to no
 		// connection, but settings should be ok since all args are provided in command line args.
 		assert_ne!(
-			new::cfe_entrypoint(
+			cfe_entrypoint(
 				CStrArray::from_rust_strings(&rust_args).unwrap(),
 				engine_upgrade_utils::NO_START_FROM,
 			)
 			.status_code,
 			ERROR_READING_SETTINGS
 		);
-
-		// Here the args should be filtered, so the old version should also not error with a
-		// settings error.
-		assert_ne!(filter_args_and_run_old(rust_args).unwrap().status_code, ERROR_READING_SETTINGS);
 	}
 }
