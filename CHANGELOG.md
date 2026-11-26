@@ -2,6 +2,16 @@
 
 All notable changes included in each Chainflip release will be documented in this file.
 
+## [2.3.10] - 2026-11-25
+
+### Fixes
+
+- Ignore a ZMTP PING without the mandatory TTL in the engine's bundled libzmq
+
+### Chores
+
+- Package only the current engine library with the engine runner
+
 ## [2.3.9] - 2026-11-21
 
 ### Features
