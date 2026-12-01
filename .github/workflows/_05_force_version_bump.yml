@@ -2,6 +2,10 @@
 on:
     workflow_call:
       inputs:
+        source_repository:
+          description: Repository containing the reference release artifacts
+          type: string
+          default: ""
         network-to-check-against:
           required: true
           type: string
@@ -31,6 +35,7 @@ jobs:
         uses: dawidd6/action-download-artifact@eab87c9830c39eff17e5a6eadb20bfb4bc880477 # v27
         with:
           workflow: release-${{ inputs.network-to-check-against }}.yml
+          repo: ${{ inputs.source_repository || github.repository }}
           name: chainflip-backend-bin
           github_token: ${{ secrets.CF_BACKEND_GITHUB_TOKEN }}
           path: latest-release-bins
