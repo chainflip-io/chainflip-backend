@@ -15,6 +15,7 @@ jobs:
     uses: ./.github/workflows/_05_force_version_bump.yml
     secrets: inherit
     with:
+      source_repository: chainflip-io/chainflip-backend
       network-to-check-against: "berghain"
   build:
     needs: [release-checks]
@@ -42,6 +43,7 @@ jobs:
     needs: [build]
     uses: ./.github/workflows/_24_docker.yml
     with:
+      ghcr_repository: chainflip-io/chainflip-backend
       network: "perseverance"
       environment: "production"
       publish_public_images: true
