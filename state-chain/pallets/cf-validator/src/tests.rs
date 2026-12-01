@@ -2571,7 +2571,7 @@ mod operator {
 				vanity()
 			));
 			for delegator in 0..=MAX_EXCEPTIONS_PER_OPERATOR as u64 {
-				DelegationChoice::<Test>::insert(10_000 + delegator, (ALICE, 100u128));
+				ValidatorPallet::set_delegation_choice(&(10_000 + delegator), ALICE, 100u128);
 			}
 
 			assert_noop!(
@@ -2650,6 +2650,73 @@ mod delegation {
 	}
 
 	#[test]
+	fn delegators_by_operator_index_tracks_delegation_choice() {
+		const BID: u128 = 1_000;
+		const OTHER_OPERATOR: u64 = 200;
+		const CHARLIE: u64 = 201;
+
+		let index = || DelegatorsByOperator::<Test>::iter_keys().collect::<BTreeSet<_>>();
+
+		new_test_ext().execute_with(|| {
+			for operator in [BOB, OTHER_OPERATOR] {
+				assert_ok!(ValidatorPallet::register_as_operator(
+					OriginTrait::signed(operator),
+					OPERATOR_SETTINGS,
+					vanity()
+				));
+			}
+			for delegator in [ALICE, CHARLIE] {
+				MockFlip::credit_funds(&delegator, BID);
+			}
+
+			assert_ok!(ValidatorPallet::delegate(
+				OriginTrait::signed(ALICE),
+				BOB,
+				DelegationAmount::Max
+			));
+			assert_ok!(ValidatorPallet::delegate(
+				OriginTrait::signed(CHARLIE),
+				BOB,
+				DelegationAmount::Max
+			));
+			assert_eq!(index(), BTreeSet::from([(BOB, ALICE), (BOB, CHARLIE)]));
+
+			// Switching operator moves the entry.
+			assert_ok!(ValidatorPallet::delegate(
+				OriginTrait::signed(CHARLIE),
+				OTHER_OPERATOR,
+				DelegationAmount::Max
+			));
+			assert_eq!(index(), BTreeSet::from([(BOB, ALICE), (OTHER_OPERATOR, CHARLIE)]));
+
+			// Switching to Deny only allow-lists the operator's own delegators.
+			assert_ok!(ValidatorPallet::update_operator_settings(
+				OriginTrait::signed(BOB),
+				OperatorSettings {
+					fee_bps: OPERATOR_SETTINGS.fee_bps,
+					delegation_acceptance: DelegationAcceptance::Deny,
+				}
+			));
+			assert_eq!(Exceptions::<Test>::get(BOB).into_inner(), BTreeSet::from([ALICE]));
+			assert_eq!(index(), BTreeSet::from([(BOB, ALICE), (OTHER_OPERATOR, CHARLIE)]));
+
+			// Blocking a delegator of a different operator leaves its entry alone.
+			assert_ok!(ValidatorPallet::block_delegator(OriginTrait::signed(BOB), CHARLIE));
+			assert_eq!(index(), BTreeSet::from([(BOB, ALICE), (OTHER_OPERATOR, CHARLIE)]));
+
+			assert_ok!(ValidatorPallet::block_delegator(OriginTrait::signed(BOB), ALICE));
+			assert_eq!(index(), BTreeSet::from([(OTHER_OPERATOR, CHARLIE)]));
+
+			assert_ok!(ValidatorPallet::undelegate(
+				OriginTrait::signed(CHARLIE),
+				DelegationAmount::Max
+			));
+			assert!(index().is_empty());
+			assert_eq!(DelegationChoice::<Test>::iter().count(), 0);
+		});
+	}
+
+	#[test]
 	fn delegating_account_cannot_register_as_validator_or_operator() {
 		const BID: u128 = 1_000;
 		new_test_ext().execute_with(|| {
@@ -2703,8 +2770,8 @@ mod delegation {
 				INDEPENDENT_VALIDATOR
 			)));
 
-			DelegationChoice::<Test>::insert(ALICE, (BOB, BID));
-			DelegationChoice::<Test>::insert(INDEPENDENT_VALIDATOR, (BOB, BID));
+			ValidatorPallet::set_delegation_choice(&ALICE, BOB, BID);
+			ValidatorPallet::set_delegation_choice(&INDEPENDENT_VALIDATOR, BOB, BID);
 
 			let (snapshots, independent_bidders) = ValidatorPallet::build_delegation_snapshots::<
 				<Test as crate::Config>::KeygenQualification,

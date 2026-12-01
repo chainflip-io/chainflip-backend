@@ -118,7 +118,7 @@ mod tests {
 	fn backfills_lp_role_for_unregistered_delegator() {
 		new_test_ext().execute_with(|| {
 			MockFlip::credit_funds(&ALICE, 1_000);
-			DelegationChoice::<Test>::insert(ALICE, (BOB, 1_000));
+			crate::Pallet::<Test>::set_delegation_choice(&ALICE, BOB, 1_000);
 
 			assert!(!is_liquidity_provider(&ALICE));
 
