@@ -1,3 +1,4 @@
+import assert from 'assert';
 import Web3 from 'web3';
 import {
   PublicKey,
@@ -201,6 +202,7 @@ export async function initializeSolanaPrograms(logger: Logger, solKey: string) {
   await signAndSendTxSol(logger, tx);
 
   // Set nonce authority to the new AggKey
+  const nonceTransactions: Transaction[] = [];
   for (const [nonceNumber, prefix] of [
     [solanaNumberOfNonces, ''],
     [solanaNumberOfAdditionalNonces, '-add-nonce'],
@@ -213,16 +215,24 @@ export async function initializeSolanaPrograms(logger: Logger, solKey: string) {
         SystemProgram.programId,
       );
 
-      tx = new Transaction().add(
-        SystemProgram.nonceAuthorize({
-          noncePubkey: new PublicKey(nonceAccountPubKey),
-          authorizedPubkey: whaleKeypair.publicKey,
-          newAuthorizedPubkey: newAggKey,
-        }),
+      nonceTransactions.push(
+        new Transaction().add(
+          SystemProgram.nonceAuthorize({
+            noncePubkey: nonceAccountPubKey,
+            authorizedPubkey: whaleKeypair.publicKey,
+            newAuthorizedPubkey: newAggKey,
+          }),
+        ),
       );
-      await signAndSendTxSol(logger, tx);
     }
   }
+  logger.info(`Updating ${nonceTransactions.length} Solana nonce authorities`);
+  await Promise.all(
+    nonceTransactions.map(async (nonceTx) => {
+      const receipt = await signAndSendTxSol(logger, nonceTx);
+      assert.strictEqual(receipt?.meta?.err, null);
+    }),
+  );
 
   // Set Vault's upgrade authority to upgradeSignerPda and enable token support
   tx = new Transaction().add(
