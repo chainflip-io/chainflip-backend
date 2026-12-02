@@ -22,6 +22,7 @@ mod tests;
 use std::{
 	net::{IpAddr, Ipv4Addr},
 	sync::Arc,
+	time::Duration,
 };
 
 use crate::settings::P2P as P2PSettings;
@@ -41,7 +42,7 @@ use anyhow::Context;
 use futures::{Future, FutureExt, StreamExt};
 use sp_core::H256;
 use tokio::sync::{mpsc::UnboundedSender, oneshot};
-use tracing::{error, info, info_span, Instrument};
+use tracing::{error, info, info_span, warn, Instrument};
 use zeroize::Zeroizing;
 
 use cf_utilities::{read_clean_and_decode_hex_str_file, task_scope::task_scope};
@@ -185,6 +186,45 @@ fn to_engine_transport(transport: cf_primitives::P2pTransport) -> engine_p2p::Tr
 	}
 }
 
+/// How many times to try reading a block's peer events. Skipping the block would lose its
+/// registrations and deregistrations for good, so past this the monitor fails, and the engine
+/// restarts with the peer set read afresh from the State Chain.
+const PEER_EVENT_READ_ATTEMPTS: u32 = 6;
+
+/// How long to wait before the second attempt; each further wait is twice as long.
+const PEER_EVENT_READ_RETRY_DELAY: Duration = Duration::from_secs(1);
+
+async fn read_peer_events<StateChainClient: StorageApi>(
+	state_chain_client: &StateChainClient,
+	block: &engine_sc_client::BlockInfo,
+) -> anyhow::Result<Vec<pallet_cf_cfe_interface::CfeEvent<state_chain_runtime::Runtime>>> {
+	let mut delay = PEER_EVENT_READ_RETRY_DELAY;
+	let mut attempt = 1;
+	loop {
+		match state_chain_client
+			.storage_value::<pallet_cf_cfe_interface::CfeEvents<state_chain_runtime::Runtime>>(
+				block.hash,
+			)
+			.await
+		{
+			Ok(events) => return Ok(events),
+			Err(e) if attempt < PEER_EVENT_READ_ATTEMPTS => {
+				warn!(
+					"Failed to read peer events at block {} ({e}), retrying in {delay:?}",
+					block.number
+				);
+				tokio::time::sleep(delay).await;
+				delay *= 2;
+				attempt += 1;
+			},
+			Err(e) =>
+				return Err(e).with_context(|| {
+					format!("Failed to read peer events at block {}", block.number)
+				}),
+		}
+	}
+}
+
 /// Monitors the State Chain for peer registration events and sends them to the P2P client.
 /// This is done separate to the SC Observer because we do not want to process events in the initial
 /// block.
@@ -206,33 +246,26 @@ where
 	loop {
 		match sc_block_stream.next().await {
 			Some(current_block) => {
-				if let Ok(events) = state_chain_client
-					.storage_value::<pallet_cf_cfe_interface::CfeEvents<Runtime>>(
-						current_block.hash,
-					)
-					.await
-				{
-					for event in events {
-						match event {
-							CfeEvent::PeerIdRegistered { account_id, pubkey, port, ip } => {
-								peer_update_sender
-									.send(PeerUpdate::Registered(PeerInfo::new(
-										account_id,
-										pubkey,
-										ip.into(),
-										port,
-									)))
-									.unwrap();
-							},
-							CfeEvent::PeerIdDeregistered { account_id, pubkey } => {
-								peer_update_sender
-									.send(PeerUpdate::Deregistered(account_id, pubkey))
-									.unwrap();
-							},
-							_ => {
-								// We only care about peer registration events
-							},
-						}
+				for event in read_peer_events(&*state_chain_client, &current_block).await? {
+					match event {
+						CfeEvent::PeerIdRegistered { account_id, pubkey, port, ip } => {
+							peer_update_sender
+								.send(PeerUpdate::Registered(PeerInfo::new(
+									account_id,
+									pubkey,
+									ip.into(),
+									port,
+								)))
+								.unwrap();
+						},
+						CfeEvent::PeerIdDeregistered { account_id, pubkey } => {
+							peer_update_sender
+								.send(PeerUpdate::Deregistered(account_id, pubkey))
+								.unwrap();
+						},
+						_ => {
+							// We only care about peer registration events
+						},
 					}
 				}
 
@@ -294,42 +327,57 @@ mod unit_tests {
 
 	/// What the State Chain reports at one block; `None` is a failed read.
 	struct BlockState {
-		events: Option<Vec<CfeEvent<Runtime>>>,
+		/// The result of each attempt to read the block's peer events. The monitor only reads
+		/// the transport once it has the events.
+		event_reads: Vec<Option<Vec<CfeEvent<Runtime>>>>,
 		transport: Option<P2pTransport>,
 	}
 
-	/// Run the monitor over consecutive blocks, returning the peer updates and transport
-	/// switches it sent.
-	async fn monitor(
-		initial_transport: P2pTransport,
-		blocks: Vec<BlockState>,
-	) -> (Vec<PeerUpdate>, Vec<engine_p2p::Transport>) {
+	impl BlockState {
+		fn new(events: Vec<CfeEvent<Runtime>>, transport: Option<P2pTransport>) -> Self {
+			BlockState { event_reads: vec![Some(events)], transport }
+		}
+	}
+
+	struct MonitorOutcome {
+		result: anyhow::Result<()>,
+		peer_updates: Vec<PeerUpdate>,
+		restarts: Vec<engine_p2p::Transport>,
+	}
+
+	/// Run the monitor over consecutive blocks, returning how it ended and the peer updates and
+	/// transport switches it sent.
+	async fn monitor(initial_transport: P2pTransport, blocks: Vec<BlockState>) -> MonitorOutcome {
 		let mut state_chain_client = MockStateChainClient::new();
 		let block_infos: Vec<_> = (1..=blocks.len() as u32).map(block).collect();
-		for (info, BlockState { events, transport }) in block_infos.iter().zip(blocks) {
-			state_chain_client
-				.expect_storage_value::<CfeEvents<Runtime>>()
-				.with(eq(info.hash))
-				.once()
-				.return_once(move |_| events.ok_or_else(unavailable));
-			state_chain_client
-				.expect_storage_value::<P2pTransportValue<Runtime>>()
-				.with(eq(info.hash))
-				.once()
-				.return_once(move |_| transport.ok_or_else(unavailable));
+		for (info, BlockState { event_reads, transport }) in block_infos.iter().zip(blocks) {
+			let events_read = event_reads.last().is_some_and(Option::is_some);
+			for events in event_reads {
+				state_chain_client
+					.expect_storage_value::<CfeEvents<Runtime>>()
+					.with(eq(info.hash))
+					.once()
+					.return_once(move |_| events.ok_or_else(unavailable));
+			}
+			if events_read {
+				state_chain_client
+					.expect_storage_value::<P2pTransportValue<Runtime>>()
+					.with(eq(info.hash))
+					.once()
+					.return_once(move |_| transport.ok_or_else(unavailable));
+			}
 		}
 
 		let (peer_update_sender, mut peer_update_receiver) = tokio::sync::mpsc::unbounded_channel();
 		let (restart_sender, mut restart_receiver) = tokio::sync::mpsc::unbounded_channel();
-		monitor_p2p_registration_events(
+		let result = monitor_p2p_registration_events(
 			Arc::new(state_chain_client),
 			StateChainStream::new(tokio_stream::iter(block_infos).make_cached(block(0))),
 			peer_update_sender,
 			restart_sender,
 			initial_transport,
 		)
-		.await
-		.unwrap();
+		.await;
 
 		let mut peer_updates = Vec::new();
 		while let Ok(update) = peer_update_receiver.try_recv() {
@@ -339,66 +387,109 @@ mod unit_tests {
 		while let Ok(transport) = restart_receiver.try_recv() {
 			restarts.push(transport);
 		}
-		(peer_updates, restarts)
+		MonitorOutcome { result, peer_updates, restarts }
+	}
+
+	fn registration(account: &AccountId) -> CfeEvent<Runtime> {
+		CfeEvent::<Runtime>::PeerIdRegistered {
+			account_id: account.clone(),
+			pubkey: ed25519::Public::from([2; 32]),
+			port: 8078,
+			ip: std::net::Ipv4Addr::new(1, 2, 3, 4).to_ipv6_mapped().into(),
+		}
+	}
+
+	fn registered(account: &AccountId) -> PeerUpdate {
+		PeerUpdate::Registered(PeerInfo::new(
+			account.clone(),
+			ed25519::Public::from([2; 32]),
+			std::net::Ipv4Addr::new(1, 2, 3, 4).to_ipv6_mapped(),
+			8078,
+		))
 	}
 
 	#[tokio::test]
 	async fn forwards_peer_registration_events() {
 		let account = AccountId::new([1; 32]);
 		let pubkey = ed25519::Public::from([2; 32]);
-		let ip = std::net::Ipv4Addr::new(1, 2, 3, 4).to_ipv6_mapped();
 
-		let (peer_updates, restarts) = monitor(
+		let outcome = monitor(
 			P2pTransport::Zmq,
 			vec![
-				BlockState {
-					events: Some(vec![CfeEvent::<Runtime>::PeerIdRegistered {
+				BlockState::new(vec![registration(&account)], Some(P2pTransport::Zmq)),
+				BlockState::new(
+					vec![CfeEvent::<Runtime>::PeerIdDeregistered {
 						account_id: account.clone(),
 						pubkey,
-						port: 8078,
-						ip: ip.into(),
-					}]),
-					transport: Some(P2pTransport::Zmq),
-				},
-				// A failed read skips that block's events.
-				BlockState { events: None, transport: Some(P2pTransport::Zmq) },
-				BlockState {
-					events: Some(vec![CfeEvent::<Runtime>::PeerIdDeregistered {
-						account_id: account.clone(),
-						pubkey,
-					}]),
-					transport: Some(P2pTransport::Zmq),
-				},
+					}],
+					Some(P2pTransport::Zmq),
+				),
 			],
 		)
 		.await;
 
+		outcome.result.unwrap();
 		assert_eq!(
-			peer_updates,
-			vec![
-				PeerUpdate::Registered(PeerInfo::new(account.clone(), pubkey, ip, 8078)),
-				PeerUpdate::Deregistered(account, pubkey),
-			]
+			outcome.peer_updates,
+			vec![registered(&account), PeerUpdate::Deregistered(account, pubkey)]
 		);
-		assert_eq!(restarts, vec![]);
+		assert_eq!(outcome.restarts, vec![]);
+	}
+
+	#[tokio::test(start_paused = true)]
+	async fn a_failed_peer_event_read_is_retried() {
+		let account = AccountId::new([1; 32]);
+
+		let outcome = monitor(
+			P2pTransport::Zmq,
+			vec![BlockState {
+				event_reads: vec![None, None, Some(vec![registration(&account)])],
+				transport: Some(P2pTransport::Zmq),
+			}],
+		)
+		.await;
+
+		outcome.result.unwrap();
+		assert_eq!(outcome.peer_updates, vec![registered(&account)]);
+	}
+
+	/// Rather than skip a block whose events it can't read, the monitor fails, so the engine
+	/// restarts with the peer set read afresh.
+	#[tokio::test(start_paused = true)]
+	async fn the_monitor_fails_rather_than_skip_a_block() {
+		let outcome = monitor(
+			P2pTransport::Zmq,
+			vec![
+				BlockState {
+					event_reads: (0..PEER_EVENT_READ_ATTEMPTS).map(|_| None).collect(),
+					transport: Some(P2pTransport::Zmq),
+				},
+				BlockState { event_reads: vec![], transport: None },
+			],
+		)
+		.await;
+
+		assert!(outcome.result.is_err());
+		assert_eq!(outcome.peer_updates, vec![]);
 	}
 
 	#[tokio::test]
 	async fn signals_each_transport_change_once() {
-		let (_, restarts) = monitor(
+		let outcome = monitor(
 			P2pTransport::Zmq,
 			vec![
-				BlockState { events: Some(vec![]), transport: Some(P2pTransport::Quic) },
+				BlockState::new(vec![], Some(P2pTransport::Quic)),
 				// Unchanged.
-				BlockState { events: Some(vec![]), transport: Some(P2pTransport::Quic) },
+				BlockState::new(vec![], Some(P2pTransport::Quic)),
 				// A failed read is not a change.
-				BlockState { events: Some(vec![]), transport: None },
-				BlockState { events: Some(vec![]), transport: Some(P2pTransport::Zmq) },
+				BlockState::new(vec![], None),
+				BlockState::new(vec![], Some(P2pTransport::Zmq)),
 			],
 		)
 		.await;
 
-		assert_eq!(restarts, vec![engine_p2p::Transport::Quic, engine_p2p::Transport::Zmq]);
+		outcome.result.unwrap();
+		assert_eq!(outcome.restarts, vec![engine_p2p::Transport::Quic, engine_p2p::Transport::Zmq]);
 	}
 
 	async fn start_error(ip_address: IpAddr, allow_local_ip: bool) -> String {
