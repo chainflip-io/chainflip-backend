@@ -4444,6 +4444,7 @@ dependencies = [
  "futures",
  "hex",
  "num-traits",
+ "proptest",
  "quinn",
  "rand 0.8.5",
  "rcgen 0.13.2",

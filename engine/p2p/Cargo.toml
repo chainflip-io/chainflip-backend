@@ -55,3 +55,7 @@ sp-core = { workspace = true, default-features = true }
 cf-utilities = { workspace = true, default-features = true, features = [
 	"test-utils",
 ] }
+proptest = { workspace = true, features = ["std"] }
+
+[features]
+slow-tests = []

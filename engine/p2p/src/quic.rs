@@ -22,6 +22,8 @@
 mod auth;
 mod cert;
 mod connection;
+#[cfg(test)]
+mod tests;
 
 use std::{
 	cell::Cell,
