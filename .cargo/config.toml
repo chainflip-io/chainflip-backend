@@ -107,6 +107,7 @@ tree --no-default-features --depth 1 --edges=features,normal
 # - RUSTSEC-2026-0505, RUSTSEC-2026-0511, RUSTSEC-2026-0512, RUSTSEC-2026-0514, RUSTSEC-2026-0530, RUSTSEC-2026-0531, RUSTSEC-2026-0550, RUSTSEC-2026-0551: hickory-proto/hickory-resolver DNSSEC validation flaws. Same pinned version as above, fixed only in hickory-net 0.26.2. Validation needs hickory's `dnssec-*` features, which nothing enables, so it isn't compiled.
 # - RUSTSEC-2026-0525: libp2p-quic remote panic when a peer certificate expires during the handshake. Fixed in 0.13.1; 0.11.1 is locked through libp2p 0.54's optional `quic` feature, which nothing enables, so it isn't compiled.
 # - RUSTSEC-2026-0543: chrono is unmaintained, not a security issue. Used directly by the engine and custom-rpc, and transitively by substrate (`sc-cli`, `sc-tracing`, `sc-telemetry`) and ethers.
+# - RUSTSEC-2026-0620: curve25519-dalek AVX-512 backend miscomputes scalar multiplication on attacker-chosen points. Fixed only in 5.1.0. 4.1.3 selects that backend at runtime when built with nightly, so the x86_64 rustflags below force the `serial` backend. 2.1.3 (`sol-prim`) only enables `u64_backend`, which is unaffected.
 
 #
 cf-audit = '''
@@ -199,7 +200,14 @@ audit -D unmaintained -D unsound
 	--ignore RUSTSEC-2026-0543
 	--ignore RUSTSEC-2026-0550
 	--ignore RUSTSEC-2026-0551
+	--ignore RUSTSEC-2026-0620
 '''
 
 [build]
 rustflags = ["--cfg", "tokio_unstable"]
+
+# curve25519-dalek 4.x picks its AVX-512 backend at runtime when built with nightly, and that backend is
+# affected by RUSTSEC-2026-0620. Target rustflags replace `build.rustflags`, so `tokio_unstable` is repeated.
+# Scoped to x86_64 (the only arch with that backend) so the wasm runtime build is unchanged.
+[target.'cfg(target_arch = "x86_64")']
+rustflags = ["--cfg", "tokio_unstable", "--cfg", 'curve25519_dalek_backend="serial"']
