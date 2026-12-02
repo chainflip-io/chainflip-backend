@@ -39,7 +39,7 @@ use anyhow::Context;
 use futures::{Future, FutureExt, StreamExt};
 use sp_core::H256;
 use tokio::sync::{mpsc::UnboundedSender, oneshot};
-use tracing::{error, info_span, Instrument};
+use tracing::{error, info, info_span, Instrument};
 use zeroize::Zeroizing;
 
 use cf_utilities::{read_clean_and_decode_hex_str_file, task_scope::task_scope};
@@ -91,11 +91,27 @@ where
 
 	let (peer_update_sender, peer_update_receiver) = tokio::sync::mpsc::unbounded_channel();
 
+	// Carries the newly-selected transport from the monitor to the supervisor when governance
+	// changes the network-wide transport, so it can be restarted in-process.
+	let (transport_restart_sender, transport_restart_receiver) =
+		tokio::sync::mpsc::unbounded_channel();
+
 	let (p2p_ready_sender, p2p_ready_receiver) = oneshot::channel();
 
 	// Create multisig channels with topic muxer
 	let (multisig_channels, muxer_future) =
 		MultisigChannels::new(incoming_message_receiver, outgoing_message_sender);
+
+	// Read the network-wide P2P transport selection from the State Chain. If it later
+	// changes, the monitor task below has the supervisor switch to the new transport
+	// in-process, keeping the whole validator set on a single (wire-incompatible) transport.
+	let initial_transport = state_chain_client
+		.storage_value::<pallet_cf_environment::P2pTransportValue<state_chain_runtime::Runtime>>(
+			initial_block_hash,
+		)
+		.await
+		.context("Failed to read the P2P transport setting from the State Chain")?;
+	info!("P2P transport selected by the State Chain: {initial_transport}");
 
 	let fut = task_scope(move |scope| {
 		async move {
@@ -114,14 +130,20 @@ where
 
 					p2p_ready_sender.send(()).unwrap();
 
-					engine_p2p::zmq::start(
+					// The supervisor owns the muxer-facing channels and (re)starts the
+					// transport in-process whenever the monitor signals a change, so a
+					// transport switch does not disturb the muxer or the multisig ceremonies
+					// above it.
+					engine_p2p::supervisor::run_transport_supervisor(
+						to_engine_transport(initial_transport),
 						node_key,
 						settings.port,
-						current_peers,
 						our_account_id,
+						current_peers,
 						incoming_message_sender,
 						outgoing_message_receiver,
 						peer_update_receiver,
+						transport_restart_receiver,
 					)
 					.await?;
 
@@ -139,9 +161,10 @@ where
 					state_chain_client,
 					sc_block_stream,
 					peer_update_sender,
+					transport_restart_sender,
+					initial_transport,
 				)
-				.await;
-				Ok(())
+				.await
 			});
 
 			Ok(())
@@ -152,6 +175,14 @@ where
 	Ok((multisig_channels, p2p_ready_receiver, fut))
 }
 
+/// Maps the on-chain transport selection to the engine's transport enum.
+fn to_engine_transport(transport: cf_primitives::P2pTransport) -> engine_p2p::Transport {
+	match transport {
+		cf_primitives::P2pTransport::Zmq => engine_p2p::Transport::Zmq,
+		cf_primitives::P2pTransport::Quic => engine_p2p::Transport::Quic,
+	}
+}
+
 /// Monitors the State Chain for peer registration events and sends them to the P2P client.
 /// This is done separate to the SC Observer because we do not want to process events in the initial
 /// block.
@@ -159,12 +190,16 @@ async fn monitor_p2p_registration_events<StateChainClient, BlockStream: StreamAp
 	state_chain_client: Arc<StateChainClient>,
 	sc_block_stream: BlockStream,
 	peer_update_sender: UnboundedSender<PeerUpdate>,
-) where
+	transport_restart_sender: UnboundedSender<engine_p2p::Transport>,
+	initial_transport: cf_primitives::P2pTransport,
+) -> anyhow::Result<()>
+where
 	StateChainClient: StorageApi + 'static + Send + Sync,
 {
 	use state_chain_runtime::Runtime;
 	type CfeEvent = pallet_cf_cfe_interface::CfeEvent<Runtime>;
 
+	let mut current_transport = initial_transport;
 	let mut sc_block_stream = Box::pin(sc_block_stream);
 	loop {
 		match sc_block_stream.next().await {
@@ -198,11 +233,201 @@ async fn monitor_p2p_registration_events<StateChainClient, BlockStream: StreamAp
 						}
 					}
 				}
+
+				// If governance has changed the network-wide transport, ask the supervisor to
+				// restart the transport in-process on the new selection. We only act on a
+				// confirmed change; a transient read error leaves the current transport running.
+				if let Ok(on_chain_transport) = state_chain_client
+					.storage_value::<pallet_cf_environment::P2pTransportValue<Runtime>>(
+						current_block.hash,
+					)
+					.await
+				{
+					if on_chain_transport != current_transport {
+						info!(
+							"P2P transport changed from {current_transport} to {on_chain_transport}; \
+							 restarting the transport in-process"
+						);
+						// If the supervisor has gone away the engine is already shutting down,
+						// so a send error here is benign.
+						let _ =
+							transport_restart_sender.send(to_engine_transport(on_chain_transport));
+						current_transport = on_chain_transport;
+					}
+				}
 			},
 			None => {
 				error!("Exiting as State Chain block stream ended");
 				break
 			},
 		}
+	}
+	Ok(())
+}
+
+#[cfg(test)]
+mod unit_tests {
+	use super::*;
+	use cf_primitives::P2pTransport;
+	use cf_utilities::cached_stream::MakeCachedStream;
+	use engine_sc_client::{mocks::MockStateChainClient, stream_api::StateChainStream, BlockInfo};
+	use jsonrpsee::core::ClientError;
+	use mockall::predicate::eq;
+	use pallet_cf_cfe_interface::{CfeEvent, CfeEvents};
+	use pallet_cf_environment::P2pTransportValue;
+	use sp_core::ed25519;
+	use state_chain_runtime::{AccountId, Runtime};
+
+	fn block(number: u32) -> BlockInfo {
+		BlockInfo {
+			number,
+			parent_hash: H256::from_low_u64_le(number.saturating_sub(1).into()),
+			hash: H256::from_low_u64_le(number.into()),
+		}
+	}
+
+	fn unavailable() -> ClientError {
+		ClientError::Custom("unavailable".into())
+	}
+
+	/// What the State Chain reports at one block; `None` is a failed read.
+	struct BlockState {
+		events: Option<Vec<CfeEvent<Runtime>>>,
+		transport: Option<P2pTransport>,
+	}
+
+	/// Run the monitor over consecutive blocks, returning the peer updates and transport
+	/// switches it sent.
+	async fn monitor(
+		initial_transport: P2pTransport,
+		blocks: Vec<BlockState>,
+	) -> (Vec<PeerUpdate>, Vec<engine_p2p::Transport>) {
+		let mut state_chain_client = MockStateChainClient::new();
+		let block_infos: Vec<_> = (1..=blocks.len() as u32).map(block).collect();
+		for (info, BlockState { events, transport }) in block_infos.iter().zip(blocks) {
+			state_chain_client
+				.expect_storage_value::<CfeEvents<Runtime>>()
+				.with(eq(info.hash))
+				.once()
+				.return_once(move |_| events.ok_or_else(unavailable));
+			state_chain_client
+				.expect_storage_value::<P2pTransportValue<Runtime>>()
+				.with(eq(info.hash))
+				.once()
+				.return_once(move |_| transport.ok_or_else(unavailable));
+		}
+
+		let (peer_update_sender, mut peer_update_receiver) = tokio::sync::mpsc::unbounded_channel();
+		let (restart_sender, mut restart_receiver) = tokio::sync::mpsc::unbounded_channel();
+		monitor_p2p_registration_events(
+			Arc::new(state_chain_client),
+			StateChainStream::new(tokio_stream::iter(block_infos).make_cached(block(0))),
+			peer_update_sender,
+			restart_sender,
+			initial_transport,
+		)
+		.await
+		.unwrap();
+
+		let mut peer_updates = Vec::new();
+		while let Ok(update) = peer_update_receiver.try_recv() {
+			peer_updates.push(update);
+		}
+		let mut restarts = Vec::new();
+		while let Ok(transport) = restart_receiver.try_recv() {
+			restarts.push(transport);
+		}
+		(peer_updates, restarts)
+	}
+
+	#[tokio::test]
+	async fn forwards_peer_registration_events() {
+		let account = AccountId::new([1; 32]);
+		let pubkey = ed25519::Public::from([2; 32]);
+		let ip = std::net::Ipv4Addr::new(1, 2, 3, 4).to_ipv6_mapped();
+
+		let (peer_updates, restarts) = monitor(
+			P2pTransport::Zmq,
+			vec![
+				BlockState {
+					events: Some(vec![CfeEvent::<Runtime>::PeerIdRegistered {
+						account_id: account.clone(),
+						pubkey,
+						port: 8078,
+						ip: ip.into(),
+					}]),
+					transport: Some(P2pTransport::Zmq),
+				},
+				// A failed read skips that block's events.
+				BlockState { events: None, transport: Some(P2pTransport::Zmq) },
+				BlockState {
+					events: Some(vec![CfeEvent::<Runtime>::PeerIdDeregistered {
+						account_id: account.clone(),
+						pubkey,
+					}]),
+					transport: Some(P2pTransport::Zmq),
+				},
+			],
+		)
+		.await;
+
+		assert_eq!(
+			peer_updates,
+			vec![
+				PeerUpdate::Registered(PeerInfo::new(account.clone(), pubkey, ip, 8078)),
+				PeerUpdate::Deregistered(account, pubkey),
+			]
+		);
+		assert_eq!(restarts, vec![]);
+	}
+
+	#[tokio::test]
+	async fn signals_each_transport_change_once() {
+		let (_, restarts) = monitor(
+			P2pTransport::Zmq,
+			vec![
+				BlockState { events: Some(vec![]), transport: Some(P2pTransport::Quic) },
+				// Unchanged.
+				BlockState { events: Some(vec![]), transport: Some(P2pTransport::Quic) },
+				// A failed read is not a change.
+				BlockState { events: Some(vec![]), transport: None },
+				BlockState { events: Some(vec![]), transport: Some(P2pTransport::Zmq) },
+			],
+		)
+		.await;
+
+		assert_eq!(restarts, vec![engine_p2p::Transport::Quic, engine_p2p::Transport::Zmq]);
+	}
+
+	async fn start_error(ip_address: IpAddr, allow_local_ip: bool) -> String {
+		let settings = P2PSettings {
+			node_key_file: "/does/not/exist".into(),
+			ip_address,
+			port: 8078,
+			allow_local_ip,
+		};
+		match start(
+			Arc::new(MockStateChainClient::new()),
+			StateChainStream::new(tokio_stream::iter([]).make_cached(block(0))),
+			settings,
+			block(0).hash,
+		)
+		.await
+		{
+			Ok(_) => panic!("start should have failed"),
+			Err(e) => e.to_string(),
+		}
+	}
+
+	#[tokio::test]
+	async fn start_rejects_an_unusable_ip_address() {
+		assert!(start_error(IpAddr::V4(Ipv4Addr::UNSPECIFIED), true).await.contains("valid IP"));
+		assert!(start_error(IpAddr::V4(Ipv4Addr::new(10, 0, 0, 1)), false)
+			.await
+			.contains("not globally routable"));
+		// A local address is accepted when allowed, so start gets as far as the node key.
+		assert!(start_error(IpAddr::V4(Ipv4Addr::new(10, 0, 0, 1)), true)
+			.await
+			.contains("Node Key"));
 	}
 }
