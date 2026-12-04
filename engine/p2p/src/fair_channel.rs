@@ -66,6 +66,24 @@ pub struct FairSender<K, T> {
 	per_peer_capacity: usize,
 }
 
+// Not derived, as that would require `K: Clone` and `T: Clone`.
+impl<K, T> Clone for FairSender<K, T> {
+	fn clone(&self) -> Self {
+		FairSender {
+			sender: self.sender.clone(),
+			counts: self.counts.clone(),
+			per_peer_capacity: self.per_peer_capacity,
+		}
+	}
+}
+
+impl<K, T> FairSender<K, T> {
+	/// Whether the receiving end has been dropped.
+	pub fn is_closed(&self) -> bool {
+		self.sender.is_closed()
+	}
+}
+
 impl<K: Eq + Hash + Clone, T> FairSender<K, T> {
 	/// Send a message attributed to peer `key`, or drop it (returning an error)
 	/// if that peer already has `per_peer_capacity` messages in flight. Never
@@ -129,6 +147,26 @@ impl<K: Eq + Hash, T> FairReceiver<K, T> {
 			}
 		}
 		Some((key, value))
+	}
+}
+
+#[cfg(test)]
+pub(crate) mod testing {
+	use super::*;
+
+	pub async fn recv_with_custom_timeout<K: Eq + Hash, T>(
+		receiver: &mut FairReceiver<K, T>,
+		timeout: std::time::Duration,
+	) -> Option<(K, T)> {
+		tokio::time::timeout(timeout, receiver.recv()).await.ok()?
+	}
+
+	pub async fn expect_recv_with_timeout<K: Eq + Hash, T>(
+		receiver: &mut FairReceiver<K, T>,
+	) -> (K, T) {
+		recv_with_custom_timeout(receiver, std::time::Duration::from_secs(10))
+			.await
+			.expect("Timeout waiting for message")
 	}
 }
 

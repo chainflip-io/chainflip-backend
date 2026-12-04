@@ -20,9 +20,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use tracing::{info, warn};
 
-use cf_primitives::AccountId;
-
-use crate::zmq::{PeerInfo, PeerUpdate};
+use crate::{
+	message::AccountId,
+	peer::{PeerInfo, PeerUpdate},
+};
 
 /// A change to the peers a transport exchanges messages with.
 #[derive(Debug, Clone, PartialEq, Eq)]

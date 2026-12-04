@@ -14,6 +14,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
+pub mod multisig_adapter;
 mod peer_info_submitter;
 #[cfg(test)]
 mod tests;
@@ -33,15 +34,11 @@ use engine_sc_client::{
 	stream_api::{StreamApi, FINALIZED},
 };
 
-use engine_p2p::{
-	admission::{PeerChange, PeerSet},
-	zmq::{PeerInfo, PeerUpdate},
-	MultisigMessageReceiver, MultisigMessageSender,
-};
+pub use engine_p2p::{PeerChange, PeerInfo, PeerSet, PeerUpdate};
+
+pub use multisig_adapter::{MultisigChannels, MultisigMessageReceiver, MultisigMessageSender};
 
 use anyhow::Context;
-use cf_chains::{btc::BitcoinCrypto, dot::PolkadotCrypto, evm::EvmCrypto, sol::SolanaCrypto};
-use engine_p2p::muxer::P2PMuxer;
 use futures::{Future, FutureExt, StreamExt};
 use pallet_cf_validator::{
 	AccountPeerMapping, CurrentRotationPhase, HistoricalAuthorities, RotationPhase,
@@ -56,6 +53,7 @@ use tracing::{error, info_span, warn, Instrument};
 use zeroize::Zeroizing;
 
 use cf_utilities::{read_clean_and_decode_hex_str_file, task_scope::task_scope};
+use engine_p2p::fair_channel::fair_channel;
 
 pub async fn start<StateChainClient, BlockStream: StreamApi<FINALIZED>>(
 	state_chain_client: Arc<StateChainClient>,
@@ -63,14 +61,7 @@ pub async fn start<StateChainClient, BlockStream: StreamApi<FINALIZED>>(
 	settings: P2PSettings,
 	initial_block_hash: H256,
 ) -> anyhow::Result<(
-	MultisigMessageSender<EvmCrypto>,
-	MultisigMessageReceiver<EvmCrypto>,
-	MultisigMessageSender<PolkadotCrypto>,
-	MultisigMessageReceiver<PolkadotCrypto>,
-	MultisigMessageSender<BitcoinCrypto>,
-	MultisigMessageReceiver<BitcoinCrypto>,
-	MultisigMessageSender<SolanaCrypto>,
-	MultisigMessageReceiver<SolanaCrypto>,
+	MultisigChannels,
 	oneshot::Receiver<()>,
 	impl Future<Output = anyhow::Result<()>>,
 )>
@@ -108,7 +99,7 @@ where
 	let admitted_peers = peers.admitted().cloned().collect();
 
 	let (incoming_message_sender, incoming_message_receiver) =
-		engine_p2p::fair_channel::fair_channel(engine_p2p::zmq::INCOMING_MESSAGE_PER_PEER_LIMIT);
+		fair_channel(engine_p2p::INCOMING_MESSAGE_PER_PEER_LIMIT);
 
 	let (outgoing_message_sender, outgoing_message_receiver) =
 		tokio::sync::mpsc::unbounded_channel();
@@ -118,17 +109,9 @@ where
 
 	let (p2p_ready_sender, p2p_ready_receiver) = oneshot::channel();
 
-	let (
-		eth_outgoing_sender,
-		eth_incoming_receiver,
-		dot_outgoing_sender,
-		dot_incoming_receiver,
-		btc_outgoing_sender,
-		btc_incoming_receiver,
-		sol_outgoing_sender,
-		sol_incoming_receiver,
-		muxer_future,
-	) = P2PMuxer::start(incoming_message_receiver, outgoing_message_sender);
+	// Create multisig channels with topic muxer
+	let (multisig_channels, muxer_future) =
+		MultisigChannels::new(incoming_message_receiver, outgoing_message_sender);
 
 	let fut = task_scope(move |scope| {
 		async move {
@@ -182,18 +165,7 @@ where
 		.boxed()
 	});
 
-	Ok((
-		eth_outgoing_sender,
-		eth_incoming_receiver,
-		dot_outgoing_sender,
-		dot_incoming_receiver,
-		btc_outgoing_sender,
-		btc_incoming_receiver,
-		sol_outgoing_sender,
-		sol_incoming_receiver,
-		p2p_ready_receiver,
-		fut,
-	))
+	Ok((multisig_channels, p2p_ready_receiver, fut))
 }
 
 /// Turns what the State Chain tells us about peers into the admissions and evictions the transport
