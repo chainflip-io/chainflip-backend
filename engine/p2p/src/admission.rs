@@ -22,7 +22,7 @@ use tracing::{info, warn};
 
 use cf_primitives::AccountId;
 
-use crate::core::{PeerInfo, PeerUpdate};
+use crate::zmq::{PeerInfo, PeerUpdate};
 
 /// A change to the peers a transport exchanges messages with.
 #[derive(Debug, Clone, PartialEq, Eq)]

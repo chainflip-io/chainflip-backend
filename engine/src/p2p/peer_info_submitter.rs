@@ -25,7 +25,7 @@ use cf_utilities::Port;
 use codec::Encode;
 use tracing::info;
 
-use engine_p2p::core::PeerInfo;
+use engine_p2p::zmq::PeerInfo;
 
 use engine_sc_client::{
 	chain_api::ChainApi,
