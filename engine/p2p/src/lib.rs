@@ -14,28 +14,59 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-use std::marker::PhantomData;
+//! Generic P2P networking layer.
+//!
+//! This crate provides protocol-agnostic peer-to-peer messaging infrastructure.
+//! It handles:
+//! - Peer discovery and connection management
+//! - Encrypted communication using X25519 (ZMQ CURVE)
+//!
+//! Payloads are opaque: framing and routing them for multisig is the engine's job.
 
-use cf_chains::ChainCrypto;
-use cf_primitives::AccountId;
-use multisig::p2p::{OutgoingMultisigStageMessages, VersionedCeremonyMessage};
 use sp_core::ed25519;
-use tokio::sync::mpsc::{Receiver, UnboundedSender};
 
-use crate::zmq::{ed25519_secret_key_to_x25519_secret_key, X25519KeyPair};
-
-pub mod admission;
-pub mod fair_channel;
-pub mod muxer;
+// Transport modules
 pub mod zmq;
 
-type EdPublicKey = ed25519::Public;
-type XPublicKey = x25519_dalek::PublicKey;
+// Shared modules
+pub mod admission;
+pub mod fair_channel;
+pub mod message;
+pub mod peer;
+
+// Re-export commonly used types
+pub use admission::{PeerChange, PeerSet};
+pub use fair_channel::{FairReceiver, FairSender};
+pub use message::{AccountId, OutgoingMessage};
+pub use peer::{PeerInfo, PeerUpdate};
+
+/// Per-peer in-flight message limit for the incoming-path channels between the
+/// listening thread, the control loop and the muxer. These stages have fast
+/// consumers and stay near-empty in normal operation (~1 message per peer), so
+/// this allowance comfortably absorbs bursts from concurrent ceremonies while
+/// ensuring a single flooding peer can only ever fill its own slots and never
+/// crowd out honest peers. Messages over the limit are dropped rather than
+/// blocking.
+pub const INCOMING_MESSAGE_PER_PEER_LIMIT: usize = 100;
+
+pub type EdPublicKey = ed25519::Public;
+pub type XPublicKey = x25519_dalek::PublicKey;
 
 pub fn pk_to_string(pk: &XPublicKey) -> String {
 	hex::encode(pk.as_bytes())
 }
 
+/// X25519 key pair for ZMQ CURVE encryption.
+#[derive(Clone)]
+pub struct X25519KeyPair {
+	pub public_key: XPublicKey,
+	pub secret_key: x25519_dalek::StaticSecret,
+}
+
+/// Key material for P2P communication.
+///
+/// Contains both the Ed25519 signing key and the derived X25519 encryption key
+/// (used for CURVE encryption in ZMQ).
 pub struct P2PKey {
 	pub signing_key: ed25519_dalek::SigningKey,
 	pub encryption_key: X25519KeyPair,
@@ -54,23 +85,27 @@ impl P2PKey {
 	}
 }
 
-pub struct MultisigMessageSender<C: ChainCrypto>(
-	pub UnboundedSender<OutgoingMultisigStageMessages>,
-	PhantomData<C>,
-);
+/// Convert an Ed25519 secret key to an X25519 secret key.
+///
+/// This derivation is used for ZMQ CURVE encryption.
+pub fn ed25519_secret_key_to_x25519_secret_key(
+	ed25519_sk: &ed25519_dalek::SecretKey,
+) -> x25519_dalek::StaticSecret {
+	use sha2::{Digest, Sha512};
+	let mut h: Sha512 = Sha512::new();
+	let mut hash: [u8; 64] = [0u8; 64];
+	let mut digest: [u8; 32] = [0u8; 32];
 
-impl<C: ChainCrypto> MultisigMessageSender<C> {
-	pub fn new(sender: UnboundedSender<OutgoingMultisigStageMessages>) -> Self {
-		MultisigMessageSender(sender, PhantomData)
-	}
+	h.update(ed25519_sk);
+	hash.copy_from_slice(h.finalize().as_slice());
+
+	digest.copy_from_slice(&hash[..32]);
+	x25519_dalek::StaticSecret::from(digest)
 }
-pub struct MultisigMessageReceiver<C: ChainCrypto>(
-	pub Receiver<(AccountId, VersionedCeremonyMessage)>,
-	PhantomData<C>,
-);
 
-impl<C: ChainCrypto> MultisigMessageReceiver<C> {
-	pub fn new(receiver: Receiver<(AccountId, VersionedCeremonyMessage)>) -> Self {
-		MultisigMessageReceiver(receiver, PhantomData)
-	}
+/// Convert an Ed25519 public key to an X25519 public key.
+pub fn ed25519_public_key_to_x25519_public_key(
+	ed25519_pk: &ed25519_dalek::VerifyingKey,
+) -> x25519_dalek::PublicKey {
+	x25519_dalek::PublicKey::from(ed25519_pk.to_montgomery().to_bytes())
 }

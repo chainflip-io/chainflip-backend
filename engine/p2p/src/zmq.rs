@@ -22,7 +22,7 @@ mod tests;
 
 use std::{
 	cell::Cell,
-	collections::{BTreeMap, BTreeSet, HashMap},
+	collections::{BTreeMap, HashMap},
 	net::Ipv6Addr,
 	sync::Arc,
 	time::Duration,
@@ -33,7 +33,6 @@ use core::sync::atomic::AtomicBool;
 use core::sync::atomic::Ordering;
 
 use auth::Authenticator;
-use cf_primitives::AccountId;
 use cf_utilities::{
 	make_periodic_tick,
 	metrics::{
@@ -43,15 +42,19 @@ use cf_utilities::{
 };
 use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
-
-use crate::fair_channel::{fair_channel, FairReceiver, FairSender};
 use tracing::{debug, error, info, info_span, trace, warn, Instrument};
-use x25519_dalek::StaticSecret;
 
-use crate::{admission::PeerChange, pk_to_string};
+use crate::{
+	ed25519_public_key_to_x25519_public_key,
+	fair_channel::{fair_channel, FairReceiver, FairSender},
+	message::{AccountId, OutgoingMessage},
+	pk_to_string, P2PKey, X25519KeyPair, XPublicKey, INCOMING_MESSAGE_PER_PEER_LIMIT,
+};
+
+// Peer-identity types are shared across transports; ZMQ additionally derives the
+// x25519 (CURVE) key into its internal `ZmqPeerInfo`.
+pub use crate::{admission::PeerChange, peer::PeerInfo};
 use monitor::MonitorEvent;
-
-use crate::{EdPublicKey, OutgoingMultisigStageMessages, P2PKey, XPublicKey};
 
 use socket::{
 	ConnectedOutgoingSocket, OutgoingSocket, CONNECTION_HEARTBEAT_INTERVAL,
@@ -82,100 +85,45 @@ pub const MAX_INACTIVITY_THRESHOLD: Duration = Duration::from_secs(60 * 60);
 /// How often to check for "stale" connections
 pub const ACTIVITY_CHECK_INTERVAL: Duration = Duration::from_secs(60);
 
-/// Per-peer in-flight message limit for the incoming-path channels between the
-/// listening thread, the control loop and the muxer. These stages have fast
-/// consumers and stay near-empty in normal operation (~1 message per peer), so
-/// this allowance comfortably absorbs bursts from concurrent ceremonies while
-/// ensuring a single flooding peer can only ever fill its own slots and never
-/// crowd out honest peers. Messages over the limit are dropped rather than
-/// blocking.
-pub const INCOMING_MESSAGE_PER_PEER_LIMIT: usize = 100;
-
-#[derive(Clone)]
-pub struct X25519KeyPair {
-	pub public_key: XPublicKey,
-	pub secret_key: StaticSecret,
-}
-
-#[derive(Debug)]
-pub enum PeerUpdate {
-	/// A peer id was registered or updated on the State Chain.
-	Registered(PeerInfo),
-	/// A peer id was deregistered on the State Chain.
-	Deregistered(AccountId),
-	/// Every registered peer id, replacing the ones we have. Used at startup, and when
-	/// registration events may have been missed.
-	RegisteredPeers(BTreeMap<AccountId, PeerInfo>),
-	/// The accounts we take part in ceremonies with. Only registered peers in this set are
-	/// admitted.
-	AllowedAccounts(BTreeSet<AccountId>),
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct PeerInfo {
+/// ZMQ's internal peer representation. In addition to the shared [`PeerInfo`] fields it
+/// carries the x25519 (CURVE) public key derived from the peer's Ed25519 key.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ZmqPeerInfo {
 	pub account_id: AccountId,
 	pub pubkey: XPublicKey,
 	pub ip: Ipv6Addr,
 	pub port: Port,
 }
 
-impl PeerInfo {
-	pub fn new(
-		account_id: AccountId,
-		ed_public_key: EdPublicKey,
-		ip: Ipv6Addr,
-		port: Port,
-	) -> Self {
-		let ed_public_key = ed25519_dalek::VerifyingKey::from_bytes(&ed_public_key.0).unwrap();
-		let x_public_key = ed25519_public_key_to_x25519_public_key(&ed_public_key);
-
-		PeerInfo { account_id, pubkey: x_public_key, ip, port }
-	}
-
+impl ZmqPeerInfo {
 	pub fn zmq_endpoint(&self) -> String {
 		format!("tcp://[{}]:{}", self.ip, self.port)
 	}
 }
 
-impl std::fmt::Display for PeerInfo {
+impl From<PeerInfo> for ZmqPeerInfo {
+	/// Derives the x25519 CURVE key from the peer's Ed25519 key.
+	fn from(peer: PeerInfo) -> Self {
+		ZmqPeerInfo {
+			account_id: peer.account_id,
+			pubkey: ed25519_public_key_to_x25519_public_key(&peer.ed_pubkey),
+			ip: peer.ip,
+			port: peer.port,
+		}
+	}
+}
+
+impl std::fmt::Display for ZmqPeerInfo {
 	fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
 		write!(
 			f,
-			"PeerInfo {{ account_id: {}, pubkey: {}, ip: {}, port: {} }}",
+			"ZmqPeerInfo {{ account_id: {}, pubkey: {}, ip: {}, port: {} }}",
 			self.account_id,
 			pk_to_string(&self.pubkey),
 			self.ip,
 			self.port,
 		)
 	}
-}
-
-pub fn ed25519_secret_key_to_x25519_secret_key(
-	ed25519_sk: &ed25519_dalek::SecretKey,
-) -> x25519_dalek::StaticSecret {
-	use sha2::{Digest, Sha512};
-	let mut h: Sha512 = Sha512::new();
-	let mut hash: [u8; 64] = [0u8; 64];
-	let mut digest: [u8; 32] = [0u8; 32];
-
-	h.update(ed25519_sk);
-	hash.copy_from_slice(h.finalize().as_slice());
-
-	digest.copy_from_slice(&hash[..32]);
-	x25519_dalek::StaticSecret::from(digest)
-}
-
-pub fn ed25519_public_key_to_x25519_public_key(
-	ed25519_pk: &ed25519_dalek::VerifyingKey,
-) -> x25519_dalek::PublicKey {
-	use curve25519_dalek::edwards::CompressedEdwardsY;
-	let ed_point = CompressedEdwardsY::from_slice(&ed25519_pk.to_bytes())
-		.expect("VerifyingKey::to_bytes returns 32 bytes.")
-		.decompress()
-		.unwrap();
-	let x_point = ed_point.to_montgomery();
-
-	x25519_dalek::PublicKey::from(x_point.to_bytes())
 }
 
 struct ReconnectContext {
@@ -251,7 +199,7 @@ struct ConnectionStateInfo {
 	// Last time we received an instruction to send a message
 	// to this node
 	last_activity: Cell<tokio::time::Instant>,
-	info: PeerInfo,
+	info: ZmqPeerInfo,
 }
 
 struct ActiveConnectionWrapper {
@@ -325,7 +273,7 @@ pub async fn start(
 	port: Port,
 	admitted_peers: Vec<PeerInfo>,
 	incoming_message_sender: FairSender<AccountId, Vec<u8>>,
-	outgoing_message_receiver: UnboundedReceiver<OutgoingMultisigStageMessages>,
+	outgoing_message_receiver: UnboundedReceiver<OutgoingMessage>,
 	peer_change_receiver: UnboundedReceiver<PeerChange>,
 ) -> anyhow::Result<()> {
 	debug!("Our derived x25519 pubkey: {}", pk_to_string(&p2p_key.encryption_key.public_key));
@@ -393,7 +341,7 @@ impl P2PContext {
 
 	async fn control_loop(
 		mut self,
-		mut outgoing_message_receiver: UnboundedReceiver<OutgoingMultisigStageMessages>,
+		mut outgoing_message_receiver: UnboundedReceiver<OutgoingMessage>,
 		mut incoming_message_receiver: FairReceiver<XPublicKey, Vec<u8>>,
 		mut peer_change_receiver: UnboundedReceiver<PeerChange>,
 		mut monitor_event_receiver: UnboundedReceiver<MonitorEvent>,
@@ -427,15 +375,15 @@ impl P2PContext {
 		}
 	}
 
-	fn send_messages(&mut self, messages: OutgoingMultisigStageMessages) {
+	fn send_messages(&mut self, messages: OutgoingMessage) {
 		match messages {
-			OutgoingMultisigStageMessages::Broadcast(account_ids, payload) => {
-				trace!("Broadcasting a message to all {} peers", account_ids.len());
-				for acc_id in account_ids {
+			OutgoingMessage::Broadcast { recipients, payload } => {
+				trace!("Broadcasting a message to all {} peers", recipients.len());
+				for acc_id in recipients {
 					self.send_message(acc_id, payload.clone());
 				}
 			},
-			OutgoingMultisigStageMessages::Private(messages) => {
+			OutgoingMessage::Private { messages } => {
 				trace!("Sending private messages to all {} peers", messages.len());
 				for (acc_id, payload) in messages {
 					self.send_message(acc_id, payload);
@@ -477,7 +425,7 @@ impl P2PContext {
 
 	fn on_peer_change(&mut self, change: PeerChange) {
 		match change {
-			PeerChange::Admit(peer_info) => self.admit_peer(peer_info),
+			PeerChange::Admit(peer_info) => self.admit_peer(peer_info.into()),
 			PeerChange::Evict(account_id) => self.evict_peer(account_id),
 		}
 	}
@@ -587,7 +535,7 @@ impl P2PContext {
 		}
 	}
 
-	fn connect_to_peer(&mut self, peer: PeerInfo, previous_activity: tokio::time::Instant) {
+	fn connect_to_peer(&mut self, peer: ZmqPeerInfo, previous_activity: tokio::time::Instant) {
 		let account_id = peer.account_id.clone();
 
 		let socket = OutgoingSocket::new(&self.zmq_context, &self.key, &peer.pubkey);
@@ -615,7 +563,7 @@ impl P2PContext {
 	}
 
 	/// Admits a peer that is registered and allowed, or updates the info of an admitted peer.
-	fn admit_peer(&mut self, peer: PeerInfo) {
+	fn admit_peer(&mut self, peer: ZmqPeerInfo) {
 		let mut previous_activity = tokio::time::Instant::now();
 		let mut was_connected = false;
 
@@ -728,7 +676,7 @@ impl P2PContext {
 		info!("Started listening for incoming p2p connections on: {endpoint}");
 
 		let (incoming_message_sender, incoming_message_receiver) =
-			fair_channel(INCOMING_MESSAGE_PER_PEER_LIMIT);
+			fair_channel::<XPublicKey, Vec<u8>>(INCOMING_MESSAGE_PER_PEER_LIMIT);
 
 		let stop_thread = self.stop_thread.clone();
 

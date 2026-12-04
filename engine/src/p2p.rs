@@ -14,6 +14,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
+mod muxer;
 mod peer_info_submitter;
 #[cfg(test)]
 mod tests;
@@ -33,15 +34,12 @@ use engine_sc_client::{
 	stream_api::{StreamApi, FINALIZED},
 };
 
-use engine_p2p::{
-	admission::{PeerChange, PeerSet},
-	zmq::{PeerInfo, PeerUpdate},
-	MultisigMessageReceiver, MultisigMessageSender,
-};
+use engine_p2p::{PeerChange, PeerInfo, PeerSet, PeerUpdate};
+
+pub use muxer::{MultisigMessageReceiver, MultisigMessageSender};
 
 use anyhow::Context;
 use cf_chains::{btc::BitcoinCrypto, dot::PolkadotCrypto, evm::EvmCrypto, sol::SolanaCrypto};
-use engine_p2p::muxer::P2PMuxer;
 use futures::{Future, FutureExt, StreamExt};
 use pallet_cf_validator::{
 	AccountPeerMapping, CurrentRotationPhase, HistoricalAuthorities, RotationPhase,
@@ -108,7 +106,7 @@ where
 	let admitted_peers = peers.admitted().cloned().collect();
 
 	let (incoming_message_sender, incoming_message_receiver) =
-		engine_p2p::fair_channel::fair_channel(engine_p2p::zmq::INCOMING_MESSAGE_PER_PEER_LIMIT);
+		engine_p2p::fair_channel::fair_channel(engine_p2p::INCOMING_MESSAGE_PER_PEER_LIMIT);
 
 	let (outgoing_message_sender, outgoing_message_receiver) =
 		tokio::sync::mpsc::unbounded_channel();
@@ -128,7 +126,7 @@ where
 		sol_outgoing_sender,
 		sol_incoming_receiver,
 		muxer_future,
-	) = P2PMuxer::start(incoming_message_receiver, outgoing_message_sender);
+	) = muxer::P2PMuxer::start(incoming_message_receiver, outgoing_message_sender);
 
 	let fut = task_scope(move |scope| {
 		async move {
@@ -248,15 +246,25 @@ async fn monitor_peers<StateChainClient, BlockStream: StreamApi<FINALIZED>>(
 						Ok(events) =>
 							for event in events {
 								match event {
-									CfeEvent::PeerIdRegistered { account_id, pubkey, port, ip } =>
-										if !send(PeerUpdate::Registered(PeerInfo::new(
-											account_id,
+									CfeEvent::PeerIdRegistered { account_id, pubkey, port, ip } => {
+										let update = match PeerInfo::new(
+											account_id.clone(),
 											pubkey,
 											ip.into(),
 											port,
-										))) {
+										) {
+											Ok(peer_info) => PeerUpdate::Registered(peer_info),
+											// The peer can't be authenticated with this key, so
+											// it counts as unregistered.
+											Err(e) => {
+												warn!("Ignoring the peer id registered by {account_id}: {e}");
+												PeerUpdate::Deregistered(account_id)
+											},
+										};
+										if !send(update) {
 											return
-										},
+										}
+									},
 									CfeEvent::PeerIdDeregistered { account_id, .. } => {
 										if !send(PeerUpdate::Deregistered(account_id)) {
 											return
@@ -310,8 +318,14 @@ async fn get_peer_infos<StateChainClient: StorageApi>(
 		.storage_map::<AccountPeerMapping<Runtime>, Vec<_>>(block_hash)
 		.await?
 		.into_iter()
-		.map(|(account_id, (pubkey, port, ip))| {
-			(account_id.clone(), PeerInfo::new(account_id, pubkey, ip.into(), port))
+		.filter_map(|(account_id, (pubkey, port, ip))| {
+			match PeerInfo::new(account_id.clone(), pubkey, ip.into(), port) {
+				Ok(peer_info) => Some((account_id, peer_info)),
+				Err(e) => {
+					warn!("Ignoring the peer id registered by {account_id}: {e}");
+					None
+				},
+			}
 		})
 		.collect())
 }

@@ -133,6 +133,26 @@ impl<K: Eq + Hash, T> FairReceiver<K, T> {
 }
 
 #[cfg(test)]
+pub(crate) mod testing {
+	use super::*;
+
+	pub async fn recv_with_custom_timeout<K: Eq + Hash, T>(
+		receiver: &mut FairReceiver<K, T>,
+		timeout: std::time::Duration,
+	) -> Option<(K, T)> {
+		tokio::time::timeout(timeout, receiver.recv()).await.ok()?
+	}
+
+	pub async fn expect_recv_with_timeout<K: Eq + Hash, T>(
+		receiver: &mut FairReceiver<K, T>,
+	) -> (K, T) {
+		recv_with_custom_timeout(receiver, std::time::Duration::from_secs(10))
+			.await
+			.expect("Timeout waiting for message")
+	}
+}
+
+#[cfg(test)]
 mod tests {
 	use super::*;
 

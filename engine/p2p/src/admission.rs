@@ -20,12 +20,14 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use tracing::{info, warn};
 
-use cf_primitives::AccountId;
-
-use crate::zmq::{PeerInfo, PeerUpdate};
+use crate::{
+	message::AccountId,
+	peer::{PeerInfo, PeerUpdate},
+};
 
 /// A change to the peers a transport exchanges messages with.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[expect(clippy::large_enum_variant, reason = "a few per block, so boxing would buy nothing")]
 pub enum PeerChange {
 	/// Admit a peer, or update the info of one already admitted.
 	Admit(PeerInfo),
@@ -142,6 +144,7 @@ mod tests {
 			Ipv6Addr::LOCALHOST,
 			8100 + variant as u16,
 		)
+		.unwrap()
 	}
 
 	fn registered(ids: &[u8]) -> BTreeMap<AccountId, PeerInfo> {
