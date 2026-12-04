@@ -464,6 +464,12 @@ build_counter_vec!(
 	["reason"]
 );
 build_counter_vec!(
+	P2P_MSG_DROPPED,
+	"cfe_p2p_msg_dropped",
+	"Count the outgoing p2p msgs the engine dropped without sending, labelled by the reason",
+	["reason"]
+);
+build_counter_vec!(
 	TASK_RESTARTS,
 	"cfe_task_restarts",
 	"Count the number of task restarts due to errors or panics",
