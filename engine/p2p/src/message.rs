@@ -51,3 +51,9 @@ pub struct IncomingMessage {
 	pub version: ProtocolVersion,
 	pub payload: Vec<u8>,
 }
+
+impl crate::fair_channel::Weight for IncomingMessage {
+	fn weight(&self) -> usize {
+		self.payload.len()
+	}
+}
