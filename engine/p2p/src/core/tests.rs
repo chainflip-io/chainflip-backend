@@ -33,7 +33,7 @@ fn create_node_info(id: AccountId, node_key: &ed25519_dalek::SigningKey, port: P
 	PeerInfo::new(id, pubkey, ip, port)
 }
 
-use std::time::Duration;
+use std::{collections::BTreeSet, time::Duration};
 
 /// This has to be large enough to account for the possibility of
 /// the initial handshake failing and the node having to reconnect
@@ -75,7 +75,12 @@ fn spawn_node(
 		super::start(
 			P2PKey::new(key.as_bytes()),
 			our_peer_info.port,
-			peer_infos.to_vec(),
+			peer_infos
+				.iter()
+				.map(|peer_info| (peer_info.account_id.clone(), peer_info.clone()))
+				.collect(),
+			// Every node in these tests is allowed, so admission depends only on registration.
+			BTreeSet::from([AccountId::new([1; 32]), AccountId::new([2; 32])]),
 			account_id.clone(),
 			incoming_message_sender,
 			outgoing_message_receiver,
@@ -112,30 +117,31 @@ async fn connect_two_nodes() {
 
 	// Node 1 knows about node 2 from the startup
 	let node1 = spawn_node(&node_key1, 0, pi1.clone(), &[pi1.clone(), pi2.clone()]);
-	// ----------------------------------------------------------------
-	// At this point node 1 may already attempt to connect to node 2,
-	// but fail due to node 2 possibly being offline. The reconnection
-	// in this case will be automatically handled by ZMQ and we are not
-	// testing it explicitly here.
-	// ----------------------------------------------------------------
 
 	// Node 2 only knows about itself from the startup
 	let mut node2 = spawn_node(&node_key2, 1, pi2.clone(), std::slice::from_ref(&pi2));
 
 	// ----------------------------------------------------------------
-	// Node 2 should start around this time, and receive a connection
-	// request from node 1, which it will reject due to node 1 not being
-	// on its allow list. ZMQ won't automatically reconnect node 1 in this
-	// case, but we have custom logic to handle this case as this test
-	// demonstrates.
+	// Node 1 connects to node 2 when it first has a message for it. Node
+	// 2 rejects the connection due to node 1 not being on its allow list.
+	// ZMQ won't automatically reconnect node 1 in this case, but we have
+	// custom logic to handle this case as this test demonstrates.
 	// ----------------------------------------------------------------
+	tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+	node1
+		.msg_sender
+		.send(OutgoingMultisigStageMessages::Private(vec![(
+			pi2.account_id.clone(),
+			b"rejected".to_vec(),
+		)]))
+		.unwrap();
 
 	let peer_sender = node2.peer_update_sender.clone();
 
 	// After some delay, node 2 receives info about node 1 and will
 	// then allow connection from that node.
 	// TODO: make this test more robust by not relying on `sleep`
-	tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+	tokio::time::sleep(std::time::Duration::from_secs(1)).await;
 	peer_sender.send(PeerUpdate::Registered(pi1.clone())).unwrap();
 
 	// Normally ZMQ allows sending messages before the connection
@@ -237,6 +243,33 @@ async fn stale_connections() {
 	send_and_receive_message(&node2, &mut node1).await.unwrap();
 }
 
+/// A deregistered peer is cut off straight away: libzmq keeps its inbound pipe open, but its
+/// messages are dropped.
+#[tokio::test]
+async fn deregistered_peer_is_cut_off() {
+	let node_key1 = create_keypair();
+	let node_key2 = create_keypair();
+
+	let pi1 = create_node_info(AccountId::new([1; 32]), &node_key1, 8098);
+	let pi2 = create_node_info(AccountId::new([2; 32]), &node_key2, 8099);
+
+	let mut node1 = spawn_node(&node_key1, 0, pi1.clone(), &[pi1.clone(), pi2.clone()]);
+	let mut node2 = spawn_node(&node_key2, 1, pi2.clone(), &[pi1.clone(), pi2.clone()]);
+
+	tokio::time::sleep(Duration::from_millis(500)).await;
+	send_and_receive_message(&node2, &mut node1).await.unwrap();
+	send_and_receive_message(&node1, &mut node2).await.unwrap();
+
+	node1
+		.peer_update_sender
+		.send(PeerUpdate::Deregistered(pi2.account_id.clone()))
+		.unwrap();
+	tokio::time::sleep(Duration::from_millis(100)).await;
+
+	assert!(send_and_receive_message(&node2, &mut node1).await.is_none());
+	assert!(send_and_receive_message(&node1, &mut node2).await.is_none());
+}
+
 /// Build a context without running the control loop, so that the control-loop
 /// event handlers can be driven deterministically. The receivers are returned
 /// only so that the caller can keep them alive for the duration of the test.
@@ -260,23 +293,45 @@ fn connection_state<'a>(
 	context.active_connections.get(account_id).map(|peer| &peer.state)
 }
 
-/// A reconnect timer that fires after the peer has been re-registered (and thus
-/// freshly connected) must not remove the peer from `active_connections`.
+/// Admitted peers are only dialled once we have a message for them, and updating a peer's info
+/// drops the existing connection until the next message.
+#[tokio::test]
+async fn peers_are_dialled_on_first_message() {
+	let (mut context, _monitor_events, _reconnects) = create_context(AccountId::new([1; 32]));
+	let peer = create_node_info(AccountId::new([2; 32]), &create_keypair(), 8100);
+	let peer_id = peer.account_id.clone();
+
+	context.admit_peer(peer.clone());
+	assert!(matches!(connection_state(&context, &peer_id), Some(ConnectionState::Stale)));
+
+	context.send_message(peer_id.clone(), b"test".to_vec());
+	assert!(matches!(connection_state(&context, &peer_id), Some(ConnectionState::Connected(_))));
+
+	// A connected peer whose info is updated has already admitted us, so it is redialled
+	// straight away:
+	context.admit_peer(peer);
+	assert!(matches!(connection_state(&context, &peer_id), Some(ConnectionState::Connected(_))));
+}
+
+/// A reconnect timer that fires after the peer's info has been updated (and thus
+/// possibly connected again) must not remove the peer from `active_connections`.
 #[tokio::test]
 async fn reconnect_timer_keeps_reconnected_peer() {
 	let (mut context, _monitor_events, _reconnects) = create_context(AccountId::new([1; 32]));
 	let peer = create_node_info(AccountId::new([2; 32]), &create_keypair(), 8096);
 	let peer_id = peer.account_id.clone();
 
-	context.add_or_update_peer(peer.clone());
+	context.admit_peer(peer.clone());
 	context.handle_monitor_event(MonitorEvent::ConnectionFailure(peer_id.clone()));
 	assert!(matches!(
 		connection_state(&context, &peer_id),
 		Some(ConnectionState::ReconnectionScheduled)
 	));
 
-	// Peer info update arrives while the reconnect timer is pending:
-	context.add_or_update_peer(peer);
+	// Peer info update arrives while the reconnect timer is pending, and a message for the peer
+	// connects to it again:
+	context.admit_peer(peer);
+	context.send_message(peer_id.clone(), b"test".to_vec());
 	assert!(matches!(connection_state(&context, &peer_id), Some(ConnectionState::Connected(_))));
 
 	// The (now redundant) timer fires:
@@ -292,7 +347,7 @@ async fn reconnect_timer_keeps_stale_peer() {
 	let peer = create_node_info(AccountId::new([2; 32]), &create_keypair(), 8097);
 	let peer_id = peer.account_id.clone();
 
-	context.add_or_update_peer(peer);
+	context.admit_peer(peer);
 	context.handle_monitor_event(MonitorEvent::ConnectionFailure(peer_id.clone()));
 
 	// Connection becomes stale while the reconnect timer is pending:
@@ -303,4 +358,134 @@ async fn reconnect_timer_keeps_stale_peer() {
 	// The (now redundant) timer fires:
 	context.reconnect_to_peer(&peer_id);
 	assert!(matches!(connection_state(&context, &peer_id), Some(ConnectionState::Stale)));
+}
+
+mod allow_list {
+	use super::*;
+
+	const US: u8 = 0;
+
+	fn account(id: u8) -> AccountId {
+		AccountId::new([id; 32])
+	}
+
+	fn accounts(ids: &[u8]) -> BTreeSet<AccountId> {
+		ids.iter().copied().map(account).collect()
+	}
+
+	/// Deterministic, so that a peer's info is the same each time it is created.
+	fn peer_info(id: u8) -> PeerInfo {
+		create_node_info(account(id), &ed25519_dalek::SigningKey::from_bytes(&[id; 32]), 8100)
+	}
+
+	fn register(context: &mut P2PContext, ids: &[u8]) {
+		for &id in ids {
+			context.on_peer_update(PeerUpdate::Registered(peer_info(id)));
+		}
+	}
+
+	fn allow(context: &mut P2PContext, ids: &[u8]) {
+		context.on_peer_update(PeerUpdate::AllowedAccounts(accounts(ids)));
+	}
+
+	/// The peers we can exchange messages with: these are dialled on the next message and accepted
+	/// by the authenticator.
+	fn admitted(context: &P2PContext) -> BTreeSet<AccountId> {
+		let admitted: BTreeSet<_> = context.active_connections.map.keys().cloned().collect();
+		assert_eq!(
+			admitted,
+			context.x25519_to_account_id.values().cloned().collect(),
+			"authenticator mapping must match the admitted peers"
+		);
+		admitted
+	}
+
+	#[tokio::test]
+	async fn admits_only_peers_that_are_registered_and_allowed() {
+		let (mut context, _monitor_events, _reconnects) = create_context(account(US));
+
+		// 3 is allowed but has no peer id, 4 has a peer id but isn't allowed, and we never admit
+		// ourselves.
+		register(&mut context, &[US, 1, 2, 4]);
+		allow(&mut context, &[US, 1, 2, 3]);
+		assert_eq!(admitted(&context), accounts(&[1, 2]));
+
+		// An allowed account is admitted once it registers. One that isn't allowed is kept for
+		// later.
+		register(&mut context, &[3, 5]);
+		assert_eq!(admitted(&context), accounts(&[1, 2, 3]));
+
+		// Deregistering removes the peer, whether or not it was admitted.
+		context.on_peer_update(PeerUpdate::Deregistered(account(1)));
+		context.on_peer_update(PeerUpdate::Deregistered(account(4)));
+		assert_eq!(admitted(&context), accounts(&[2, 3]));
+		allow(&mut context, &[US, 1, 2, 3, 4]);
+		assert_eq!(admitted(&context), accounts(&[2, 3]));
+	}
+
+	#[tokio::test]
+	async fn follows_changes_to_the_allowed_set() {
+		let (mut context, _monitor_events, _reconnects) = create_context(account(US));
+		register(&mut context, &[1, 2, 3]);
+		allow(&mut context, &[US, 1, 2]);
+
+		// 2 stays admitted and keeps its connection, as re-adding it would drop the connection.
+		context.send_message(account(2), b"test".to_vec());
+		assert!(matches!(
+			connection_state(&context, &account(2)),
+			Some(ConnectionState::Connected(_))
+		));
+
+		// A rotation candidate that registered earlier is admitted with the info we already have.
+		allow(&mut context, &[US, 2, 3]);
+		assert_eq!(admitted(&context), accounts(&[2, 3]));
+		assert!(matches!(
+			connection_state(&context, &account(2)),
+			Some(ConnectionState::Connected(_))
+		));
+	}
+
+	#[tokio::test]
+	async fn registered_peers_replace_the_ones_we_have() {
+		let (mut context, _monitor_events, _reconnects) = create_context(account(US));
+		register(&mut context, &[US, 1, 2, 3]);
+		allow(&mut context, &[US, 1, 2, 4]);
+		context.send_message(account(2), b"test".to_vec());
+
+		// 1 deregistered and 4 registered while we missed the events. 2 is unchanged, so it keeps
+		// its connection.
+		context.on_peer_update(PeerUpdate::RegisteredPeers(
+			[US, 2, 3, 4].into_iter().map(|id| (account(id), peer_info(id))).collect(),
+		));
+		assert_eq!(admitted(&context), accounts(&[2, 4]));
+		assert!(matches!(
+			connection_state(&context, &account(2)),
+			Some(ConnectionState::Connected(_))
+		));
+		assert_eq!(
+			context.registered_peers.keys().cloned().collect::<BTreeSet<_>>(),
+			accounts(&[US, 2, 3, 4])
+		);
+	}
+
+	#[tokio::test]
+	async fn admits_nobody_unless_we_are_allowed() {
+		let (mut context, _monitor_events, _reconnects) = create_context(account(US));
+		register(&mut context, &[US, 1, 2]);
+
+		allow(&mut context, &[1, 2]);
+		assert!(admitted(&context).is_empty());
+		register(&mut context, &[1]);
+		assert!(admitted(&context).is_empty());
+
+		// Once we are allowed, the same peers are admitted.
+		allow(&mut context, &[US, 1, 2]);
+		assert_eq!(admitted(&context), accounts(&[1, 2]));
+
+		// Leaving the set drops everyone, and rejoining admits them again.
+		allow(&mut context, &[1, 2]);
+		assert!(admitted(&context).is_empty());
+		allow(&mut context, &[US, 1, 2]);
+		assert_eq!(admitted(&context), accounts(&[1, 2]));
+	}
 }

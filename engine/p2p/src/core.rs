@@ -22,7 +22,7 @@ mod tests;
 
 use std::{
 	cell::Cell,
-	collections::{BTreeMap, HashMap},
+	collections::{BTreeMap, BTreeSet, HashMap},
 	net::Ipv6Addr,
 	sync::Arc,
 	time::Duration,
@@ -99,11 +99,19 @@ pub struct X25519KeyPair {
 
 #[derive(Debug)]
 pub enum PeerUpdate {
+	/// A peer id was registered or updated on the State Chain.
 	Registered(PeerInfo),
-	Deregistered(AccountId, EdPublicKey),
+	/// A peer id was deregistered on the State Chain.
+	Deregistered(AccountId),
+	/// Every registered peer id, replacing the ones we have. Used at startup, and when
+	/// registration events may have been missed.
+	RegisteredPeers(BTreeMap<AccountId, PeerInfo>),
+	/// The accounts we take part in ceremonies with. Only registered peers in this set are
+	/// admitted.
+	AllowedAccounts(BTreeSet<AccountId>),
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PeerInfo {
 	pub account_id: AccountId,
 	pub pubkey: XPublicKey,
@@ -232,9 +240,9 @@ enum ConnectionState {
 	// want ZMQ's default behavior yet), but we have arranged
 	// for a ZMQ socket to be created again in the future.
 	ReconnectionScheduled,
-	// There hasn't been recent interaction with the node, so we
-	// don't maintain an active connection with it. We will connect
-	// to it lazily if needed.
+	// There hasn't been recent (or any) interaction with the node,
+	// so we don't maintain an active connection with it. We will
+	// connect to it lazily if needed.
 	Stale,
 }
 
@@ -284,8 +292,14 @@ struct P2PContext {
 	/// A handle to the authenticator thread that can be used to make changes to the
 	/// list of allowed peers
 	authenticator: Arc<Authenticator>,
-	/// Contain entries for all nodes that we *should* be connected to (i.e. all registered
-	/// nodes), which are either connected or scheduled for reconnection
+	/// Every account with a registered peer id, whether or not it is allowed, so that it can be
+	/// admitted as soon as it becomes allowed.
+	registered_peers: BTreeMap<AccountId, PeerInfo>,
+	/// The accounts we exchange messages with, excluding our own. Empty unless we are in the set
+	/// ourselves: no other engine would admit us, and we have no ceremonies to take part in.
+	allowed_accounts: BTreeSet<AccountId>,
+	/// Contains an entry for every admitted peer (registered and allowed), which is either
+	/// connected, scheduled for reconnection, or stale (dialled on the next message).
 	active_connections: ActiveConnectionWrapper,
 	/// NOTE: this is used for incoming messages when we want to map them to account_id
 	/// NOTE: we don't use BTreeMap here because XPublicKey doesn't implement Ord.
@@ -316,7 +330,8 @@ impl Drop for P2PContext {
 pub async fn start(
 	p2p_key: P2PKey,
 	port: Port,
-	current_peers: Vec<PeerInfo>,
+	current_peers: BTreeMap<AccountId, PeerInfo>,
+	allowed_accounts: BTreeSet<AccountId>,
 	our_account_id: AccountId,
 	incoming_message_sender: FairSender<AccountId, Vec<u8>>,
 	outgoing_message_receiver: UnboundedReceiver<OutgoingMultisigStageMessages>,
@@ -328,9 +343,8 @@ pub async fn start(
 		P2PContext::spawn(p2p_key.encryption_key, our_account_id, incoming_message_sender);
 
 	debug!("Registering peer info for {} peers", current_peers.len());
-	for peer_info in current_peers {
-		context.add_or_update_peer(peer_info);
-	}
+	context.on_peer_update(PeerUpdate::RegisteredPeers(current_peers));
+	context.on_peer_update(PeerUpdate::AllowedAccounts(allowed_accounts));
 
 	let incoming_message_receiver_ed25519 = context.start_listening_thread(port)?;
 
@@ -376,6 +390,8 @@ impl P2PContext {
 			key,
 			monitor_handle,
 			authenticator,
+			registered_peers: Default::default(),
+			allowed_accounts: Default::default(),
 			active_connections: ActiveConnectionWrapper::new(),
 			x25519_to_account_id: Default::default(),
 			reconnect_context: ReconnectContext::new(reconnect_sender),
@@ -473,9 +489,68 @@ impl P2PContext {
 
 	fn on_peer_update(&mut self, update: PeerUpdate) {
 		match update {
-			PeerUpdate::Registered(peer_info) => self.add_or_update_peer(peer_info),
-			PeerUpdate::Deregistered(account_id, _pubkey) =>
-				self.handle_peer_deregistration(account_id),
+			PeerUpdate::Registered(peer_info) => {
+				self.registered_peers.insert(peer_info.account_id.clone(), peer_info.clone());
+				if self.allowed_accounts.contains(&peer_info.account_id) {
+					self.admit_peer(peer_info);
+				}
+			},
+			PeerUpdate::Deregistered(account_id) =>
+				if account_id == self.our_account_id {
+					warn!("Received peer info deregistration of our own node!");
+				} else if self.registered_peers.remove(&account_id).is_some() &&
+					self.allowed_accounts.contains(&account_id)
+				{
+					self.evict_peer(account_id);
+				},
+			PeerUpdate::RegisteredPeers(mut peer_infos) => {
+				let deregistered: Vec<_> = self
+					.registered_peers
+					.keys()
+					.filter(|account_id| !peer_infos.contains_key(*account_id))
+					.cloned()
+					.collect();
+				for account_id in deregistered {
+					self.on_peer_update(PeerUpdate::Deregistered(account_id));
+				}
+				// Unchanged peers are skipped, as updating an admitted peer drops its connection.
+				peer_infos.retain(|account_id, peer_info| {
+					self.registered_peers.get(account_id) != Some(peer_info)
+				});
+				for peer_info in peer_infos.into_values() {
+					self.on_peer_update(PeerUpdate::Registered(peer_info));
+				}
+			},
+			PeerUpdate::AllowedAccounts(mut allowed_accounts) => {
+				// If we aren't allowed, no other engine would admit us, so we admit nobody.
+				if !allowed_accounts.remove(&self.our_account_id) {
+					allowed_accounts.clear();
+				}
+				let added: Vec<_> =
+					allowed_accounts.difference(&self.allowed_accounts).cloned().collect();
+				let removed: Vec<_> =
+					self.allowed_accounts.difference(&allowed_accounts).cloned().collect();
+				if !added.is_empty() || !removed.is_empty() {
+					info!(
+						allowed = allowed_accounts.len(),
+						?added,
+						?removed,
+						"Updating the set of p2p peers"
+					);
+				}
+				self.allowed_accounts = allowed_accounts;
+
+				for account_id in removed {
+					if self.registered_peers.contains_key(&account_id) {
+						self.evict_peer(account_id);
+					}
+				}
+				for account_id in added {
+					if let Some(peer_info) = self.registered_peers.get(&account_id).cloned() {
+						self.admit_peer(peer_info);
+					}
+				}
+			},
 		}
 	}
 
@@ -502,19 +577,14 @@ impl P2PContext {
 		}
 	}
 
-	/// Removing a peer means: (1) removing it from the list of allowed nodes,
-	/// (2) disconnecting our "client" socket with that node, (3) removing
-	/// any references to it in local state (mappings)
-	fn handle_peer_deregistration(&mut self, account_id: AccountId) {
+	/// Stops admitting a peer, because it deregistered or left the allowed set: (1) removes it from
+	/// the authenticator, (2) disconnects our "client" socket with that node, (3) removes any
+	/// references to it in local state (mappings)
+	fn evict_peer(&mut self, account_id: AccountId) {
 		// NOTE: There is no (trivial) way to disconnect peers that are
 		// already connected to our listening ZMQ socket, we can only
 		// prevent future connections from being established and rely
 		// on peer from disconnecting from "client side".
-
-		if account_id == self.our_account_id {
-			warn!("Received peer info deregistration of our own node!");
-			return
-		}
 
 		if let Some(peer) = self.active_connections.remove(&account_id) {
 			match peer.state {
@@ -531,7 +601,7 @@ impl P2PContext {
 
 			self.clean_up_for_peer_pubkey(&peer.info.pubkey);
 		} else {
-			error!("Failed remove unknown peer: {account_id}");
+			error!("Failed to evict unknown peer: {account_id}");
 		}
 
 		// There may or may not be a reconnection delay for
@@ -616,19 +686,20 @@ impl P2PContext {
 		}
 	}
 
-	fn add_or_update_peer(&mut self, peer: PeerInfo) {
+	/// Admits a peer that is registered and allowed, or updates the info of an admitted peer.
+	fn admit_peer(&mut self, peer: PeerInfo) {
 		if peer.account_id == self.our_account_id {
 			// nothing to do
 			return
 		}
 
 		let mut previous_activity = tokio::time::Instant::now();
+		let mut was_connected = false;
 
 		if let Some(existing_peer_state) = self.active_connections.remove(&peer.account_id) {
 			debug!(
 				peer_info = peer.to_string(),
-				"Received info for known peer with account id {}, updating info and reconnecting",
-				&peer.account_id
+				"Updating info for admitted peer with account id {}", &peer.account_id
 			);
 
 			previous_activity = existing_peer_state.last_activity.get();
@@ -636,6 +707,7 @@ impl P2PContext {
 			match existing_peer_state.state {
 				ConnectionState::Connected(socket) => {
 					disconnect_socket(socket);
+					was_connected = true;
 				},
 				ConnectionState::ReconnectionScheduled => {
 					self.reconnect_context.reset(&peer.account_id);
@@ -649,7 +721,7 @@ impl P2PContext {
 		} else {
 			debug!(
 				peer_info = peer.to_string(),
-				"Received info for new peer with account id {}, adding to allowed peers and id mapping",
+				"Admitting peer with account id {}, adding to allowed peers and id mapping",
 				&peer.account_id
 			);
 		}
@@ -658,7 +730,24 @@ impl P2PContext {
 
 		self.x25519_to_account_id.insert(peer.pubkey, peer.account_id.clone());
 
-		self.connect_to_peer(peer, previous_activity);
+		// A peer we were connected to has already admitted us, so reconnect with its new info
+		// straight away rather than risk a failed connect on the next message.
+		if was_connected {
+			self.connect_to_peer(peer, previous_activity);
+			return
+		}
+
+		// Connect on the first message rather than now: a newly allowed peer may not have allowed
+		// us yet, and a connection it rejects is retried with a backoff of up to
+		// `RECONNECT_INTERVAL_MAX`, dropping messages in the meantime.
+		self.active_connections.insert(
+			peer.account_id.clone(),
+			ConnectionStateInfo {
+				state: ConnectionState::Stale,
+				info: peer,
+				last_activity: Cell::new(previous_activity),
+			},
+		);
 	}
 
 	/// Start listening for incoming p2p messages on a separate thread
