@@ -14,6 +14,8 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
+#[cfg(test)]
+mod live_transport_tests;
 mod muxer;
 mod peer_info_submitter;
 #[cfg(test)]
