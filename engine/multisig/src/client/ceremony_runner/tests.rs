@@ -16,11 +16,14 @@
 
 use crate::{
 	client::{
-		ceremony_manager::{prepare_signing_request, KeygenCeremony, SigningCeremony},
+		ceremony_manager::{
+			prepare_keygen_request, prepare_signing_request, KeygenCeremony, SigningCeremony,
+		},
 		common::SigningStageName,
-		gen_keygen_data_verify_hash_comm2, get_key_data_for_test,
+		gen_keygen_data_hash_comm1, gen_keygen_data_verify_hash_comm2, get_key_data_for_test,
 		helpers::{
-			ACCOUNT_IDS, CEREMONY_TIMEOUT_DURATION, DEFAULT_SIGNING_SEED, SIGNING_STAGE_TIMEOUT,
+			ACCOUNT_IDS, CEREMONY_TIMEOUT_DURATION, DEFAULT_KEYGEN_SEED, DEFAULT_SIGNING_SEED,
+			KEYGEN_STAGE_TIMEOUT, SIGNING_STAGE_TIMEOUT,
 		},
 		signing::{
 			gen_signing_data_stage1, gen_signing_data_stage2, gen_signing_data_stage3,
@@ -480,4 +483,51 @@ async fn should_use_stage_timeout_from_request() {
 	assert!(!task_handle.is_finished());
 	tokio::time::sleep(Duration::from_millis(100)).await;
 	assert!(task_handle.is_finished());
+}
+
+#[tokio::test(start_paused = true)]
+async fn keygen_starts_after_delay_and_keeps_earlier_messages() {
+	let our_account_id = ACCOUNT_IDS[0].clone();
+	let sender_account_id = ACCOUNT_IDS[1].clone();
+	// With 2 participants, the sender's message alone completes stage 1.
+	let participants = BTreeSet::from_iter([our_account_id.clone(), sender_account_id.clone()]);
+
+	let (message_sender, message_receiver) = mpsc::unbounded_channel();
+	let (request_sender, request_receiver) = oneshot::channel();
+	let (outcome_sender, _outcome_receiver) = mpsc::unbounded_channel();
+	let _task_handle =
+		tokio::spawn(CeremonyRunner::<KeygenCeremony<EvmCryptoScheme>, EthSigning>::run(
+			DEFAULT_CEREMONY_ID,
+			message_receiver,
+			request_receiver,
+			outcome_sender,
+		));
+
+	let (outgoing_p2p_sender, mut outgoing_p2p_receiver) = mpsc::unbounded_channel();
+	let _res = request_sender.send(
+		prepare_keygen_request(
+			DEFAULT_CEREMONY_ID,
+			&our_account_id,
+			participants,
+			&outgoing_p2p_sender,
+			Rng::from_seed(DEFAULT_KEYGEN_SEED),
+			KEYGEN_STAGE_TIMEOUT,
+		)
+		.unwrap(),
+	);
+	// A party that started before us.
+	message_sender.send((sender_account_id, gen_keygen_data_hash_comm1())).unwrap();
+
+	let start_delay = KeygenCeremony::<EvmCryptoScheme>::START_DELAY;
+	assert!(!start_delay.is_zero());
+	tokio::time::sleep(start_delay - Duration::from_millis(1)).await;
+	assert!(outgoing_p2p_receiver.try_recv().is_err());
+
+	// After the delay we send our stage 1 message, and the delayed message completes the stage.
+	tokio::time::sleep(Duration::from_millis(2)).await;
+	assert_eq!(
+		std::iter::from_fn(|| outgoing_p2p_receiver.try_recv().ok()).count(),
+		2,
+		"expected broadcasts for stages 1 and 2"
+	);
 }

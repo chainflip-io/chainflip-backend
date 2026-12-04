@@ -42,7 +42,7 @@ use crate::{
 	p2p::{OutgoingMultisigStageMessages, VersionedCeremonyMessage},
 	ChainSigning,
 };
-use cf_primitives::{AuthorityCount, CeremonyId};
+use cf_primitives::{AuthorityCount, CeremonyId, MILLISECONDS_PER_BLOCK};
 use cf_utilities::{
 	metrics::{AUTHORIZED_CEREMONIES, CEREMONY_BAD_MSG, UNAUTHORIZED_CEREMONIES},
 	task_scope::{task_scope, Scope, ScopedJoinHandle},
@@ -81,6 +81,8 @@ const SIGNING_LABEL: &str = "signing";
 /// Ceremony trait combines type parameters that are often used together
 pub trait CeremonyTrait: 'static {
 	const CEREMONY_TYPE: &'static str;
+	/// How long to wait after the ceremony request before sending our first message.
+	const START_DELAY: Duration;
 	// Determines which curve and signing method to use
 	type Crypto: CryptoScheme;
 	// The type of data that will be used in p2p for this ceremony type
@@ -108,6 +110,10 @@ pub struct KeygenCeremony<C> {
 
 impl<C: CryptoScheme> CeremonyTrait for KeygenCeremony<C> {
 	const CEREMONY_TYPE: &'static str = KEYGEN_LABEL;
+	// Keygens and handovers include rotation candidates, which other engines only allow to
+	// connect once they have processed the block that started the rotation. Without the delay,
+	// a candidate's first message could be rejected and lost, failing the ceremony.
+	const START_DELAY: Duration = Duration::from_millis(MILLISECONDS_PER_BLOCK);
 	type Crypto = C;
 	type Data = KeygenData<<C as CryptoScheme>::Point>;
 	type Request = CeremonyRequest<C>;
@@ -122,6 +128,7 @@ pub struct SigningCeremony<C> {
 
 impl<C: CryptoScheme> CeremonyTrait for SigningCeremony<C> {
 	const CEREMONY_TYPE: &'static str = SIGNING_LABEL;
+	const START_DELAY: Duration = Duration::ZERO;
 	type Crypto = C;
 	type Data = SigningData<<C as CryptoScheme>::Point>;
 	type Request = CeremonyRequest<C>;

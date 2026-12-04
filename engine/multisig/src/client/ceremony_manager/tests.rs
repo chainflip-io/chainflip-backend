@@ -20,7 +20,8 @@ use crate::{
 	client::{
 		self,
 		ceremony_manager::{
-			CeremonyHandle, CeremonyManager, CeremonyRequestState, SigningCeremony,
+			CeremonyHandle, CeremonyManager, CeremonyRequestState, CeremonyTrait, KeygenCeremony,
+			SigningCeremony,
 		},
 		ceremony_runner::CeremonyRunner,
 		common::{BroadcastFailureReason, SigningFailureReason, SigningStageName},
@@ -126,6 +127,10 @@ fn send_signing_request<C: CryptoScheme>(
 	result_receiver
 }
 
+/// Buffer size for the incoming P2P channel in tests. Matches the production
+/// `FORWARDER_BUFFER_SIZE` in `multisig_adapter.rs`.
+const TEST_INCOMING_BUFFER_SIZE: usize = 4;
+
 fn spawn_ceremony_manager<Chain: ChainSigning>(
 	our_account_id: AccountId,
 	latest_ceremony_id: CeremonyId,
@@ -135,7 +140,7 @@ fn spawn_ceremony_manager<Chain: ChainSigning>(
 	mpsc::UnboundedReceiver<OutgoingMultisigStageMessages>,
 ) {
 	let (ceremony_request_sender, ceremony_request_receiver) = mpsc::unbounded_channel();
-	let (incoming_p2p_sender, incoming_p2p_receiver) = mpsc::channel(100);
+	let (incoming_p2p_sender, incoming_p2p_receiver) = mpsc::channel(TEST_INCOMING_BUFFER_SIZE);
 	let (outgoing_p2p_sender, outgoing_p2p_receiver) = mpsc::unbounded_channel();
 	let ceremony_manager =
 		CeremonyManager::<Chain>::new(our_account_id, outgoing_p2p_sender, latest_ceremony_id);
@@ -346,7 +351,8 @@ async fn should_cleanup_unauthorised_ceremony_if_not_participating() {
 			let our_account_id = ACCOUNT_IDS[0].clone();
 
 			// Create a ceremony manager but don't run it yet
-			let (_incoming_p2p_sender, incoming_p2p_receiver) = tokio::sync::mpsc::channel(100);
+			let (_incoming_p2p_sender, incoming_p2p_receiver) =
+				tokio::sync::mpsc::channel(TEST_INCOMING_BUFFER_SIZE);
 			let (ceremony_request_sender, ceremony_request_receiver) =
 				tokio::sync::mpsc::unbounded_channel();
 			let (outgoing_p2p_sender, _outgoing_p2p_receiver) =
@@ -421,7 +427,7 @@ async fn should_cleanup_unauthorised_ceremony_if_not_participating() {
 
 // Test that the ceremony manager will take an incoming p2p message and give it to the ceremony
 // runner. Also checks that the ceremony runner processes incoming messages.
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn should_route_p2p_message() {
 	let our_account_id = ACCOUNT_IDS[0].clone();
 	let sender_account_id = ACCOUNT_IDS[1].clone();
@@ -447,8 +453,9 @@ async fn should_route_p2p_message() {
 
 	let _result = ceremony_request_sender.send(request);
 
-	// Small delay to let the ceremony start
-	tokio::time::sleep(Duration::from_millis(50)).await;
+	// Let the ceremony start
+	tokio::time::sleep(KeygenCeremony::<EvmCryptoScheme>::START_DELAY + Duration::from_millis(50))
+		.await;
 
 	// Receive the stage 1 broadcast
 	let _stage_1_broadcast = outgoing_p2p_receiver.try_recv().unwrap();
