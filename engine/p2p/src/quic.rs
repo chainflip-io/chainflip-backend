@@ -52,6 +52,8 @@ mod auth;
 mod cert;
 mod connection;
 mod outbound;
+#[cfg(test)]
+mod tests;
 
 use std::{
 	collections::{BTreeMap, HashMap},
