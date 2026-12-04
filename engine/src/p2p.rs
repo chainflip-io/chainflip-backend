@@ -15,8 +15,11 @@
 // SPDX-License-Identifier: Apache-2.0
 
 mod peer_info_submitter;
+#[cfg(test)]
+mod tests;
 
 use std::{
+	collections::{BTreeMap, BTreeSet},
 	net::{IpAddr, Ipv4Addr},
 	sync::Arc,
 };
@@ -39,9 +42,13 @@ use anyhow::Context;
 use cf_chains::{btc::BitcoinCrypto, dot::PolkadotCrypto, evm::EvmCrypto, sol::SolanaCrypto};
 use engine_p2p::muxer::P2PMuxer;
 use futures::{Future, FutureExt, StreamExt};
+use pallet_cf_validator::{
+	AccountPeerMapping, CurrentRotationPhase, HistoricalAuthorities, RotationPhase,
+};
 use sp_core::H256;
+use state_chain_runtime::{AccountId, Runtime};
 use tokio::sync::{mpsc::UnboundedSender, oneshot};
-use tracing::{error, info_span, Instrument};
+use tracing::{error, info_span, warn, Instrument};
 use zeroize::Zeroizing;
 
 use cf_utilities::{read_clean_and_decode_hex_str_file, task_scope::task_scope};
@@ -83,13 +90,16 @@ where
 		engine_p2p::P2PKey::new(&ed_secret_key)
 	};
 
-	let current_peers =
-		peer_info_submitter::get_current_peer_infos(&state_chain_client, initial_block_hash)
-			.await
-			.context("Failed to get initial peer info")?;
+	let peer_infos = get_peer_infos(&*state_chain_client, initial_block_hash)
+		.await
+		.context("Failed to get initial peer info")?;
 	let our_account_id = state_chain_client.account_id();
 
-	let own_peer_info = current_peers.iter().find(|pi| pi.account_id == our_account_id).cloned();
+	let own_peer_info = peer_infos.get(&our_account_id).cloned();
+
+	let allowed_accounts = get_allowed_accounts(&*state_chain_client, initial_block_hash)
+		.await
+		.context("Failed to get the initial set of allowed p2p peers")?;
 
 	let (incoming_message_sender, incoming_message_receiver) =
 		engine_p2p::fair_channel::fair_channel(engine_p2p::core::INCOMING_MESSAGE_PER_PEER_LIMIT);
@@ -133,7 +143,8 @@ where
 					engine_p2p::core::start(
 						node_key,
 						settings.port,
-						current_peers,
+						peer_infos,
+						allowed_accounts,
 						our_account_id,
 						incoming_message_sender,
 						outgoing_message_receiver,
@@ -151,12 +162,7 @@ where
 			});
 
 			scope.spawn(async move {
-				monitor_p2p_registration_events(
-					state_chain_client,
-					sc_block_stream,
-					peer_update_sender,
-				)
-				.await;
+				monitor_peers(state_chain_client, sc_block_stream, peer_update_sender).await;
 				Ok(())
 			});
 
@@ -179,51 +185,87 @@ where
 	))
 }
 
-/// Monitors the State Chain for peer registration events and sends them to the P2P client.
-/// This is done separate to the SC Observer because we do not want to process events in the initial
-/// block.
-async fn monitor_p2p_registration_events<StateChainClient, BlockStream: StreamApi<FINALIZED>>(
+/// Monitors the State Chain for peer registrations and the set of allowed accounts, and sends them
+/// to the P2P client. This is done separate to the SC Observer because we do not want to process
+/// events in the initial block.
+async fn monitor_peers<StateChainClient, BlockStream: StreamApi<FINALIZED>>(
 	state_chain_client: Arc<StateChainClient>,
 	sc_block_stream: BlockStream,
 	peer_update_sender: UnboundedSender<PeerUpdate>,
 ) where
 	StateChainClient: StorageApi + 'static + Send + Sync,
 {
-	use state_chain_runtime::Runtime;
 	type CfeEvent = pallet_cf_cfe_interface::CfeEvent<Runtime>;
 
 	let mut sc_block_stream = Box::pin(sc_block_stream);
+	// The receiver is only dropped when the p2p core has exited, leaving nothing to update.
+	let send = |update: PeerUpdate| {
+		let sent = peer_update_sender.send(update).is_ok();
+		if !sent {
+			error!("Stopping peer monitoring as the p2p core has exited");
+		}
+		sent
+	};
+	// Set when a block's registration events couldn't be read, so some may have been missed. The
+	// full set of registered peers is then read in place of the events until a read succeeds.
+	let mut resync_registrations = false;
 	loop {
 		match sc_block_stream.next().await {
 			Some(current_block) => {
-				if let Ok(events) = state_chain_client
-					.storage_value::<pallet_cf_cfe_interface::CfeEvents<Runtime>>(
-						current_block.hash,
-					)
-					.await
-				{
-					for event in events {
-						match event {
-							CfeEvent::PeerIdRegistered { account_id, pubkey, port, ip } => {
-								peer_update_sender
-									.send(PeerUpdate::Registered(PeerInfo::new(
-										account_id,
-										pubkey,
-										ip.into(),
-										port,
-									)))
-									.unwrap();
+				if !resync_registrations {
+					match state_chain_client
+						.storage_value::<pallet_cf_cfe_interface::CfeEvents<Runtime>>(
+							current_block.hash,
+						)
+						.await
+					{
+						Ok(events) =>
+							for event in events {
+								match event {
+									CfeEvent::PeerIdRegistered { account_id, pubkey, port, ip } =>
+										if !send(PeerUpdate::Registered(PeerInfo::new(
+											account_id,
+											pubkey,
+											ip.into(),
+											port,
+										))) {
+											return
+										},
+									CfeEvent::PeerIdDeregistered { account_id, .. } => {
+										if !send(PeerUpdate::Deregistered(account_id)) {
+											return
+										}
+									},
+									// We only care about peer registration events
+									_ => {},
+								}
 							},
-							CfeEvent::PeerIdDeregistered { account_id, pubkey } => {
-								peer_update_sender
-									.send(PeerUpdate::Deregistered(account_id, pubkey))
-									.unwrap();
-							},
-							_ => {
-								// We only care about peer registration events
-							},
-						}
+						Err(error) => {
+							warn!("Failed to read peer registration events: {error:#}");
+							resync_registrations = true;
+						},
 					}
+				}
+				if resync_registrations {
+					match get_peer_infos(&*state_chain_client, current_block.hash).await {
+						Ok(peer_infos) => {
+							if !send(PeerUpdate::RegisteredPeers(peer_infos)) {
+								return
+							}
+							resync_registrations = false;
+						},
+						Err(error) => warn!("Failed to read registered peers: {error:#}"),
+					}
+				}
+
+				// The allowed set changes without an event, e.g. when a rotation starts. On failure
+				// the core keeps the previous set.
+				match get_allowed_accounts(&*state_chain_client, current_block.hash).await {
+					Ok(allowed_accounts) =>
+						if !send(PeerUpdate::AllowedAccounts(allowed_accounts)) {
+							return
+						},
+					Err(error) => warn!("Failed to read the set of allowed p2p peers: {error:#}"),
 				}
 			},
 			None => {
@@ -231,5 +273,55 @@ async fn monitor_p2p_registration_events<StateChainClient, BlockStream: StreamAp
 				break
 			},
 		}
+	}
+}
+
+async fn get_peer_infos<StateChainClient: StorageApi>(
+	state_chain_client: &StateChainClient,
+	block_hash: H256,
+) -> anyhow::Result<BTreeMap<AccountId, PeerInfo>> {
+	Ok(state_chain_client
+		.storage_map::<AccountPeerMapping<Runtime>, Vec<_>>(block_hash)
+		.await?
+		.into_iter()
+		.map(|(account_id, (pubkey, port, ip))| {
+			(account_id.clone(), PeerInfo::new(account_id, pubkey, ip.into(), port))
+		})
+		.collect())
+}
+
+/// The accounts the p2p core admits: the authorities of every epoch that has not expired, plus the
+/// candidates of a rotation in progress. Registering a peer id only requires the validator role, so
+/// admitting every registered peer would expose the p2p stack to accounts that never take part in a
+/// ceremony. Previous epochs are included because a signing request keeps the epoch it was
+/// requested in across retries, so its ceremonies can include authorities that have since left.
+async fn get_allowed_accounts<StateChainClient: StorageApi>(
+	state_chain_client: &StateChainClient,
+	block_hash: H256,
+) -> anyhow::Result<BTreeSet<AccountId>> {
+	// The validator pallet removes an epoch's entry when the epoch expires, so this holds exactly
+	// the unexpired epochs, including the current one.
+	let (unexpired_authorities, rotation_phase) = futures::try_join!(
+		state_chain_client.storage_map::<HistoricalAuthorities<Runtime>, Vec<_>>(block_hash),
+		state_chain_client.storage_value::<CurrentRotationPhase<Runtime>>(block_hash),
+	)?;
+
+	Ok(unexpired_authorities
+		.into_iter()
+		.flat_map(|(_epoch, authorities)| authorities)
+		.chain(rotation_candidates(rotation_phase))
+		.collect())
+}
+
+/// Excludes banned candidates, which take no further part in the rotation.
+fn rotation_candidates(rotation_phase: RotationPhase<Runtime>) -> BTreeSet<AccountId> {
+	match rotation_phase {
+		RotationPhase::Idle => BTreeSet::new(),
+		RotationPhase::KeygensInProgress(rotation_state) |
+		RotationPhase::KeyHandoversInProgress(rotation_state) |
+		RotationPhase::ActivatingKeys(rotation_state) |
+		RotationPhase::NewKeysActivated(rotation_state) => rotation_state.authority_candidates(),
+		RotationPhase::SessionRotating(new_authorities, _bond) =>
+			new_authorities.into_iter().collect(),
 	}
 }
