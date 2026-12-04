@@ -34,6 +34,7 @@ use engine_sc_client::{
 };
 
 use engine_p2p::{
+	admission::{PeerChange, PeerSet},
 	core::{PeerInfo, PeerUpdate},
 	MultisigMessageReceiver, MultisigMessageSender,
 };
@@ -47,7 +48,10 @@ use pallet_cf_validator::{
 };
 use sp_core::H256;
 use state_chain_runtime::{AccountId, Runtime};
-use tokio::sync::{mpsc::UnboundedSender, oneshot};
+use tokio::sync::{
+	mpsc::{UnboundedReceiver, UnboundedSender},
+	oneshot,
+};
 use tracing::{error, info_span, warn, Instrument};
 use zeroize::Zeroizing;
 
@@ -100,6 +104,8 @@ where
 	let allowed_accounts = get_allowed_accounts(&*state_chain_client, initial_block_hash)
 		.await
 		.context("Failed to get the initial set of allowed p2p peers")?;
+	let peers = PeerSet::new(our_account_id.clone(), peer_infos, allowed_accounts);
+	let admitted_peers = peers.admitted().cloned().collect();
 
 	let (incoming_message_sender, incoming_message_receiver) =
 		engine_p2p::fair_channel::fair_channel(engine_p2p::core::INCOMING_MESSAGE_PER_PEER_LIMIT);
@@ -108,6 +114,7 @@ where
 		tokio::sync::mpsc::unbounded_channel();
 
 	let (peer_update_sender, peer_update_receiver) = tokio::sync::mpsc::unbounded_channel();
+	let (peer_change_sender, peer_change_receiver) = tokio::sync::mpsc::unbounded_channel();
 
 	let (p2p_ready_sender, p2p_ready_receiver) = oneshot::channel();
 
@@ -143,12 +150,11 @@ where
 					engine_p2p::core::start(
 						node_key,
 						settings.port,
-						peer_infos,
-						allowed_accounts,
+						admitted_peers,
 						our_account_id,
 						incoming_message_sender,
 						outgoing_message_receiver,
-						peer_update_receiver,
+						peer_change_receiver,
 					)
 					.await?;
 
@@ -158,6 +164,11 @@ where
 
 			scope.spawn(async move {
 				muxer_future.await;
+				Ok(())
+			});
+
+			scope.spawn(async move {
+				admit_peers(peers, peer_update_receiver, peer_change_sender).await;
 				Ok(())
 			});
 
@@ -183,6 +194,22 @@ where
 		p2p_ready_receiver,
 		fut,
 	))
+}
+
+/// Turns what the State Chain tells us about peers into the admissions and evictions the transport
+/// acts on.
+async fn admit_peers(
+	mut peers: PeerSet,
+	mut peer_update_receiver: UnboundedReceiver<PeerUpdate>,
+	peer_change_sender: UnboundedSender<PeerChange>,
+) {
+	while let Some(update) = peer_update_receiver.recv().await {
+		for change in peers.update(update) {
+			if peer_change_sender.send(change).is_err() {
+				return;
+			}
+		}
+	}
 }
 
 /// Monitors the State Chain for peer registrations and the set of allowed accounts, and sends them
