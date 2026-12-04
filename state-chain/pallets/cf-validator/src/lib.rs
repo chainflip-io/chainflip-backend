@@ -66,7 +66,7 @@ use sp_std::{
 	prelude::*,
 };
 
-use crate::rotation_state::RotationState;
+pub use crate::rotation_state::RotationState;
 
 pub use pallet_grandpa::GrandpaVoteDelegation;
 use sp_consensus_grandpa::AuthorityId as GrandpaAuthorityId;

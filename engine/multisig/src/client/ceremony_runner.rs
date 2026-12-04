@@ -105,8 +105,18 @@ where
 		// an authorised one with a ceremony request
 		let mut runner = Self::new_unauthorised(outcome_sender);
 		let mut ceremony_start: Option<Instant> = None;
-		// Fuse the oneshot future so it will not get called twice
-		let mut request_receiver = request_receiver.fuse();
+		// The request waits here for `START_DELAY`, keeping the ceremony unauthorised so that
+		// messages from parties that started earlier are delayed rather than dropped. Fused so
+		// that it is not polled again once it has completed.
+		let delayed_request = async move {
+			let request = request_receiver.await;
+			if request.is_ok() {
+				tokio::time::sleep(Ceremony::START_DELAY).await;
+			}
+			request
+		}
+		.fuse();
+		let mut delayed_request = std::pin::pin!(delayed_request);
 
 		let outcome = loop {
 			tokio::select! {
@@ -117,7 +127,7 @@ where
 					}
 
 				}
-				request = &mut request_receiver => {
+				request = &mut delayed_request => {
 
 					let request = request.expect("Ceremony request channel was dropped unexpectedly");
 					ceremony_start = Some(Instant::now());
