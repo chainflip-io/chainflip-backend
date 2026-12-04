@@ -26,7 +26,7 @@ use cf_chains::{
 };
 use cf_primitives::AccountId;
 use engine_p2p::{
-	fair_channel::{fair_channel, FairReceiver, FairSender},
+	fair_channel::{fair_channel, FairReceiver, FairSender, Weight},
 	OutgoingMessage,
 };
 use futures::Future;
@@ -87,13 +87,13 @@ const FORWARDER_BUFFER_SIZE: usize = 4;
 pub struct P2PMuxer {
 	all_incoming_receiver: FairReceiver<AccountId, Vec<u8>>,
 	all_outgoing_sender: UnboundedSender<OutgoingMessage>,
-	eth_incoming_sender: FairSender<AccountId, VersionedCeremonyMessage>,
+	eth_incoming_sender: FairSender<AccountId, QueuedMessage>,
 	eth_outgoing_receiver: UnboundedReceiver<OutgoingMultisigStageMessages>,
-	dot_incoming_sender: FairSender<AccountId, VersionedCeremonyMessage>,
+	dot_incoming_sender: FairSender<AccountId, QueuedMessage>,
 	dot_outgoing_receiver: UnboundedReceiver<OutgoingMultisigStageMessages>,
-	btc_incoming_sender: FairSender<AccountId, VersionedCeremonyMessage>,
+	btc_incoming_sender: FairSender<AccountId, QueuedMessage>,
 	btc_outgoing_receiver: UnboundedReceiver<OutgoingMultisigStageMessages>,
-	sol_incoming_sender: FairSender<AccountId, VersionedCeremonyMessage>,
+	sol_incoming_sender: FairSender<AccountId, QueuedMessage>,
 	sol_outgoing_receiver: UnboundedReceiver<OutgoingMultisigStageMessages>,
 }
 
@@ -158,16 +158,26 @@ fn add_tag_and_current_version(data: &[u8], tag: ChainTag) -> Vec<u8> {
 	VersionedMessage { version: CURRENT_PROTOCOL_VERSION, payload: &with_tag }.serialize()
 }
 
+/// A ceremony message waiting in a per-peer fair channel, which counts its payload against the
+/// sender's byte allowance.
+struct QueuedMessage(VersionedCeremonyMessage);
+
+impl Weight for QueuedMessage {
+	fn weight(&self) -> usize {
+		self.0.payload.len()
+	}
+}
+
 /// Drain a per-peer fair channel into the bounded channel that feeds a
 /// ceremony manager. Awaiting the bounded `send` applies backpressure: while
 /// the ceremony manager is busy, messages accumulate in the fair channel,
 /// where they are bounded per sender. Returns when either channel is closed.
 async fn forward(
-	mut fair_receiver: FairReceiver<AccountId, VersionedCeremonyMessage>,
+	mut fair_receiver: FairReceiver<AccountId, QueuedMessage>,
 	out_sender: Sender<(AccountId, VersionedCeremonyMessage)>,
 ) {
-	while let Some(message) = fair_receiver.recv().await {
-		if out_sender.send(message).await.is_err() {
+	while let Some((sender, QueuedMessage(message))) = fair_receiver.recv().await {
+		if out_sender.send((sender, message)).await.is_err() {
 			// The ceremony manager has gone away.
 			break;
 		}
@@ -264,8 +274,10 @@ impl P2PMuxer {
 			if version == CURRENT_PROTOCOL_VERSION {
 				match TagPlusMessage::deserialize(payload) {
 					Ok(TagPlusMessage { tag, payload }) => {
-						let message =
-							VersionedCeremonyMessage { version, payload: payload.to_vec() };
+						let message = QueuedMessage(VersionedCeremonyMessage {
+							version,
+							payload: payload.to_vec(),
+						});
 						let sender = match tag {
 							ChainTag::Ethereum => &self.eth_incoming_sender,
 							ChainTag::Polkadot => &self.dot_incoming_sender,
