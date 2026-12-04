@@ -25,6 +25,7 @@ import type {
   PalletCfEnvironmentPalletConfigUpdate,
   CfPrimitivesChainsAssetsAnyAsset,
   CfTraitsFailedDepositRecoveryOutcome,
+  CfPrimitivesP2pTransport,
   PalletCfFlipImbalancesImbalanceSource,
   PalletCfFlipPalletConfigUpdate,
   CfTraitsFundingSource,
@@ -418,6 +419,16 @@ export interface ChainEvents extends GenericChainEvents {
         reference: Bytes;
         error: DispatchError;
       }
+    >;
+
+    /**
+     * The network-wide P2P transport selection has been updated. Engines switch to the new
+     * transport in-process.
+     **/
+    P2pTransportUpdated: GenericPalletEvent<
+      'Environment',
+      'P2pTransportUpdated',
+      { transport: CfPrimitivesP2pTransport }
     >;
 
     /**
