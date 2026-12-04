@@ -19,11 +19,12 @@
 //! This crate provides protocol-agnostic peer-to-peer messaging infrastructure.
 //! It handles:
 //! - Peer discovery and connection management
-//! - Encrypted communication using X25519 (ZMQ CURVE)
+//! - Encrypted communication using X25519 (ZMQ) or TLS 1.3 with Ed25519 (QUIC)
 //!
 //! Payloads are opaque: framing and routing them for multisig is the engine's job.
 
 // Transport modules
+pub mod quic;
 pub mod zmq;
 
 // Shared modules

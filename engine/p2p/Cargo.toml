@@ -24,13 +24,21 @@ serde = { workspace = true, default-features = true, features = [
 ] }
 sha2 = { workspace = true, default-features = true }
 tokio = { workspace = true, features = ["full", "test-util"] }
-ed25519-dalek = { workspace = true, features = ["rand_core"] }
+ed25519-dalek = { workspace = true, features = ["pkcs8", "rand_core"] }
 rand = { workspace = true, default-features = true, features = ["alloc"] }
 tracing = { workspace = true }
 x25519-dalek = { workspace = true, features = ["serde", "static_secrets"] }
 
 # ZMQ transport
 zmq = { workspace = true, features = ["vendored"] }
+
+# QUIC transport
+quinn = { workspace = true }
+rcgen = { workspace = true }
+rustls = { workspace = true }
+rustls-pki-types = { workspace = true }
+socket2 = { workspace = true }
+x509-parser = { workspace = true }
 
 # Local deps
 cf-utilities = { workspace = true, default-features = true }
