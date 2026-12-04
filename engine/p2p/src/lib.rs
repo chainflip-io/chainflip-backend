@@ -19,13 +19,14 @@
 //! This crate provides protocol-agnostic peer-to-peer messaging infrastructure.
 //! It handles:
 //! - Peer discovery and connection management
-//! - Encrypted communication using X25519 (ZMQ CURVE)
+//! - Encrypted communication using X25519 (ZMQ) or TLS 1.3 with Ed25519 (QUIC)
 //!
 //! Payloads are opaque: framing and routing them for multisig is the engine's job.
 
 use sp_core::ed25519;
 
 // Transport modules
+pub mod quic;
 pub mod zmq;
 
 // Shared modules
@@ -65,8 +66,8 @@ pub struct X25519KeyPair {
 
 /// Key material for P2P communication.
 ///
-/// Contains both the Ed25519 signing key and the derived X25519 encryption key
-/// (used for CURVE encryption in ZMQ).
+/// Contains both the Ed25519 signing key (used for TLS identity in QUIC)
+/// and the derived X25519 encryption key (used for CURVE encryption in ZMQ).
 pub struct P2PKey {
 	pub signing_key: ed25519_dalek::SigningKey,
 	pub encryption_key: X25519KeyPair,
