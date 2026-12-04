@@ -41,7 +41,10 @@ use cf_utilities::{
 	Port,
 };
 use serde::{Deserialize, Serialize};
-use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
+use tokio::sync::{
+	mpsc::{UnboundedReceiver, UnboundedSender},
+	oneshot,
+};
 use tracing::{debug, error, info, info_span, trace, warn, Instrument};
 
 use crate::{
@@ -84,6 +87,9 @@ const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(3);
 pub const MAX_INACTIVITY_THRESHOLD: Duration = Duration::from_secs(60 * 60);
 /// How often to check for "stale" connections
 pub const ACTIVITY_CHECK_INTERVAL: Duration = Duration::from_secs(60);
+
+/// How often the native ZMQ threads wake up to check whether the transport has stopped.
+const STOP_CHECK_INTERVAL_MS: i64 = 100;
 
 /// ZMQ's internal peer representation. In addition to the shared [`PeerInfo`] fields it
 /// carries the x25519 (CURVE) public key derived from the peer's Ed25519 key.
@@ -142,6 +148,8 @@ struct ReconnectContext {
 
 impl ReconnectContext {
 	fn new(reconnect_sender: UnboundedSender<AccountId>) -> Self {
+		// The gauge is shared with the other transport, which may have run before this one.
+		P2P_RECONNECT_PEERS.set(0);
 		ReconnectContext { reconnect_delays: BTreeMap::new(), reconnect_sender }
 	}
 
@@ -286,6 +294,7 @@ pub async fn start(
 	incoming_message_sender: FairSender<AccountId, Vec<u8>>,
 	outgoing_message_receiver: UnboundedReceiver<OutgoingMessage>,
 	peer_change_receiver: UnboundedReceiver<PeerChange>,
+	shutdown: oneshot::Receiver<()>,
 ) -> anyhow::Result<()> {
 	debug!("Our derived x25519 pubkey: {}", pk_to_string(&p2p_key.encryption_key.public_key));
 
@@ -306,10 +315,13 @@ pub async fn start(
 			peer_change_receiver,
 			monitor_event_receiver,
 			reconnect_receiver,
+			shutdown,
 		)
 		.instrument(info_span!("p2p"))
 		.await;
 
+	// `context` is dropped here, whose `Drop` stops the native listening thread and releases
+	// the ZMQ socket, so a subsequently-started transport can take over.
 	Ok(())
 }
 
@@ -329,12 +341,15 @@ impl P2PContext {
 
 		zmq_context.set_max_sockets(65536).expect("should update socket limit");
 
-		let authenticator = auth::start_authentication_thread(zmq_context.clone());
+		let stop_thread = Arc::new(AtomicBool::new(false));
+
+		let authenticator =
+			auth::start_authentication_thread(zmq_context.clone(), stop_thread.clone());
 
 		let (reconnect_sender, reconnect_receiver) = tokio::sync::mpsc::unbounded_channel();
 
 		let (monitor_handle, monitor_event_receiver) =
-			monitor::start_monitoring_thread(zmq_context.clone());
+			monitor::start_monitoring_thread(zmq_context.clone(), stop_thread.clone());
 
 		let context = P2PContext {
 			zmq_context,
@@ -346,7 +361,7 @@ impl P2PContext {
 			reconnect_context: ReconnectContext::new(reconnect_sender),
 			incoming_message_sender,
 			our_account_id,
-			stop_thread: Arc::new(AtomicBool::new(false)),
+			stop_thread,
 		};
 
 		(context, monitor_event_receiver, reconnect_receiver)
@@ -359,11 +374,16 @@ impl P2PContext {
 		mut peer_change_receiver: UnboundedReceiver<PeerChange>,
 		mut monitor_event_receiver: UnboundedReceiver<MonitorEvent>,
 		mut reconnect_receiver: UnboundedReceiver<AccountId>,
+		mut shutdown: oneshot::Receiver<()>,
 	) {
 		let mut check_activity_interval = make_periodic_tick(ACTIVITY_CHECK_INTERVAL, false);
 
 		loop {
 			tokio::select! {
+				_ = &mut shutdown => {
+					info!("Shutting down ZMQ transport");
+					break
+				}
 				Some(messages) = outgoing_message_receiver.recv() => {
 					self.send_messages(messages);
 				}

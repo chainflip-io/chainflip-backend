@@ -21,7 +21,10 @@
 
 use std::{
 	collections::HashMap,
-	sync::{Arc, RwLock},
+	sync::{
+		atomic::{AtomicBool, Ordering},
+		Arc, RwLock,
+	},
 };
 
 use tracing::{info, info_span, trace, warn};
@@ -120,15 +123,18 @@ impl Authenticator {
 		}
 	}
 
-	pub fn run(self: Arc<Self>, socket: zmq::Socket) {
+	pub fn run(self: Arc<Self>, socket: zmq::Socket, stop: Arc<AtomicBool>) {
 		let span = info_span!("p2p");
 		let _entered = span.enter();
 
 		info!("Started authentication thread!");
 		// TODO: ensure that the rest of the program terminates
 		// if this thread panics (which is unlikely)
-		loop {
-			self.process_authentication_request(&socket);
+		// Wake up regularly to notice `stop`, so the thread ends with the transport.
+		while !stop.load(Ordering::Relaxed) {
+			if socket.poll(zmq::POLLIN, super::STOP_CHECK_INTERVAL_MS).unwrap_or(0) > 0 {
+				self.process_authentication_request(&socket);
+			}
 		}
 	}
 }
@@ -141,7 +147,10 @@ struct AuthRequest {
 	pubkey: XPublicKey,
 }
 
-pub fn start_authentication_thread(context: zmq::Context) -> Arc<Authenticator> {
+pub fn start_authentication_thread(
+	context: zmq::Context,
+	stop: Arc<AtomicBool>,
+) -> Arc<Authenticator> {
 	let authenticator = Arc::new(Authenticator::new());
 
 	// Note ZMQ implements the REQ side of this socket
@@ -157,7 +166,7 @@ pub fn start_authentication_thread(context: zmq::Context) -> Arc<Authenticator> 
 	let authenticator_clone = authenticator.clone();
 
 	super::spawn_named("p2p-auth", move || {
-		authenticator.run(zap_socket);
+		authenticator.run(zap_socket, stop);
 	});
 
 	authenticator_clone

@@ -34,7 +34,7 @@ use engine_sc_client::{
 	stream_api::{StreamApi, FINALIZED},
 };
 
-pub use engine_p2p::{PeerChange, PeerInfo, PeerSet, PeerUpdate};
+pub use engine_p2p::{PeerInfo, PeerUpdate};
 
 pub use multisig_adapter::{MultisigChannels, MultisigMessageReceiver, MultisigMessageSender};
 
@@ -45,11 +45,8 @@ use pallet_cf_validator::{
 };
 use sp_core::H256;
 use state_chain_runtime::{AccountId, Runtime};
-use tokio::sync::{
-	mpsc::{UnboundedReceiver, UnboundedSender},
-	oneshot,
-};
-use tracing::{error, info_span, warn, Instrument};
+use tokio::sync::{mpsc::UnboundedSender, oneshot};
+use tracing::{error, info, info_span, warn, Instrument};
 use zeroize::Zeroizing;
 
 use cf_utilities::{read_clean_and_decode_hex_str_file, task_scope::task_scope};
@@ -95,8 +92,7 @@ where
 	let allowed_accounts = get_allowed_accounts(&*state_chain_client, initial_block_hash)
 		.await
 		.context("Failed to get the initial set of allowed p2p peers")?;
-	let peers = PeerSet::new(our_account_id.clone(), peer_infos, allowed_accounts);
-	let admitted_peers = peers.admitted().cloned().collect();
+	let peers = engine_p2p::PeerSet::new(our_account_id.clone(), peer_infos, allowed_accounts);
 
 	let (incoming_message_sender, incoming_message_receiver) =
 		fair_channel(engine_p2p::INCOMING_MESSAGE_PER_PEER_LIMIT);
@@ -105,13 +101,28 @@ where
 		tokio::sync::mpsc::unbounded_channel();
 
 	let (peer_update_sender, peer_update_receiver) = tokio::sync::mpsc::unbounded_channel();
-	let (peer_change_sender, peer_change_receiver) = tokio::sync::mpsc::unbounded_channel();
+
+	// Carries the newly-selected transport from the monitor to the supervisor when governance
+	// changes the network-wide transport, so it can be restarted in-process.
+	let (transport_restart_sender, transport_restart_receiver) =
+		tokio::sync::mpsc::unbounded_channel();
 
 	let (p2p_ready_sender, p2p_ready_receiver) = oneshot::channel();
 
 	// Create multisig channels with topic muxer
 	let (multisig_channels, muxer_future) =
 		MultisigChannels::new(incoming_message_receiver, outgoing_message_sender);
+
+	// Read the network-wide P2P transport selection from the State Chain. If it later
+	// changes, the monitor task below has the supervisor switch to the new transport
+	// in-process, keeping the whole validator set on a single (wire-incompatible) transport.
+	let initial_transport = state_chain_client
+		.storage_value::<pallet_cf_environment::P2pTransportValue<state_chain_runtime::Runtime>>(
+			initial_block_hash,
+		)
+		.await
+		.context("Failed to read the P2P transport setting from the State Chain")?;
+	info!("P2P transport selected by the State Chain: {initial_transport}");
 
 	let fut = task_scope(move |scope| {
 		async move {
@@ -130,14 +141,20 @@ where
 
 					p2p_ready_sender.send(()).unwrap();
 
-					engine_p2p::zmq::start(
+					// The supervisor owns the muxer-facing channels and (re)starts the
+					// transport in-process whenever the monitor signals a change, so a
+					// transport switch does not disturb the muxer or the multisig ceremonies
+					// above it.
+					engine_p2p::supervisor::run_transport_supervisor(
+						to_engine_transport(initial_transport),
 						node_key,
 						settings.port,
-						admitted_peers,
 						our_account_id,
+						peers,
 						incoming_message_sender,
 						outgoing_message_receiver,
-						peer_change_receiver,
+						peer_update_receiver,
+						transport_restart_receiver,
 					)
 					.await?;
 
@@ -151,12 +168,14 @@ where
 			});
 
 			scope.spawn(async move {
-				admit_peers(peers, peer_update_receiver, peer_change_sender).await;
-				Ok(())
-			});
-
-			scope.spawn(async move {
-				monitor_peers(state_chain_client, sc_block_stream, peer_update_sender).await;
+				monitor_peers(
+					state_chain_client,
+					sc_block_stream,
+					peer_update_sender,
+					transport_restart_sender,
+					initial_transport,
+				)
+				.await;
 				Ok(())
 			});
 
@@ -168,19 +187,11 @@ where
 	Ok((multisig_channels, p2p_ready_receiver, fut))
 }
 
-/// Turns what the State Chain tells us about peers into the admissions and evictions the transport
-/// acts on.
-async fn admit_peers(
-	mut peers: PeerSet,
-	mut peer_update_receiver: UnboundedReceiver<PeerUpdate>,
-	peer_change_sender: UnboundedSender<PeerChange>,
-) {
-	while let Some(update) = peer_update_receiver.recv().await {
-		for change in peers.update(update) {
-			if peer_change_sender.send(change).is_err() {
-				return;
-			}
-		}
+/// Maps the on-chain transport selection to the engine's transport enum.
+fn to_engine_transport(transport: cf_primitives::P2pTransport) -> engine_p2p::Transport {
+	match transport {
+		cf_primitives::P2pTransport::Zmq => engine_p2p::Transport::Zmq,
+		cf_primitives::P2pTransport::Quic => engine_p2p::Transport::Quic,
 	}
 }
 
@@ -191,11 +202,14 @@ async fn monitor_peers<StateChainClient, BlockStream: StreamApi<FINALIZED>>(
 	state_chain_client: Arc<StateChainClient>,
 	sc_block_stream: BlockStream,
 	peer_update_sender: UnboundedSender<PeerUpdate>,
+	transport_restart_sender: UnboundedSender<engine_p2p::Transport>,
+	initial_transport: cf_primitives::P2pTransport,
 ) where
 	StateChainClient: StorageApi + 'static + Send + Sync,
 {
 	type CfeEvent = pallet_cf_cfe_interface::CfeEvent<Runtime>;
 
+	let mut current_transport = initial_transport;
 	let mut sc_block_stream = Box::pin(sc_block_stream);
 	// The receiver is only dropped when the p2p core has exited, leaving nothing to update.
 	let send = |update: PeerUpdate| {
@@ -265,6 +279,27 @@ async fn monitor_peers<StateChainClient, BlockStream: StreamApi<FINALIZED>>(
 							return
 						},
 					Err(error) => warn!("Failed to read the set of allowed p2p peers: {error:#}"),
+				}
+
+				// If governance has changed the network-wide transport, have the supervisor switch
+				// to it in-process. A failed read is not a change: it leaves the current transport
+				// running.
+				if let Ok(on_chain_transport) = state_chain_client
+					.storage_value::<pallet_cf_environment::P2pTransportValue<Runtime>>(
+						current_block.hash,
+					)
+					.await
+				{
+					if on_chain_transport != current_transport {
+						info!(
+							"P2P transport changed from {current_transport} to {on_chain_transport}; \
+							 switching in-process"
+						);
+						// The supervisor only goes away when the engine is shutting down.
+						let _ =
+							transport_restart_sender.send(to_engine_transport(on_chain_transport));
+						current_transport = on_chain_transport;
+					}
 				}
 			},
 			None => {
