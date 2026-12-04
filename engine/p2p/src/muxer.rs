@@ -307,7 +307,7 @@ mod tests {
 	use super::*;
 
 	use crate::{
-		core::INCOMING_MESSAGE_PER_PEER_LIMIT, fair_channel::fair_channel,
+		fair_channel::fair_channel, zmq::INCOMING_MESSAGE_PER_PEER_LIMIT,
 		OutgoingMultisigStageMessages,
 	};
 

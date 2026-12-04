@@ -35,7 +35,7 @@ use engine_sc_client::{
 
 use engine_p2p::{
 	admission::{PeerChange, PeerSet},
-	core::{PeerInfo, PeerUpdate},
+	zmq::{PeerInfo, PeerUpdate},
 	MultisigMessageReceiver, MultisigMessageSender,
 };
 
@@ -108,7 +108,7 @@ where
 	let admitted_peers = peers.admitted().cloned().collect();
 
 	let (incoming_message_sender, incoming_message_receiver) =
-		engine_p2p::fair_channel::fair_channel(engine_p2p::core::INCOMING_MESSAGE_PER_PEER_LIMIT);
+		engine_p2p::fair_channel::fair_channel(engine_p2p::zmq::INCOMING_MESSAGE_PER_PEER_LIMIT);
 
 	let (outgoing_message_sender, outgoing_message_receiver) =
 		tokio::sync::mpsc::unbounded_channel();
@@ -147,7 +147,7 @@ where
 
 					p2p_ready_sender.send(()).unwrap();
 
-					engine_p2p::core::start(
+					engine_p2p::zmq::start(
 						node_key,
 						settings.port,
 						admitted_peers,

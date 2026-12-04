@@ -22,12 +22,12 @@ use multisig::p2p::{OutgoingMultisigStageMessages, VersionedCeremonyMessage};
 use sp_core::ed25519;
 use tokio::sync::mpsc::{Receiver, UnboundedSender};
 
-use crate::core::{ed25519_secret_key_to_x25519_secret_key, X25519KeyPair};
+use crate::zmq::{ed25519_secret_key_to_x25519_secret_key, X25519KeyPair};
 
 pub mod admission;
-pub mod core;
 pub mod fair_channel;
 pub mod muxer;
+pub mod zmq;
 
 type EdPublicKey = ed25519::Public;
 type XPublicKey = x25519_dalek::PublicKey;

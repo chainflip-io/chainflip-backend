@@ -16,8 +16,8 @@
 
 use super::{monitor::MonitorEvent, ConnectionState, P2PContext, PeerChange, PeerInfo};
 use crate::{
-	core::{ACTIVITY_CHECK_INTERVAL, MAX_INACTIVITY_THRESHOLD},
 	fair_channel::{fair_channel, FairReceiver},
+	zmq::{ACTIVITY_CHECK_INTERVAL, MAX_INACTIVITY_THRESHOLD},
 	OutgoingMultisigStageMessages, P2PKey,
 };
 use cf_primitives::AccountId;
