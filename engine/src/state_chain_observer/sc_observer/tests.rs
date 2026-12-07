@@ -59,7 +59,7 @@ async fn start_sc_observer<BlockStream: StreamApi<FINALIZED>>(
 	sc_block_stream: BlockStream,
 	eth_rpc: MockEvmRetryRpcClient,
 ) {
-	sc_observer::start(
+	sc_observer::start_sc_observer_for_signer(
 		Arc::new(state_chain_client),
 		sc_block_stream,
 		eth_rpc,
@@ -767,7 +767,7 @@ async fn run_the_sc_observer() {
 			.await
 			.unwrap();
 
-			sc_observer::start(
+			sc_observer::start_sc_observer_for_signer(
 				state_chain_client,
 				sc_block_stream,
 				MockEvmRetryRpcClient::new(),

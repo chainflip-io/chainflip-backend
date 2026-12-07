@@ -25,6 +25,7 @@ pub mod common;
 pub mod constants;
 pub mod db;
 pub mod elections;
+pub mod engine_signer_connection;
 pub mod multisig;
 pub mod p2p;
 pub mod retrier;
@@ -182,14 +183,16 @@ async fn run_main(
 			);
 
 			let (
-				eth_outgoing_sender,
-				eth_incoming_receiver,
-				dot_outgoing_sender,
-				dot_incoming_receiver,
-				btc_outgoing_sender,
-				btc_incoming_receiver,
-				sol_outgoing_sender,
-				sol_incoming_receiver,
+				// eth_outgoing_sender,
+				// eth_incoming_receiver,
+				// dot_outgoing_sender,
+				// dot_incoming_receiver,
+				// btc_outgoing_sender,
+				// btc_incoming_receiver,
+				// sol_outgoing_sender,
+				// sol_incoming_receiver,
+				incoming_message_receiver,
+				outgoing_message_sender,
 				p2p_ready_receiver,
 				p2p_fut,
 			) = p2p::start(
@@ -202,6 +205,8 @@ async fn run_main(
 			.context("Failed to start p2p")?;
 
 			scope.spawn(p2p_fut);
+
+			/*
 
 			// Use the ceremony id counters from before the initial block so the SCO can process the
 			// events from the initial block.
@@ -254,6 +259,8 @@ async fn run_main(
 				);
 
 			scope.spawn(sol_multisig_client_backend_future);
+
+			 */
 
 			// Create all the clients
 			let eth_client = {
@@ -406,7 +413,7 @@ async fn run_main(
 			)
 			.await?;
 
-			scope.spawn(state_chain_observer::start(
+			scope.spawn(state_chain_observer::start_sc_observer_for_engine(
 				state_chain_client.clone(),
 				state_chain_stream,
 				eth_client,
@@ -416,10 +423,10 @@ async fn run_main(
 				hub_caching_client,
 				tron_client,
 				bsc_client,
-				eth_multisig_client,
-				dot_multisig_client,
-				btc_multisig_client,
-				sol_multisig_client,
+				// eth_multisig_client,
+				// dot_multisig_client,
+				// btc_multisig_client,
+				// sol_multisig_client,
 			));
 
 			p2p_ready_receiver.await.unwrap();

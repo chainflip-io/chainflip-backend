@@ -63,7 +63,7 @@ members = [
 	"utilities",
 	"utilities/proc-macros",
 	"utilities/scale-json",
-	"utilities/scale-json-event-logger",
+	"utilities/scale-json-event-logger", "engine-signer-bin",
 ]
 exclude = [
 	"state-chain/runtime-tests",

@@ -32,6 +32,7 @@ use engine_sc_client::{
 
 use engine_p2p::{
 	core::{PeerInfo, PeerUpdate},
+	fair_channel::FairReceiver,
 	MultisigMessageReceiver, MultisigMessageSender,
 };
 
@@ -39,7 +40,9 @@ use anyhow::Context;
 use cf_chains::{btc::BitcoinCrypto, dot::PolkadotCrypto, evm::EvmCrypto, sol::SolanaCrypto};
 use engine_p2p::muxer::P2PMuxer;
 use futures::{Future, FutureExt, StreamExt};
+use multisig::p2p::OutgoingMultisigStageMessages;
 use sp_core::H256;
+use sp_runtime::AccountId32;
 use tokio::sync::{mpsc::UnboundedSender, oneshot};
 use tracing::{error, info_span, Instrument};
 use zeroize::Zeroizing;
@@ -52,14 +55,16 @@ pub async fn start<StateChainClient, BlockStream: StreamApi<FINALIZED>>(
 	settings: P2PSettings,
 	initial_block_hash: H256,
 ) -> anyhow::Result<(
-	MultisigMessageSender<EvmCrypto>,
-	MultisigMessageReceiver<EvmCrypto>,
-	MultisigMessageSender<PolkadotCrypto>,
-	MultisigMessageReceiver<PolkadotCrypto>,
-	MultisigMessageSender<BitcoinCrypto>,
-	MultisigMessageReceiver<BitcoinCrypto>,
-	MultisigMessageSender<SolanaCrypto>,
-	MultisigMessageReceiver<SolanaCrypto>,
+	// MultisigMessageSender<EvmCrypto>,
+	// MultisigMessageReceiver<EvmCrypto>,
+	// MultisigMessageSender<PolkadotCrypto>,
+	// MultisigMessageReceiver<PolkadotCrypto>,
+	// MultisigMessageSender<BitcoinCrypto>,
+	// MultisigMessageReceiver<BitcoinCrypto>,
+	// MultisigMessageSender<SolanaCrypto>,
+	// MultisigMessageReceiver<SolanaCrypto>,
+	FairReceiver<AccountId32, Vec<u8>>,
+	UnboundedSender<OutgoingMultisigStageMessages>,
 	oneshot::Receiver<()>,
 	impl Future<Output = anyhow::Result<()>>,
 )>
@@ -101,17 +106,17 @@ where
 
 	let (p2p_ready_sender, p2p_ready_receiver) = oneshot::channel();
 
-	let (
-		eth_outgoing_sender,
-		eth_incoming_receiver,
-		dot_outgoing_sender,
-		dot_incoming_receiver,
-		btc_outgoing_sender,
-		btc_incoming_receiver,
-		sol_outgoing_sender,
-		sol_incoming_receiver,
-		muxer_future,
-	) = P2PMuxer::start(incoming_message_receiver, outgoing_message_sender);
+	// let (
+	// 	eth_outgoing_sender,
+	// 	eth_incoming_receiver,
+	// 	dot_outgoing_sender,
+	// 	dot_incoming_receiver,
+	// 	btc_outgoing_sender,
+	// 	btc_incoming_receiver,
+	// 	sol_outgoing_sender,
+	// 	sol_incoming_receiver,
+	// 	muxer_future,
+	// ) = P2PMuxer::start(incoming_message_receiver, outgoing_message_sender);
 
 	let fut = task_scope(move |scope| {
 		async move {
@@ -145,10 +150,10 @@ where
 				}
 			});
 
-			scope.spawn(async move {
-				muxer_future.await;
-				Ok(())
-			});
+			// scope.spawn(async move {
+			// 	muxer_future.await;
+			// 	Ok(())
+			// });
 
 			scope.spawn(async move {
 				monitor_p2p_registration_events(
@@ -166,14 +171,16 @@ where
 	});
 
 	Ok((
-		eth_outgoing_sender,
-		eth_incoming_receiver,
-		dot_outgoing_sender,
-		dot_incoming_receiver,
-		btc_outgoing_sender,
-		btc_incoming_receiver,
-		sol_outgoing_sender,
-		sol_incoming_receiver,
+		// eth_outgoing_sender,
+		// eth_incoming_receiver,
+		// dot_outgoing_sender,
+		// dot_incoming_receiver,
+		// btc_outgoing_sender,
+		// btc_incoming_receiver,
+		// sol_outgoing_sender,
+		// sol_incoming_receiver,
+		incoming_message_receiver,
+		outgoing_message_sender,
 		p2p_ready_receiver,
 		fut,
 	))

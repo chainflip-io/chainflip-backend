@@ -57,6 +57,7 @@ derive-where = { workspace = true }
 
 # Local deps
 cf-chains = { workspace = true, default-features = true }
+cf-traits = { workspace = true, default-features = true }
 cf-primitives = { workspace = true, default-features = true }
 cf-node-client = { workspace = true }
 engine-upgrade-utils = { workspace = true }
@@ -113,6 +114,14 @@ rocksdb = { workspace = true }
 
 # Used only with feature client-mocks
 mockall = { workspace = true, optional = true }
+
+# ----------------------------------------- #
+# New dependencies for the engine-signer-connection
+# ----------------------------------------- #
+
+# Already a dependency of tokio's `net` feature; `all` exposes TCP_USER_TIMEOUT.
+socket2 = { version = "0.6", features = ["all"] }
+# tokio = { version = "1", features = ["rt", "net", "time", "sync", "macros", "io-util"] }
 
 [dev-dependencies]
 mockall = { workspace = true }

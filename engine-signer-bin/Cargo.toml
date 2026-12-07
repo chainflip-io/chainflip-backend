@@ -1,0 +1,52 @@
+[package]
+name = "chainflip-signer"
+version = "2.3.8"
+edition = "2021"
+license = "Apache-2.0"
+
+[dependencies]
+
+#######################################
+# Not yet verified dependencies
+#######################################
+
+bytes = "1"
+futures-util = { version = "0.3", default-features = false, features = [
+    "std",
+    "sink",
+] }
+# Already a dependency of tokio's `net` feature; `all` exposes TCP_USER_TIMEOUT.
+socket2 = { version = "0.6", features = ["all"] }
+tokio = { version = "1", features = ["rt", "net", "time", "sync", "macros"] }
+tokio-util = { version = "0.7", features = ["codec"] }
+bincode = { workspace = true }
+
+#######################################
+# external dependencies, not minimized yet
+#######################################
+
+sp-core = { workspace = true, default-features = true }
+tracing = { workspace = true }
+
+#######################################
+# Internal dependencies, not minimized yet
+#######################################
+
+cf-utilities = { workspace = true, default-features = true }
+engine-sc-client = { workspace = true, default-features = true }
+chainflip-engine = { workspace = true, default-features = true }
+engine-p2p = { workspace = true, default-features = true }
+multisig = { workspace = true, default-features = true }
+
+
+#######################################
+# Allowed external dependencies
+#######################################
+anyhow = { workspace = true }
+
+
+[dev-dependencies]
+tokio = { version = "1", features = ["io-util"] }
+
+[lints]
+workspace = true

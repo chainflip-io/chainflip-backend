@@ -2088,6 +2088,7 @@ dependencies = [
  "cf-chains",
  "cf-node-client",
  "cf-primitives",
+ "cf-traits",
  "chrono",
  "clap",
  "config",
@@ -2144,6 +2145,7 @@ dependencies = [
  "serde_json",
  "serde_path_to_error",
  "sha2 0.10.9",
+ "socket2 0.6.5",
  "sol-prim",
  "sp-core",
  "sp-rpc",
@@ -2244,6 +2246,26 @@ dependencies = [
  "state-chain-runtime",
  "substrate-build-script-utils",
  "substrate-frame-rpc-system",
+ "utilities",
+]
+
+[[package]]
+name = "chainflip-signer"
+version = "2.3.8"
+dependencies = [
+ "anyhow",
+ "bincode 1.3.3",
+ "bytes",
+ "chainflip-engine",
+ "engine-p2p",
+ "engine-sc-client",
+ "futures-util",
+ "multisig",
+ "socket2 0.6.5",
+ "sp-core",
+ "tokio",
+ "tokio-util",
+ "tracing",
  "utilities",
 ]
 
