@@ -24,6 +24,11 @@
 //! The workaround is to "subscribe" to socket events and reconnect
 //! manually on receiving `HANDSHAKE_FAILED_AUTH` error.
 
+use std::sync::{
+	atomic::{AtomicBool, Ordering},
+	Arc,
+};
+
 use serde::{Deserialize, Serialize};
 
 use crate::message::AccountId;
@@ -113,17 +118,21 @@ fn stop_monitoring_for_peer(sockets_to_poll: &mut Vec<(zmq::Socket, SocketType)>
 /// by p2p control loop to receive commands to reconnect to the peer)
 pub fn start_monitoring_thread(
 	context: zmq::Context,
-) -> (MonitorHandle, UnboundedReceiver<MonitorEvent>) {
+	stop: Arc<AtomicBool>,
+) -> (MonitorHandle, UnboundedReceiver<MonitorEvent>, std::thread::JoinHandle<()>) {
 	// This essentially opens a (ZMQ) channel that the monitor thread
 	// uses to receive new peer sockets to monitor
 	const PEER_INFO_ENDPOINT: &str = "inproc://peer_info_for_monitoring";
 	let monitor_socket = context.socket(zmq::PUSH).unwrap();
+	// Otherwise closing the context waits for the monitor thread to read what is queued, which
+	// it won't once stopped.
+	monitor_socket.set_linger(DO_NOT_LINGER).unwrap();
 	monitor_socket.connect(PEER_INFO_ENDPOINT).unwrap();
 
 	let (monitor_event_sender, monitor_event_receiver) =
 		tokio::sync::mpsc::unbounded_channel::<MonitorEvent>();
 
-	super::spawn_named("p2p-monitor", move || {
+	let thread = super::spawn_named("p2p-monitor", move || {
 		let span = info_span!("p2p");
 		let _entered = span.enter();
 
@@ -132,7 +141,7 @@ pub fn start_monitoring_thread(
 
 		let mut sockets_to_poll = vec![(peer_receiver, SocketType::PeerReceiver)];
 
-		loop {
+		while !stop.load(Ordering::Relaxed) {
 			// While not ideal, we rebuild this vector on the fly
 			// because (1) poll items contain pointers to sockets
 			// and don't expect them to move as we add/remove sockets
@@ -145,8 +154,9 @@ pub fn start_monitoring_thread(
 
 			trace!("Items to monitor total: {}", poll_items.len());
 
-			// Block until one or more sockets are "readable"
-			let _count = zmq::poll(&mut poll_items, -1);
+			// Block until one or more sockets are "readable", waking up regularly to notice
+			// `stop` so the thread ends with the transport.
+			let _count = zmq::poll(&mut poll_items, super::STOP_CHECK_INTERVAL_MS);
 
 			let readable_indexes: Vec<_> = poll_items
 				.iter()
@@ -192,9 +202,9 @@ pub fn start_monitoring_thread(
 								warn!(
 									"Socket event: handshake failed with {account_id} ({event:?})"
 								);
-								monitor_event_sender
-									.send(MonitorEvent::ConnectionFailure(account_id.clone()))
-									.unwrap();
+								// Fails only once the transport is stopping.
+								let _ = monitor_event_sender
+									.send(MonitorEvent::ConnectionFailure(account_id.clone()));
 							},
 							zmq::SocketEvent::MONITOR_STOPPED => {
 								// This event indicates that the socket of interest has
@@ -215,9 +225,8 @@ pub fn start_monitoring_thread(
 								// the monitor socket can block, which in turn can block ZMQ's
 								// internal event loop, seemingly blocking all other sockets.
 								trace!("Socket event: authentication success with {account_id}");
-								monitor_event_sender
-									.send(MonitorEvent::ConnectionSuccess(account_id.clone()))
-									.unwrap();
+								let _ = monitor_event_sender
+									.send(MonitorEvent::ConnectionSuccess(account_id.clone()));
 							},
 							zmq::SocketEvent::CONNECT_RETRIED => {
 								P2P_MONITOR_EVENT.inc(&["connect_retried"]);
@@ -243,5 +252,5 @@ pub fn start_monitoring_thread(
 		}
 	});
 
-	(MonitorHandle { socket: monitor_socket }, monitor_event_receiver)
+	(MonitorHandle { socket: monitor_socket }, monitor_event_receiver, thread)
 }
