@@ -51,6 +51,9 @@ struct Node {
 	msg_sender: UnboundedSender<OutgoingMessage>,
 	peer_change_sender: UnboundedSender<PeerChange>,
 	msg_receiver: FairReceiver<AccountId, Vec<u8>>,
+	// Keeps the transport running for the lifetime of the node; dropping it shuts the
+	// transport down.
+	_shutdown_sender: tokio::sync::oneshot::Sender<()>,
 }
 
 fn spawn_node(
@@ -69,6 +72,8 @@ fn spawn_node(
 
 	let (peer_change_sender, peer_change_receiver) = tokio::sync::mpsc::unbounded_channel();
 
+	let (shutdown_sender, shutdown_receiver) = tokio::sync::oneshot::channel();
+
 	tokio::spawn({
 		super::start(
 			P2PKey::new(key.as_bytes()),
@@ -81,6 +86,7 @@ fn spawn_node(
 			incoming_message_sender,
 			outgoing_message_receiver,
 			peer_change_receiver,
+			shutdown_receiver,
 		)
 		.instrument(info_span!("node", idx = idx))
 	});
@@ -90,6 +96,7 @@ fn spawn_node(
 		msg_sender: outgoing_message_sender,
 		peer_change_sender,
 		msg_receiver: incoming_message_receiver,
+		_shutdown_sender: shutdown_sender,
 	}
 }
 
@@ -349,4 +356,61 @@ async fn reconnect_timer_keeps_stale_peer() {
 	// The (now redundant) timer fires:
 	context.reconnect_to_peer(&peer_id);
 	assert!(matches!(connection_state(&context, &peer_id), Some(ConnectionState::Stale)));
+}
+
+/// The transport can be stopped and started again on the same port repeatedly, as the
+/// supervisor does when it switches transports, and keeps working each time.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn restarts_on_the_same_port() {
+	let node_key1 = create_keypair();
+	let node_key2 = create_keypair();
+	let pi1 = create_node_info(AccountId::new([1; 32]), &node_key1, 8103);
+	let pi2 = create_node_info(AccountId::new([2; 32]), &node_key2, 8104);
+
+	let mut node1 = spawn_node(&node_key1, 0, pi1.clone(), &[pi1.clone(), pi2.clone()]);
+
+	for _ in 0..3 {
+		let mut node2 = spawn_node(&node_key2, 1, pi2.clone(), &[pi1.clone(), pi2.clone()]);
+		tokio::time::sleep(Duration::from_millis(500)).await;
+
+		assert!(send_and_receive_message(&node2, &mut node1).await.is_some());
+		assert!(send_and_receive_message(&node1, &mut node2).await.is_some());
+
+		drop(node2);
+		tokio::time::sleep(Duration::from_millis(500)).await;
+	}
+}
+
+/// Another transport takes over the port as soon as this one has stopped, so stopping must not
+/// return while the port is still held.
+#[tokio::test]
+async fn shutdown_releases_the_port_before_returning() {
+	let (node_key1, node_key2) = (create_keypair(), create_keypair());
+	let pi1 = create_node_info(AccountId::new([1; 32]), &node_key1, 8101);
+	let pi2 = create_node_info(AccountId::new([2; 32]), &node_key2, 8102);
+
+	let (incoming_message_sender, _incoming) = fair_channel(INCOMING_MESSAGE_PER_PEER_LIMIT);
+	let (outgoing_message_sender, outgoing_message_receiver) =
+		tokio::sync::mpsc::unbounded_channel();
+	let (_peer_change_sender, peer_change_receiver) = tokio::sync::mpsc::unbounded_channel();
+	let (shutdown_sender, shutdown_receiver) = tokio::sync::oneshot::channel();
+	let transport = tokio::spawn(super::start(
+		P2PKey::new(node_key1.as_bytes()),
+		pi1.port,
+		vec![pi2.clone()],
+		incoming_message_sender,
+		outgoing_message_receiver,
+		peer_change_receiver,
+		shutdown_receiver,
+	));
+	tokio::time::sleep(Duration::from_millis(500)).await;
+	// Leaves an outgoing socket, and a reconnection scheduled to an unreachable peer.
+	outgoing_message_sender
+		.send(OutgoingMessage::Private { messages: vec![(pi2.account_id.clone(), vec![1])] })
+		.unwrap();
+	tokio::time::sleep(Duration::from_millis(200)).await;
+
+	shutdown_sender.send(()).unwrap();
+	transport.await.unwrap().unwrap();
+	std::net::TcpListener::bind(("0.0.0.0", pi1.port)).expect("the port is free");
 }

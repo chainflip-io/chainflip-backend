@@ -18,10 +18,14 @@ use super::*;
 
 use std::{collections::BTreeSet, net::Ipv6Addr};
 
-use cf_primitives::Ed25519PublicKey;
+use cf_primitives::{Ed25519PublicKey, P2pTransport};
 use cf_utilities::cached_stream::MakeCachedStream;
-use engine_sc_client::{mocks::MockStateChainClient, stream_api::StateChainStream, BlockInfo};
+use engine_sc_client::{
+	mocks::MockStateChainClient, storage_api::StorageValueAssociatedTypes,
+	stream_api::StateChainStream, BlockInfo,
+};
 use mockall::predicate::eq;
+use pallet_cf_environment::P2pTransportValue;
 use pallet_cf_validator::RotationState;
 use tokio::sync::mpsc;
 
@@ -159,6 +163,64 @@ fn expect_allowed_set(
 		.return_once(move |_| Ok(rotation_phase));
 }
 
+/// Expects the read of the network-wide transport selection; `None` is a failed read.
+fn expect_transport(
+	client: &mut MockStateChainClient,
+	block_hash: H256,
+	transport: Option<P2pTransport>,
+) {
+	use codec::Encode;
+	expect_stored_transport(
+		client,
+		block_hash,
+		transport.map(|transport| Some(transport.encode()[0])),
+	);
+}
+
+/// Expects the read of the network-wide transport selection, as the byte stored, if any; `None`
+/// is a failed read.
+fn expect_stored_transport(
+	client: &mut MockStateChainClient,
+	block_hash: H256,
+	stored: Option<Option<u8>>,
+) {
+	use frame_support::{storage::types::OptionQuery, traits::GetDefault};
+	client
+		.expect_storage_item::<u8, GetDefault, OptionQuery>()
+		.withf(move |key, hash| {
+			*key == P2pTransportValue::<Runtime>::_hashed_key() && *hash == block_hash
+		})
+		.once()
+		.return_once(move |_, _| stored.ok_or_else(unavailable));
+}
+
+/// Runs the monitor over `blocks`, returning the peer updates and transport switches it sent.
+async fn run_monitor(
+	client: MockStateChainClient,
+	initial_transport: P2pTransport,
+	blocks: Vec<BlockInfo>,
+) -> (Vec<Update>, Vec<engine_p2p::Transport>) {
+	let (peer_update_sender, mut peer_update_receiver) = mpsc::unbounded_channel();
+	let (restart_sender, mut restart_receiver) = mpsc::unbounded_channel();
+	// The initial block is cached rather than streamed, as `monitor_peers` skips it.
+	let sc_block_stream =
+		StateChainStream::<FINALIZED, _>::new(tokio_stream::iter(blocks).make_cached(block(0)));
+
+	monitor_peers(
+		Arc::new(client),
+		sc_block_stream,
+		peer_update_sender,
+		restart_sender,
+		initial_transport,
+	)
+	.await;
+
+	(
+		summarise(std::iter::from_fn(|| peer_update_receiver.try_recv().ok())),
+		std::iter::from_fn(|| restart_receiver.try_recv().ok()).collect(),
+	)
+}
+
 #[tokio::test]
 async fn monitor_peers_forwards_registrations_and_the_allowed_set() {
 	let mut client = MockStateChainClient::new();
@@ -166,12 +228,14 @@ async fn monitor_peers_forwards_registrations_and_the_allowed_set() {
 	// Block 1: every registration is forwarded, allowed or not, as the core decides who to admit.
 	// A rotation makes 2 a candidate.
 	let block_1 = block(1);
+	expect_transport(&mut client, block_1.hash, Some(P2pTransport::Zmq));
 	expect_events(&mut client, block_1.hash, vec![registered(1), registered(3)]);
 	expect_allowed_set(&mut client, block_1.hash, &[US, 1], &[US, 1, 2]);
 
 	// Block 2: reading the allowed set fails, so no set is sent, and 1's deregistration still goes
 	// through.
 	let block_2 = block(2);
+	expect_transport(&mut client, block_2.hash, Some(P2pTransport::Zmq));
 	expect_events(&mut client, block_2.hash, vec![deregistered(1)]);
 	client
 		.expect_storage_map::<HistoricalAuthorities<Runtime>, Vec<_>>()
@@ -186,30 +250,30 @@ async fn monitor_peers_forwards_registrations_and_the_allowed_set() {
 
 	// Block 3: reading the events fails, then the fallback fails.
 	let block_3 = block(3);
+	expect_transport(&mut client, block_3.hash, Some(P2pTransport::Zmq));
 	expect_events_unavailable(&mut client, block_3.hash);
 	expect_registered_peers(&mut client, block_3.hash, None);
 	expect_allowed_set(&mut client, block_3.hash, &[US, 1], &[]);
 
 	// Block 4: the read all fallback is re-tried
 	let block_4 = block(4);
+	expect_transport(&mut client, block_4.hash, Some(P2pTransport::Zmq));
 	expect_registered_peers(&mut client, block_4.hash, Some(&[US, 2, 3]));
 	expect_allowed_set(&mut client, block_4.hash, &[US, 1], &[]);
 
 	// Block 5: back to reading the events.
 	let block_5 = block(5);
+	expect_transport(&mut client, block_5.hash, Some(P2pTransport::Zmq));
 	expect_events(&mut client, block_5.hash, vec![registered(4)]);
 	expect_allowed_set(&mut client, block_5.hash, &[US, 1], &[]);
 
-	let (peer_update_sender, mut peer_update_receiver) = mpsc::unbounded_channel();
-	// The initial block is cached rather than streamed, as `monitor_peers` skips it.
-	let sc_block_stream = StateChainStream::<FINALIZED, _>::new(
-		tokio_stream::iter([block_1, block_2, block_3, block_4, block_5]).make_cached(block(0)),
-	);
+	let (updates, restarts) =
+		run_monitor(client, P2pTransport::Zmq, vec![block_1, block_2, block_3, block_4, block_5])
+			.await;
 
-	monitor_peers(Arc::new(client), sc_block_stream, peer_update_sender).await;
-
+	assert_eq!(restarts, vec![]);
 	assert_eq!(
-		summarise(std::iter::from_fn(|| peer_update_receiver.try_recv().ok())),
+		updates,
 		vec![
 			Update::Registered(account(1)),
 			Update::Registered(account(3)),
@@ -258,4 +322,75 @@ async fn allowed_accounts_cover_unexpired_epochs_and_rotation_candidates() {
 		get_allowed_accounts(&state_chain_client, block_hash).await.unwrap(),
 		accounts(&[1, 2, 3, 4])
 	);
+}
+
+#[tokio::test]
+async fn monitor_peers_signals_each_transport_change_once() {
+	let mut client = MockStateChainClient::new();
+	let blocks: Vec<_> = (1..=4).map(block).collect();
+	for (block, transport) in blocks.iter().zip([
+		Some(P2pTransport::Quic),
+		// Unchanged.
+		Some(P2pTransport::Quic),
+		// A failed read is not a change.
+		None,
+		Some(P2pTransport::Zmq),
+	]) {
+		expect_events(&mut client, block.hash, vec![]);
+		expect_allowed_set(&mut client, block.hash, &[US], &[]);
+		expect_transport(&mut client, block.hash, transport);
+	}
+
+	let (_updates, restarts) = run_monitor(client, P2pTransport::Zmq, blocks).await;
+
+	assert_eq!(restarts, vec![engine_p2p::Transport::Quic, engine_p2p::Transport::Zmq]);
+}
+
+/// A transport added after this engine was built leaves the current one running, and doesn't
+/// stop the engine following later changes. Nothing stored means the default.
+#[tokio::test]
+async fn monitor_peers_stays_on_its_transport_when_governance_selects_an_unknown_one() {
+	let mut client = MockStateChainClient::new();
+	let blocks: Vec<_> = (1..=4).map(block).collect();
+	for (block, stored) in blocks.iter().zip([Some(200), Some(200), Some(1), None]) {
+		expect_events(&mut client, block.hash, vec![]);
+		expect_allowed_set(&mut client, block.hash, &[US], &[]);
+		expect_stored_transport(&mut client, block.hash, Some(stored));
+	}
+
+	let (_updates, restarts) = run_monitor(client, P2pTransport::Zmq, blocks).await;
+
+	assert_eq!(restarts, vec![engine_p2p::Transport::Quic, engine_p2p::Transport::Zmq]);
+}
+
+async fn start_error(ip_address: IpAddr, allow_local_ip: bool) -> String {
+	let settings = P2PSettings {
+		node_key_file: "/does/not/exist".into(),
+		ip_address,
+		port: PORT,
+		allow_local_ip,
+	};
+	match start(
+		Arc::new(MockStateChainClient::new()),
+		StateChainStream::new(tokio_stream::iter([]).make_cached(block(0))),
+		settings,
+		block(0).hash,
+	)
+	.await
+	{
+		Ok(_) => panic!("start should have failed"),
+		Err(e) => e.to_string(),
+	}
+}
+
+#[tokio::test]
+async fn start_rejects_an_unusable_ip_address() {
+	assert!(start_error(IpAddr::V4(Ipv4Addr::UNSPECIFIED), true).await.contains("valid IP"));
+	assert!(start_error(IpAddr::V4(Ipv4Addr::new(10, 0, 0, 1)), false)
+		.await
+		.contains("not globally routable"));
+	// A local address is accepted when allowed, so start gets as far as the node key.
+	assert!(start_error(IpAddr::V4(Ipv4Addr::new(10, 0, 0, 1)), true)
+		.await
+		.contains("Node Key"));
 }
