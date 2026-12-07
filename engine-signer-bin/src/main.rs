@@ -1,4 +1,10 @@
-use std::sync::{atomic::AtomicBool, Arc};
+use std::{
+	net::Ipv4Addr,
+	path::PathBuf,
+	sync::{atomic::AtomicBool, Arc},
+};
+
+use sp_core::crypto::Ss58Codec;
 
 use anyhow::Context;
 use cf_utilities::{cached_stream::CachedStream, task_scope::task_scope};
@@ -21,7 +27,44 @@ mod settings;
 pub type AccountId = sp_core::crypto::AccountId32;
 
 fn main() {
+	// Localnet values for `bashful` (see `localnet/init/scripts/start-engine.sh`).
+	// TODO: load these from config / CLI args.
+	let settings = Settings {
+		engine: settings::Engine {
+			// `testnet::BASHFUL_ACCOUNT_ID`, which the localnet dev chain spec uses.
+			// Unchecked variant because the Chainflip ss58 prefix isn't the default.
+			account_id: AccountId::from_ss58check_with_version(
+				"cFK7GTahm9qeX5Jjct3yfSvV4qLb8LJaArHL2SL6m9HAzc2sq",
+			)
+			.expect("valid ss58 address")
+			.0,
+			ip_address: Ipv4Addr::LOCALHOST.into(),
+			// Must match the port the engine binds its signer listener to.
+			port: 3200,
+		},
+		state_chain: settings::StateChain {
+			ws_endpoint: "ws://localhost:9944".to_string(),
+			// Unused: the genesis hash is queried from the node.
+			genesis_hash: String::new(),
+		},
+		secrets: settings::Secrets {
+			db_file: PathBuf::from("/tmp/chainflip/bashful/bashful.db"),
+			signer_p2p_key_file: PathBuf::from("./localnet/init/keys/bashful/node_key_file"),
+		},
+	};
+
 	// run(engine, outbound, inbound);
+	tokio::runtime::Builder::new_multi_thread()
+		.enable_all()
+		.build()
+		.unwrap()
+		.block_on(async {
+			// Note: the greeting should only be printed in normal mode (i.e. not for short-lived
+			// commands like `--version`), so we execute it only after the settings have been
+			// parsed.
+			cf_utilities::print_start_and_end!(async run_main(settings))
+		})
+		.expect("done")
 }
 
 /*
