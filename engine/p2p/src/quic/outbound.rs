@@ -25,11 +25,12 @@ use std::{collections::VecDeque, future::Future, time::Duration};
 
 use cf_utilities::metrics::{P2P_MSG_DROPPED, P2P_MSG_SENT, P2P_RECONNECT_PEERS};
 use quinn::{Connection, Endpoint};
-use tokio::{sync::mpsc::UnboundedReceiver, time::Instant};
+use tokio::{sync::mpsc::UnboundedReceiver, task::JoinSet, time::Instant};
 use tracing::{debug, warn};
 
 use super::{
-	connection::{connect_to_peer, send_message},
+	cert::unix_now,
+	connection::{connect_to_peer, send_message, LocalIdentity},
 	PeerInfo,
 };
 
@@ -52,11 +53,16 @@ pub(super) struct PeerLimits {
 	pub max_inactivity: Duration,
 	/// How long a single message may take to send before the connection is given up on.
 	pub send_timeout: Duration,
+	/// How long before the delegation we presented on a connection expires we stop sending on
+	/// it, and dial again. The peer drops what arrives after the expiry by its own clock, so
+	/// this is also the clock difference we tolerate.
+	pub retire_margin: Duration,
 }
 
 pub(super) const PEER_LIMITS: PeerLimits = PeerLimits {
 	max_inactivity: Duration::from_secs(60 * 60),
 	send_timeout: Duration::from_secs(20),
+	retire_margin: Duration::from_secs(60 * 60),
 };
 
 pub(super) enum PeerCommand {
@@ -99,11 +105,18 @@ impl Drop for Backoff {
 
 pub(super) struct PeerTask {
 	endpoint: Endpoint,
+	local_identity: LocalIdentity,
 	peer: PeerInfo,
 	commands: UnboundedReceiver<PeerCommand>,
 	queue: VecDeque<Outbound>,
 	queued_bytes: usize,
 	connection: Option<Connection>,
+	/// When to stop sending on `connection`, in seconds since the Unix epoch: once either
+	/// side's delegation is about to expire. Both were current when it was dialled.
+	retire_at: u64,
+	/// One task for each message sent on `connection` that the peer hasn't yet acknowledged in
+	/// full, ending when it has.
+	unacknowledged: JoinSet<()>,
 	backoff: Option<Backoff>,
 	last_activity: Instant,
 	limits: PeerLimits,
@@ -112,17 +125,21 @@ pub(super) struct PeerTask {
 impl PeerTask {
 	pub(super) async fn run(
 		endpoint: Endpoint,
+		local_identity: LocalIdentity,
 		peer: PeerInfo,
 		commands: UnboundedReceiver<PeerCommand>,
 		limits: PeerLimits,
 	) {
 		let mut task = PeerTask {
 			endpoint,
+			local_identity,
 			peer,
 			commands,
 			queue: Default::default(),
 			queued_bytes: 0,
 			connection: None,
+			retire_at: 0,
+			unacknowledged: JoinSet::new(),
 			backoff: None,
 			last_activity: Instant::now(),
 			limits,
@@ -145,6 +162,21 @@ impl PeerTask {
 			self.drop_queue("inactive");
 			self.backoff = None;
 			return Ok(());
+		}
+		// Only a connection that is being reused is retired, so each one carries at least one
+		// message however little time its delegations had left.
+		if unix_now() >= self.retire_at {
+			if let Some(connection) = self.connection.take() {
+				debug!("Redialling {}: a delegation is about to expire", self.peer.account_id);
+				// Closing discards what the peer hasn't received, so let it acknowledge what
+				// we sent first. Each of those tasks ends within the send timeout.
+				let mut unacknowledged = std::mem::take(&mut self.unacknowledged);
+				self.handling_commands(async {
+					while unacknowledged.join_next().await.is_some() {}
+				})
+				.await?;
+				connection.close(0u32.into(), b"delegation expiring");
+			}
 		}
 		let connection = match self.connection.clone() {
 			Some(connection) => connection,
@@ -186,12 +218,22 @@ impl PeerTask {
 			self.handling_commands(tokio::time::sleep(delay)).await?;
 		}
 		let (endpoint, peer) = (self.endpoint.clone(), self.peer.clone());
+		let (client_config, local_not_after) = self.local_identity.current();
 		match self
-			.handling_commands(async move { connect_to_peer(&endpoint, &peer).await })
+			.handling_commands(
+				async move { connect_to_peer(&endpoint, client_config, &peer).await },
+			)
 			.await?
 		{
-			Ok(connection) => {
+			Ok((connection, peer_not_after)) => {
 				self.backoff = None;
+				// Whatever was sent on an earlier connection went with it.
+				self.unacknowledged = JoinSet::new();
+				// The peer judges our delegation by its clock, hence the margin. We judge the
+				// peer's by our own.
+				self.retire_at = local_not_after
+					.saturating_sub(self.limits.retire_margin.as_secs())
+					.min(peer_not_after);
 				self.connection = Some(connection.clone());
 				Ok(Some(connection))
 			},
@@ -225,8 +267,12 @@ impl PeerTask {
 			},
 		};
 		let error = match sent {
-			Ok(Ok(())) => {
+			Ok(Ok(stream)) => {
 				P2P_MSG_SENT.inc();
+				while self.unacknowledged.try_join_next().is_some() {}
+				self.unacknowledged.spawn(async move {
+					let _ = tokio::time::timeout(send_timeout, stream.stopped()).await;
+				});
 				return Ok(());
 			},
 			Ok(Err(e)) => e,

@@ -16,13 +16,14 @@
 
 //! Custom TLS certificate verifier for allowlist-based peer authentication.
 //!
-//! Implements rustls verifier traits to check that connecting peers have
-//! Ed25519 public keys that are on our allowlist (registered validators).
+//! Implements rustls verifier traits to check that connecting peers present a certificate
+//! whose key a node key on our allowlist (a registered validator's) has delegated to.
 
 use std::{
 	collections::HashMap,
 	fmt::Debug,
-	sync::{Arc, RwLock},
+	sync::{Arc, Mutex, RwLock},
+	time::{Duration, Instant},
 };
 
 use rustls::{
@@ -31,12 +32,12 @@ use rustls::{
 	server::danger::{ClientCertVerified, ClientCertVerifier},
 	CertificateError, DigitallySignedStruct, DistinguishedName, Error as TlsError, SignatureScheme,
 };
-use tracing::{debug, trace};
+use tracing::{debug, trace, warn};
 
 use crate::message::AccountId;
 use cf_utilities::metrics::{P2P_ALLOWED_PUBKEYS, P2P_DECLINED_CONNECTIONS};
 
-use super::cert::CertificateIdentity;
+use super::cert::{identify_peer, transport_key, CertificateRejected, PeerIdentity};
 
 /// The key each admitted account authenticates with. Keyed by account, so that an account has one
 /// key at a time: registering a new one revokes the old.
@@ -77,13 +78,18 @@ impl AllowedKeys {
 
 /// Allowlist-based TLS certificate verifier.
 ///
-/// Verifies that connecting peers have Ed25519 public keys that are
-/// registered in our allowlist. This mirrors the ZAP authentication
-/// approach used by ZMQ.
+/// Verifies that connecting peers speak for a node key that is registered in our allowlist.
+/// This mirrors the ZAP authentication approach used by ZMQ.
 #[derive(Clone)]
 pub struct AllowlistVerifier {
 	allowed: Arc<RwLock<AllowedKeys>>,
+	/// When we last warned about each account's delegation being out of date.
+	expiry_warnings: Arc<Mutex<HashMap<AccountId, Instant>>>,
 }
+
+/// How often to warn about one account's delegations being out of date. A peer in that state
+/// fails every attempt, and it retries often.
+const EXPIRY_WARNING_INTERVAL: Duration = Duration::from_secs(10 * 60);
 
 impl Debug for AllowlistVerifier {
 	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -98,7 +104,7 @@ impl AllowlistVerifier {
 	pub fn new() -> Self {
 		// The gauge is shared with the other transport, which may have run before this one.
 		P2P_ALLOWED_PUBKEYS.set(0);
-		AllowlistVerifier { allowed: Default::default() }
+		AllowlistVerifier { allowed: Default::default(), expiry_warnings: Default::default() }
 	}
 
 	/// Allow `account_id` to authenticate with `pubkey`, and with no other key.
@@ -122,19 +128,84 @@ impl AllowlistVerifier {
 		self.allowed.read().unwrap().by_account.get(account_id) == Some(pubkey)
 	}
 
-	/// Verify a certificate and return the Ed25519 public key if valid.
-	fn verify_certificate(&self, cert: &CertificateDer<'_>) -> Result<[u8; 32], TlsError> {
-		// Extract the Ed25519 public key from the certificate
-		let pubkey = CertificateIdentity::extract_pubkey_from_cert(cert)
-			.map_err(|e| TlsError::General(format!("Failed to extract pubkey: {e}")))?;
+	/// Identify the admitted peer that presented `cert`, as of `now` (seconds since the Unix
+	/// epoch), with the account its node key is registered to. A refused delegation is warned of
+	/// only if `warn_if_refused`: anyone can present a peer's certificate to us, and only the rest
+	/// of the handshake proves it theirs.
+	pub fn identify(
+		&self,
+		cert: &CertificateDer<'_>,
+		now: u64,
+		warn_if_refused: bool,
+	) -> Result<(PeerIdentity, AccountId), CertificateRejected> {
+		let mut admitted = None;
+		identify_peer(cert, now, |node_key| {
+			admitted = self.account_id(node_key);
+			admitted.clone()
+		})
+		.inspect_err(|rejected| {
+			if !warn_if_refused {
+				return;
+			}
+			if let (
+				CertificateRejected::Expired | CertificateRejected::ValidForTooLong,
+				Some(account_id),
+			) = (rejected, &admitted)
+			{
+				self.warn_of_refused_delegation(account_id, rejected);
+			}
+		})
+	}
 
-		if self.account_id(&pubkey).is_some() {
-			trace!("Allowing connection for pubkey: {}", hex::encode(pubkey));
-			Ok(pubkey)
-		} else {
-			debug!("Declining connection for unknown pubkey: {}", hex::encode(pubkey));
-			P2P_DECLINED_CONNECTIONS.inc();
-			Err(TlsError::InvalidCertificate(CertificateError::ApplicationVerificationFailure))
+	/// Warn that we refused `account_id` over when its delegation expires. The delegation is
+	/// its own, so either its clock or ours is wrong, or it has stopped renewing: nothing that
+	/// should pass unnoticed, as the two of us can't exchange messages until it is fixed.
+	pub fn warn_of_refused_delegation(
+		&self,
+		account_id: &AccountId,
+		reason: impl std::fmt::Display,
+	) {
+		if self.should_warn_of_refused_delegation(account_id, Instant::now()) {
+			warn!(
+				"Refusing {account_id}: {reason}. Check that this host's clock is right; if it \
+				is, the peer's clock is wrong or it has stopped renewing its certificate."
+			);
+		}
+	}
+
+	/// Whether a warning about `account_id` is due, which is at most once per interval.
+	fn should_warn_of_refused_delegation(&self, account_id: &AccountId, now: Instant) -> bool {
+		let mut warnings = self.expiry_warnings.lock().unwrap();
+		// Only admitted accounts get here, but they come and go.
+		warnings.retain(|_, warned_at| now.duration_since(*warned_at) < EXPIRY_WARNING_INTERVAL);
+		if warnings.contains_key(account_id) {
+			return false;
+		}
+		warnings.insert(account_id.clone(), now);
+		true
+	}
+
+	/// The node key that delegated to the certificate, if it is admitted.
+	fn verify_certificate(
+		&self,
+		cert: &CertificateDer<'_>,
+		now: UnixTime,
+		warn_if_refused: bool,
+	) -> Result<[u8; 32], TlsError> {
+		match self.identify(cert, now.as_secs(), warn_if_refused) {
+			Ok((identity, _)) => {
+				trace!("Allowing connection for node key: {}", hex::encode(identity.node_key));
+				Ok(identity.node_key)
+			},
+			Err(rejected) => {
+				debug!("Declining connection: {rejected}");
+				P2P_DECLINED_CONNECTIONS.inc();
+				Err(TlsError::InvalidCertificate(match rejected {
+					CertificateRejected::Expired => CertificateError::Expired,
+					CertificateRejected::Malformed(_) => CertificateError::BadEncoding,
+					_ => CertificateError::ApplicationVerificationFailure,
+				}))
+			},
 		}
 	}
 }
@@ -172,13 +243,14 @@ impl ServerCertVerifier for AllowlistVerifier {
 		_intermediates: &[CertificateDer<'_>],
 		server_name: &ServerName<'_>,
 		_ocsp_response: &[u8],
-		_now: UnixTime,
+		now: UnixTime,
 	) -> Result<ServerCertVerified, TlsError> {
-		let pubkey = self.verify_certificate(end_entity)?;
+		// The certificate of the peer we dialled, at its registered address.
+		let node_key = self.verify_certificate(end_entity, now, true)?;
 		// Checked here rather than once connected, as by then we have authenticated ourselves
 		// to whoever answered.
-		if node_key_in(server_name) != Some(pubkey) {
-			debug!("Declining connection: {} is not the peer we dialled", hex::encode(pubkey));
+		if node_key_in(server_name) != Some(node_key) {
+			debug!("Declining connection: {} is not the peer we dialled", hex::encode(node_key));
 			return Err(TlsError::InvalidCertificate(CertificateError::NotValidForName));
 		}
 		Ok(ServerCertVerified::assertion())
@@ -200,7 +272,6 @@ impl ServerCertVerifier for AllowlistVerifier {
 		cert: &CertificateDer<'_>,
 		dss: &DigitallySignedStruct,
 	) -> Result<HandshakeSignatureValid, TlsError> {
-		// Verify the signature using the certificate's public key
 		verify_ed25519_signature(message, cert, dss.scheme, dss.signature())
 	}
 
@@ -220,9 +291,9 @@ impl ClientCertVerifier for AllowlistVerifier {
 		&self,
 		end_entity: &CertificateDer<'_>,
 		_intermediates: &[CertificateDer<'_>],
-		_now: UnixTime,
+		now: UnixTime,
 	) -> Result<ClientCertVerified, TlsError> {
-		self.verify_certificate(end_entity)?;
+		self.verify_certificate(end_entity, now, false)?;
 		Ok(ClientCertVerified::assertion())
 	}
 
@@ -255,7 +326,8 @@ impl ClientCertVerifier for AllowlistVerifier {
 	}
 }
 
-/// Verify an Ed25519 signature from a TLS handshake.
+/// Verify an Ed25519 signature from a TLS handshake, made with the certificate's own key: the
+/// transport key, which the node key's delegation names.
 fn verify_ed25519_signature(
 	message: &[u8],
 	cert: &CertificateDer<'_>,
@@ -266,9 +338,8 @@ fn verify_ed25519_signature(
 		return Err(TlsError::General(format!("Unsupported signature scheme: {scheme:?}")));
 	}
 
-	// Extract the public key from the certificate
-	let pubkey_bytes = CertificateIdentity::extract_pubkey_from_cert(cert)
-		.map_err(|e| TlsError::General(format!("Failed to extract pubkey: {e}")))?;
+	let pubkey_bytes = transport_key(cert)
+		.map_err(|e| TlsError::General(format!("Failed to extract the transport key: {e}")))?;
 
 	// Create the verifying key
 	let verifying_key = ed25519_dalek::VerifyingKey::from_bytes(&pubkey_bytes)
@@ -366,11 +437,68 @@ mod tests {
 	}
 
 	#[test]
+	fn only_admitted_node_keys_with_a_current_delegation_are_identified() {
+		use super::super::cert::{unix_now, CertificateIdentity};
+
+		let verifier = AllowlistVerifier::new();
+		let account_id = AccountId::new([1; 32]);
+		let node_key = SigningKey::generate(&mut OsRng);
+		let now = unix_now();
+		let cert = CertificateIdentity::issue_until(&node_key, now + 60).unwrap().cert_der;
+		let node_key = node_key.verifying_key().to_bytes();
+
+		assert_eq!(
+			verifier.identify(&cert, now, false),
+			Err(CertificateRejected::NotAdmitted(node_key))
+		);
+		assert!(verifier.verify_certificate(&cert, UnixTime::now(), false).is_err());
+
+		verifier.set_key(account_id.clone(), node_key);
+		assert_eq!(
+			verifier.identify(&cert, now, false),
+			Ok((PeerIdentity { node_key, not_after: now + 60 }, account_id.clone()))
+		);
+		assert!(verifier.verify_certificate(&cert, UnixTime::now(), false).is_ok());
+		assert_eq!(verifier.identify(&cert, now + 60, false), Err(CertificateRejected::Expired));
+		assert_eq!(
+			verifier.verify_certificate(
+				&cert,
+				UnixTime::since_unix_epoch(std::time::Duration::from_secs(now + 60)),
+				false,
+			),
+			Err(TlsError::InvalidCertificate(CertificateError::Expired))
+		);
+
+		verifier.remove_account(&account_id);
+		assert_eq!(
+			verifier.identify(&cert, now, false),
+			Err(CertificateRejected::NotAdmitted(node_key))
+		);
+	}
+
+	#[test]
+	fn refused_delegations_are_warned_about_once_per_interval_and_account() {
+		let verifier = AllowlistVerifier::new();
+		let (account_a, account_b) = (AccountId::new([1; 32]), AccountId::new([2; 32]));
+		let start = Instant::now();
+		let should_warn = |account_id, after| {
+			verifier.should_warn_of_refused_delegation(account_id, start + after)
+		};
+
+		assert!(should_warn(&account_a, Duration::ZERO));
+		assert!(!should_warn(&account_a, Duration::from_secs(1)));
+		assert!(should_warn(&account_b, Duration::from_secs(1)), "each account has its own");
+		assert!(!should_warn(&account_a, EXPIRY_WARNING_INTERVAL - Duration::from_secs(1)));
+		assert!(should_warn(&account_a, EXPIRY_WARNING_INTERVAL));
+		assert!(!should_warn(&account_a, EXPIRY_WARNING_INTERVAL + Duration::from_secs(1)));
+	}
+
+	#[test]
 	fn handshake_signatures_must_be_made_with_the_certificate_key() {
 		use ed25519_dalek::Signer;
 
 		let key = SigningKey::generate(&mut OsRng);
-		let cert = CertificateIdentity::from_ed25519(&key).unwrap().cert_der;
+		let cert = CertificateDer::from(super::super::cert::tests::cert_with_extensions(&key, &[]));
 		let message = b"handshake transcript";
 		let signature = key.sign(message).to_bytes();
 		let verify = |message: &[u8], scheme, signature: &[u8]| {
