@@ -130,7 +130,7 @@ pub struct X25519KeyPair {
 
 /// Key material for P2P communication.
 ///
-/// Contains both the Ed25519 signing key (used for TLS identity in QUIC)
+/// Contains both the Ed25519 signing key (which delegates to the TLS keys used in QUIC)
 /// and the derived X25519 encryption key (used for CURVE encryption in ZMQ).
 ///
 /// Cloneable so the [`supervisor`] can hand the node identity to each transport
