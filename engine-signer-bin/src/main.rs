@@ -171,7 +171,7 @@ async fn run_main(settings: Settings) -> anyhow::Result<()> {
 			scope.spawn(sol_multisig_client_backend_future);
 
 			scope.spawn(state_chain_observer::start_sc_observer_for_signer(
-				&settings.engine.account_id.clone(),
+				settings.engine.account_id.clone(),
 				state_chain_client.clone(),
 				state_chain_stream,
 				// eth_client,
