@@ -19,18 +19,19 @@
 //! This crate provides protocol-agnostic peer-to-peer messaging infrastructure.
 //! It handles:
 //! - Peer discovery and connection management
-//! - Encrypted communication using X25519 (ZMQ) or TLS 1.3 with Ed25519 (QUIC)
+//! - Encrypted communication using X25519 (ZMQ) or TLS 1.3 with Ed25519 (QUIC and TCP)
 //!
 //! Payloads are opaque: framing and routing them for multisig is the engine's job.
 //!
 //! ## Transport Selection
 //!
-//! Two transports are available, both compiled in and selected at runtime via the
+//! Three transports are available, all compiled in and selected at runtime via the
 //! [`Transport`] enum passed to [`start_transport`]:
 //! - [`Transport::Zmq`]: ZeroMQ with CURVE encryption
 //! - [`Transport::Quic`]: QUIC with TLS 1.3 and Ed25519 certificates
+//! - [`Transport::Tcp`]: TLS 1.3 over TCP, with the same certificates as QUIC
 //!
-//! The two are mutually unintelligible on the wire, so the choice must be coordinated
+//! They are mutually unintelligible on the wire, so the choice must be coordinated
 //! network-wide.
 
 use tokio::sync::{mpsc::UnboundedReceiver, oneshot};
@@ -39,6 +40,7 @@ use cf_utilities::Port;
 
 // Transport modules
 pub mod quic;
+pub mod tcp;
 pub mod zmq;
 
 // Shared modules
@@ -71,10 +73,11 @@ pub const INCOMING_MESSAGE_PER_PEER_LIMIT: usize = 100;
 pub enum Transport {
 	Zmq,
 	Quic,
+	Tcp,
 }
 
-/// Start the selected P2P transport. The two transports share the same interface; this
-/// dispatches to the chosen one.
+/// Start the selected P2P transport. The transports share the same interface; this dispatches to
+/// the chosen one.
 ///
 /// The transport runs until `shutdown` fires, at which point it tears down (stopping its
 /// background threads/tasks and releasing its socket) and returns. This lets the
@@ -103,6 +106,17 @@ pub async fn start_transport(
 			.await,
 		Transport::Quic =>
 			quic::start(
+				p2p_key,
+				port,
+				admitted_peers,
+				incoming_message_sender,
+				outgoing_message_receiver,
+				peer_admission_receiver,
+				shutdown,
+			)
+			.await,
+		Transport::Tcp =>
+			tcp::start(
 				p2p_key,
 				port,
 				admitted_peers,

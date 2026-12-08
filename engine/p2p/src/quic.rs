@@ -348,7 +348,7 @@ async fn start_with_limits(
 	let endpoint = create_endpoint(port, server_config.clone())?;
 	let local_identity = LocalIdentity::new(client_config, not_after);
 
-	// The gauges are shared with the other transport, which may have run before this one.
+	// The gauges are shared with the other transports, which may have run before this one.
 	P2P_RECONNECT_PEERS.set(0);
 	P2P_ACTIVE_CONNECTIONS.set(0);
 

@@ -37,8 +37,11 @@ quinn = { workspace = true }
 rcgen = { workspace = true }
 rustls = { workspace = true }
 rustls-pki-types = { workspace = true }
-socket2 = { workspace = true }
+socket2 = { workspace = true, features = ["all"] }
 x509-parser = { workspace = true }
+
+# TCP transport
+tokio-rustls = { workspace = true }
 
 # Local deps
 cf-utilities = { workspace = true, default-features = true }
@@ -51,6 +54,8 @@ cf-utilities = { workspace = true, default-features = true, features = [
 	"test-utils",
 ] }
 proptest = { workspace = true, features = ["std"] }
+# As in the engine, where other dependencies enable it: the TCP transport must refuse it.
+rustls = { workspace = true, features = ["tls12"] }
 
 [features]
 slow-tests = []
