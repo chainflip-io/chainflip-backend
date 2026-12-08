@@ -209,6 +209,7 @@ rcgen = { version = "0.13" }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
 rustls-pki-types = { version = "1" }
 socket2 = { version = "0.6" }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring"] }
 n-functor = "0.2.1"
 
 # Subxt

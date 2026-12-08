@@ -19,7 +19,7 @@
 //! The supervisor owns the stable channels that connect the engine's muxer (and therefore the
 //! multisig clients above it) to whichever transport is currently running. Each transport delivers
 //! incoming messages straight into the muxer's fair channel, so the per-peer limit applies as soon
-//! as a message is received. The transport itself (ZMQ or QUIC) is restartable: when the
+//! as a message is received. The transport itself (ZMQ, QUIC or TCP) is restartable: when the
 //! network-wide transport selection changes, the supervisor gracefully shuts the current transport
 //! down — releasing its port — and starts the newly-selected one, without disturbing the muxer or
 //! the multisig ceremonies layered on top.

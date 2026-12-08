@@ -102,7 +102,7 @@ impl Debug for AllowlistVerifier {
 impl AllowlistVerifier {
 	/// Create a new empty allowlist verifier.
 	pub fn new() -> Self {
-		// The gauge is shared with the other transport, which may have run before this one.
+		// The gauge is shared with the other transports, which may have run before this one.
 		P2P_ALLOWED_PUBKEYS.set(0);
 		AllowlistVerifier { allowed: Default::default(), expiry_warnings: Default::default() }
 	}
