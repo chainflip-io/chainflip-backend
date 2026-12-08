@@ -1722,10 +1722,18 @@ impl<T: Config> Pallet<T> {
 	}
 
 	fn expire_epochs_up_to(latest_epoch_to_expire: EpochIndex, remaining_weight: Weight) -> Weight {
+		let current_epoch = CurrentEpoch::<T>::get();
+		if latest_epoch_to_expire >= current_epoch {
+			// The expiry schedule is inconsistent, so no epoch in it can be trusted to have
+			// reached expiry. Skipping only delays cleanup: the next scheduled expiry covers it.
+			cf_runtime_utilities::log_or_panic!(
+				"Attempted to expire epoch {latest_epoch_to_expire}, but the current epoch is {current_epoch}."
+			);
+			return Weight::zero();
+		}
 		let mut weight_used = Weight::from_parts(0, 0);
 		LastExpiredEpoch::<T>::mutate(|last_expired_epoch| {
-			let first_unexpired_epoch = *last_expired_epoch + 1;
-			for epoch in first_unexpired_epoch..=latest_epoch_to_expire {
+			for epoch in last_expired_epoch.saturating_add(1)..=latest_epoch_to_expire {
 				let required_weight = T::ValidatorWeightInfo::expire_epoch(
 					HistoricalAuthorities::<T>::decode_len(epoch).unwrap_or_default() as u32,
 				);
@@ -1742,6 +1750,9 @@ impl<T: Config> Pallet<T> {
 						required_weight.ref_time(),
 						remaining_weight.ref_time(),
 					);
+					// Epochs must expire in order: `LastExpiredEpoch` implies all earlier epochs
+					// are expired.
+					break;
 				}
 			}
 		});
