@@ -27,14 +27,15 @@ use cf_utilities::Port;
 use quinn::{ClientConfig, Connection, Endpoint, ServerConfig};
 use tracing::{debug, info, trace, warn};
 
-use super::{
-	auth::{server_name_for, AllowlistVerifier},
-	cert::{identify_peer, unix_now, CertificateIdentity},
-	PeerInfo,
+use super::PeerInfo;
+use crate::{
+	handshake_limits::MAX_CONNECTIONS,
+	message::MAX_MESSAGE_SIZE,
+	tls::{
+		auth::{server_name_for, AllowlistVerifier},
+		cert::{identify_peer, unix_now, CertificateIdentity},
+	},
 };
-
-/// Maximum message size (same as ZMQ: 2MB)
-pub const MAX_MESSAGE_SIZE: usize = 2 * 1024 * 1024;
 
 /// How many messages a peer may be sending us at once on one connection. Each holds up to
 /// `MAX_MESSAGE_SIZE` while it is read, so this bounds what one peer can make us buffer.
@@ -42,10 +43,6 @@ pub const MAX_CONCURRENT_INBOUND_STREAMS: u32 = 16;
 
 /// How much unread data a peer may have buffered on one connection.
 const CONNECTION_RECEIVE_WINDOW: u32 = 4 * MAX_MESSAGE_SIZE as u32;
-
-/// How many inbound connections the listener holds at once, counting handshakes in progress.
-/// Comfortably above one connection per authority.
-pub const MAX_CONNECTIONS: usize = 1024;
 
 /// What the listener sends once it has identified the dialler (see [`send_acceptance`]).
 pub const ACCEPTED: u8 = 1;

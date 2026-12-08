@@ -23,9 +23,12 @@ use sp_core::ed25519::Public;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 use tracing::{info_span, Instrument};
 
-use super::{
+use crate::tls::{
 	auth::AllowlistVerifier,
 	cert::{unix_now, CertificateIdentity, DelegationPolicy, PeerIdentity, DELEGATION_POLICY},
+};
+
+use super::{
 	outbound::{PeerLimits, PEER_LIMITS, RECONNECT_INTERVAL},
 	start, start_with_limits, PeerChange, PeerInfo,
 };
@@ -986,7 +989,9 @@ fn raw_client(key: &SigningKey, server: &PeerInfo) -> quinn::Endpoint {
 
 /// The server name a dialler expects `peer` by.
 fn peer_server_name(peer: &PeerInfo) -> String {
-	super::auth::server_name_for(&peer.ed_pubkey.to_bytes()).to_str().into_owned()
+	crate::tls::auth::server_name_for(&peer.ed_pubkey.to_bytes())
+		.to_str()
+		.into_owned()
 }
 
 fn socket_addr(peer: &PeerInfo) -> std::net::SocketAddr {
@@ -1455,7 +1460,8 @@ async fn messages_are_held_across_a_failed_handshake() {
 /// oldest are dropped. The message in flight is not among them.
 #[tokio::test]
 async fn messages_past_the_send_queue_limit_drop_the_oldest() {
-	use super::{connection::MAX_MESSAGE_SIZE, outbound::SEND_QUEUE_BYTES};
+	use super::outbound::SEND_QUEUE_BYTES;
+	use crate::message::MAX_MESSAGE_SIZE;
 	use cf_utilities::metrics::P2P_MSG_DROPPED;
 
 	let dropped = || P2P_MSG_DROPPED.prom_metric.with_label_values(&["send_queue_full"]).get();
@@ -1678,7 +1684,7 @@ async fn wait_for_open_connections(endpoint: &quinn::Endpoint, count: usize) {
 fn spawn_listener(
 	key: &SigningKey,
 	clients: &[PeerInfo],
-	limits: super::ListenerLimits,
+	limits: crate::handshake_limits::ListenerLimits,
 ) -> (PeerInfo, quinn::Endpoint, FairReceiver<AccountId, Vec<u8>>) {
 	let endpoint = raw_endpoint(key, 0, clients);
 	let server =
@@ -1800,7 +1806,10 @@ async fn connections_past_the_limit_are_refused() {
 	let (server, _listener, _incoming) = spawn_listener(
 		&server_key,
 		&clients,
-		super::ListenerLimits { max_connections: 2, ..super::LISTENER_LIMITS },
+		crate::handshake_limits::ListenerLimits {
+			max_connections: 2,
+			..crate::handshake_limits::LISTENER_LIMITS
+		},
 	);
 
 	let client_endpoints: Vec<_> = client_keys.iter().map(|key| raw_client(key, &server)).collect();
@@ -1856,9 +1865,9 @@ async fn stalled_handshakes_are_dropped() {
 	let (server, _listener, _incoming) = spawn_listener(
 		&server_key,
 		std::slice::from_ref(&client),
-		super::ListenerLimits {
+		crate::handshake_limits::ListenerLimits {
 			handshake_timeout: Duration::from_secs(1),
-			..super::LISTENER_LIMITS
+			..crate::handshake_limits::LISTENER_LIMITS
 		},
 	);
 
@@ -1894,10 +1903,10 @@ async fn handshakes_past_the_limit_wait_for_a_free_slot() {
 	let (server, listener, _incoming) = spawn_listener(
 		&server_key,
 		&[slow_peer, fast_peer],
-		super::ListenerLimits {
+		crate::handshake_limits::ListenerLimits {
 			max_concurrent_handshakes: 1,
 			handshake_timeout: Duration::from_secs(10),
-			..super::LISTENER_LIMITS
+			..crate::handshake_limits::LISTENER_LIMITS
 		},
 	);
 
@@ -1923,37 +1932,6 @@ async fn handshakes_past_the_limit_wait_for_a_free_slot() {
 	slow_handshake.await.unwrap().unwrap();
 }
 
-#[test]
-fn handshake_slots_are_limited_per_source() {
-	use std::net::IpAddr;
-
-	let sources = super::HandshakeSources::default();
-	let ip = |s: &str| super::handshake_source(s.parse::<IpAddr>().unwrap());
-
-	let first = sources.try_acquire(ip("192.0.2.1"), 2).unwrap();
-	// IPv4 peers can arrive as IPv4-mapped addresses on the dual-stack socket.
-	let _second = sources.try_acquire(ip("::ffff:192.0.2.1"), 2).unwrap();
-	assert!(sources.try_acquire(ip("192.0.2.1"), 2).is_none());
-	assert!(sources.try_acquire(ip("192.0.2.2"), 2).is_some(), "other addresses are unaffected");
-
-	// An IPv6 /64 is one source.
-	let _v6 = sources.try_acquire(ip("2001:db8::1"), 1).unwrap();
-	assert!(sources.try_acquire(ip("2001:db8::ffff:2"), 1).is_none());
-	assert!(sources.try_acquire(ip("2001:db8:0:1::1"), 1).is_some());
-
-	drop(first);
-	assert!(sources.try_acquire(ip("192.0.2.1"), 2).is_some(), "a released slot is free again");
-}
-
-#[test]
-fn handshake_sources_are_forgotten_once_idle() {
-	let sources = super::HandshakeSources::default();
-	for i in 0..100u8 {
-		drop(sources.try_acquire([192, 0, 2, i].into(), 1).unwrap());
-	}
-	assert!(sources.0.lock().unwrap().is_empty());
-}
-
 /// One source holding its share of handshake slots leaves the rest free for other sources.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn one_source_cannot_take_every_handshake_slot() {
@@ -1976,11 +1954,11 @@ async fn one_source_cannot_take_every_handshake_slot() {
 	let (server, _listener, _incoming) = spawn_listener(
 		&server_key,
 		&[slow_peers.clone(), vec![other_peer]].concat(),
-		super::ListenerLimits {
+		crate::handshake_limits::ListenerLimits {
 			max_concurrent_handshakes: 2,
 			max_handshakes_per_source: 1,
 			handshake_timeout: Duration::from_secs(10),
-			..super::LISTENER_LIMITS
+			..crate::handshake_limits::LISTENER_LIMITS
 		},
 	);
 
@@ -2012,135 +1990,6 @@ async fn one_source_cannot_take_every_handshake_slot() {
 	.unwrap();
 }
 
-mod source_penalties {
-	use std::net::IpAddr;
-
-	use super::super::{
-		SourcePenalties, FORGET_PENALTIES_AFTER, LISTENER_LIMITS, MAX_PENALISED_SOURCES,
-		MIN_FAILED_HANDSHAKE_CHARGE,
-	};
-	use tokio::time::{Duration, Instant};
-
-	const SOURCE: IpAddr = IpAddr::V4(std::net::Ipv4Addr::new(192, 0, 2, 1));
-	const STALL: Duration = LISTENER_LIMITS.handshake_timeout;
-
-	#[test]
-	fn quick_failures_block_only_in_large_numbers() {
-		let penalties = SourcePenalties::new(LISTENER_LIMITS);
-		let now = Instant::now();
-		let limit = (LISTENER_LIMITS.failed_handshake_budget.as_millis() /
-			MIN_FAILED_HANDSHAKE_CHARGE.as_millis()) as usize;
-		for _ in 0..limit {
-			penalties.charge(SOURCE, Duration::from_millis(1), now);
-		}
-		assert!(!penalties.is_blocked(SOURCE, now));
-		penalties.charge(SOURCE, Duration::from_millis(1), now);
-		assert!(penalties.is_blocked(SOURCE, now));
-	}
-
-	#[test]
-	fn failures_that_end_while_blocked_do_not_lengthen_the_block() {
-		let penalties = SourcePenalties::new(LISTENER_LIMITS);
-		let now = Instant::now();
-		penalties.charge(SOURCE, LISTENER_LIMITS.failed_handshake_budget * 2, now);
-		// Handshakes that started before the block, from other hosts behind the same address.
-		for _ in 0..8 {
-			penalties.charge(SOURCE, STALL, now);
-		}
-		assert!(!penalties.is_blocked(SOURCE, now + LISTENER_LIMITS.first_block));
-	}
-
-	#[test]
-	fn sources_never_blocked_are_forgotten_once_their_charge_drains() {
-		let penalties = SourcePenalties::new(LISTENER_LIMITS);
-		let now = Instant::now();
-		for i in 0..MAX_PENALISED_SOURCES as u32 {
-			penalties.charge(IpAddr::V4(i.into()), Duration::from_millis(1), now);
-		}
-
-		let later = now + Duration::from_secs(1);
-		penalties.charge(SOURCE, LISTENER_LIMITS.failed_handshake_budget * 2, later);
-		assert!(penalties.is_blocked(SOURCE, later));
-		assert_eq!(penalties.0.lock().unwrap().len(), 1);
-	}
-
-	#[test]
-	fn a_full_table_makes_room_for_a_new_source() {
-		let penalties = SourcePenalties::new(LISTENER_LIMITS);
-		let now = Instant::now();
-		// Charged, but neither blocked nor drained yet.
-		for i in 0..MAX_PENALISED_SOURCES as u32 {
-			penalties.charge(IpAddr::V4(i.into()), Duration::from_secs(1), now);
-		}
-
-		penalties.charge(SOURCE, LISTENER_LIMITS.failed_handshake_budget * 2, now);
-		assert!(penalties.is_blocked(SOURCE, now));
-		assert_eq!(penalties.0.lock().unwrap().len(), MAX_PENALISED_SOURCES);
-	}
-
-	#[test]
-	fn stalling_past_the_budget_blocks_for_longer_each_time() {
-		let penalties = SourcePenalties::new(LISTENER_LIMITS);
-		let mut now = Instant::now();
-
-		for expected_block in [10, 20, 40, 60, 60].map(Duration::from_secs) {
-			penalties.charge(SOURCE, STALL, now);
-			penalties.charge(SOURCE, STALL, now);
-			assert!(!penalties.is_blocked(SOURCE, now), "exactly the budget is allowed");
-			penalties.charge(SOURCE, Duration::from_millis(1), now);
-			assert!(penalties.is_blocked(SOURCE, now));
-			assert!(penalties.is_blocked(SOURCE, now + expected_block - Duration::from_millis(1)));
-			now += expected_block;
-			assert!(!penalties.is_blocked(SOURCE, now));
-		}
-		assert!(!penalties.is_blocked([192, 0, 2, 2].into(), now), "other sources are unaffected");
-	}
-
-	#[test]
-	fn the_charge_drains_over_time() {
-		let penalties = SourcePenalties::new(LISTENER_LIMITS);
-		let now = Instant::now();
-		penalties.charge(SOURCE, Duration::from_secs(9), now);
-		// 100s drains 10s of charge.
-		penalties.charge(SOURCE, Duration::from_secs(9), now + Duration::from_secs(100));
-		assert!(!penalties.is_blocked(SOURCE, now + Duration::from_secs(100)));
-	}
-
-	#[test]
-	fn blocks_are_forgotten_after_a_quiet_period() {
-		let penalties = SourcePenalties::new(LISTENER_LIMITS);
-		let block = |at: Instant| {
-			penalties.charge(SOURCE, LISTENER_LIMITS.failed_handshake_budget * 2, at);
-			assert!(penalties.is_blocked(SOURCE, at));
-			assert!(!penalties.is_blocked(SOURCE, at + LISTENER_LIMITS.first_block));
-		};
-		let now = Instant::now();
-		block(now);
-		block(now + LISTENER_LIMITS.first_block + FORGET_PENALTIES_AFTER);
-	}
-
-	#[test]
-	fn the_number_of_tracked_sources_is_bounded() {
-		let penalties = SourcePenalties::new(LISTENER_LIMITS);
-		let now = Instant::now();
-		let over_budget = LISTENER_LIMITS.failed_handshake_budget * 2;
-		for i in 0..MAX_PENALISED_SOURCES as u32 {
-			penalties.charge(IpAddr::V4(i.into()), over_budget, now);
-		}
-
-		// Full of sources that are still blocked: a new one isn't tracked.
-		penalties.charge(SOURCE, over_budget, now);
-		assert!(!penalties.is_blocked(SOURCE, now));
-		assert_eq!(penalties.0.lock().unwrap().len(), MAX_PENALISED_SOURCES);
-
-		// Once the others are forgotten, it is.
-		let later = now + LISTENER_LIMITS.first_block + FORGET_PENALTIES_AFTER;
-		penalties.charge(SOURCE, over_budget, later);
-		assert!(penalties.is_blocked(SOURCE, later));
-		assert_eq!(penalties.0.lock().unwrap().len(), 1);
-	}
-}
-
 /// A source whose handshakes stall past its budget is ignored for a while, without affecting
 /// other sources.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -2161,11 +2010,11 @@ async fn a_source_that_stalls_handshakes_is_blocked() {
 	let (server, listener, _incoming) = spawn_listener(
 		&server_key,
 		&[staller, honest],
-		super::ListenerLimits {
+		crate::handshake_limits::ListenerLimits {
 			handshake_timeout: Duration::from_millis(500),
 			failed_handshake_budget: Duration::from_millis(100),
 			first_block: block,
-			..super::LISTENER_LIMITS
+			..crate::handshake_limits::LISTENER_LIMITS
 		},
 	);
 
@@ -2242,7 +2091,8 @@ async fn messages_wait_until_the_peer_admits_us() {
 /// While a peer is unreachable, what is held for it is capped in bytes as well as in number.
 #[tokio::test]
 async fn messages_held_for_an_unreachable_peer_are_capped_in_bytes() {
-	use super::{connection::MAX_MESSAGE_SIZE, outbound::SEND_QUEUE_BYTES};
+	use super::outbound::SEND_QUEUE_BYTES;
+	use crate::message::MAX_MESSAGE_SIZE;
 
 	let (node_key1, node_key2) = (create_keypair(), create_keypair());
 	let pi1 = create_node_info(AccountId::new([1; 32]), &node_key1, 9153);
@@ -2334,7 +2184,7 @@ async fn copied_delegation_cannot_impersonate_its_node() {
 
 	assert_eq!(
 		deliver_presenting(
-			&super::cert::tests::identity_with_copied_delegation(&node_key2),
+			&crate::tls::cert::tests::identity_with_copied_delegation(&node_key2),
 			&pi1,
 			&mut node1
 		)
@@ -2363,7 +2213,7 @@ async fn certificate_keyed_by_a_registered_node_key_is_rejected() {
 
 	assert_eq!(
 		deliver_presenting(
-			&super::cert::tests::identity_keyed_by_node_key(&node_key2),
+			&crate::tls::cert::tests::identity_keyed_by_node_key(&node_key2),
 			&pi1,
 			&mut node1
 		)
@@ -2533,23 +2383,7 @@ fn default_delegation_timings_are_consistent() {
 	let shortest_remaining_at_dial =
 		DELEGATION_POLICY.lifetime - DELEGATION_POLICY.renewal_interval;
 	assert!(shortest_remaining_at_dial > PEER_LIMITS.retire_margin + PEER_LIMITS.send_timeout);
-	assert!(DELEGATION_POLICY.lifetime * 2 <= super::cert::MAX_DELEGATION_VALIDITY);
-}
-
-#[test]
-fn renewal_is_due_at_its_time_or_once_the_clock_has_stepped_back() {
-	use super::renewal_due;
-
-	let policy = DELEGATION_POLICY;
-	let (lifetime, interval) = (policy.lifetime.as_secs(), policy.renewal_interval.as_secs());
-	let issued = 1_000_000;
-	let (renew_at, not_after) = (issued + interval, issued + lifetime);
-
-	assert!(!renewal_due(issued, renew_at, not_after, &policy));
-	assert!(!renewal_due(renew_at - 1, renew_at, not_after, &policy));
-	assert!(renewal_due(renew_at, renew_at, not_after, &policy));
-	// The clock steps back by a minute: our delegation now runs longer than we issue them.
-	assert!(renewal_due(issued - 60, renew_at, not_after, &policy));
+	assert!(DELEGATION_POLICY.lifetime * 2 <= crate::tls::cert::MAX_DELEGATION_VALIDITY);
 }
 
 /// Without renewal the same traffic stops once the first delegations expire, which shows the

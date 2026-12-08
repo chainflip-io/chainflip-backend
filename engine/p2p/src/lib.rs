@@ -45,9 +45,11 @@ pub mod zmq;
 // Shared modules
 pub mod admission;
 pub mod fair_channel;
+mod handshake_limits;
 pub mod message;
 pub mod peer;
 pub mod supervisor;
+mod tls;
 
 // Re-export commonly used types
 pub use admission::{PeerChange, PeerSet};
