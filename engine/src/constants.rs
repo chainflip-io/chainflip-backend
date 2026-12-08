@@ -21,6 +21,15 @@ use std::time::Duration;
 /// Average time it takes to mine a block on Ethereum.
 pub const ETH_AVERAGE_BLOCK_TIME: Duration = Duration::from_secs(14);
 
+// ======= Evm Rpc Clients =======
+
+/// How long the broadcaster waits between checks that the node still knows about a transaction it
+/// sent. Arbitrum and Bsc have a 2 minute broadcast timeout, so a dropped transaction must be
+/// noticed well within it; the wait still leaves a load-balanced provider time to propagate it.
+pub const ETH_SENT_TRANSACTION_CHECK_INTERVAL: Duration = Duration::from_secs(12);
+pub const ARB_SENT_TRANSACTION_CHECK_INTERVAL: Duration = Duration::from_secs(4);
+pub const BSC_SENT_TRANSACTION_CHECK_INTERVAL: Duration = Duration::from_secs(4);
+
 // ======= Dot Rpc Client =======
 
 pub const DOT_AVERAGE_BLOCK_TIME: Duration = Duration::from_secs(6);

@@ -40,7 +40,12 @@ use crate::{
 };
 use anyhow::{anyhow, bail, ensure, Result};
 use cf_utilities::make_periodic_tick;
-use std::{path::PathBuf, str::FromStr, sync::Arc, time::Instant};
+use std::{
+	path::PathBuf,
+	str::FromStr,
+	sync::Arc,
+	time::{Duration, Instant},
+};
 use tokio::sync::Mutex;
 
 use cf_utilities::read_clean_and_decode_hex_str_file;
@@ -267,13 +272,56 @@ impl EvmRpcApi for EvmRpcClient {
 }
 
 #[derive(Clone)]
-pub struct EvmRpcSigningClient {
+pub struct EvmRpcSigningClient<Rpc = EvmRpcClient> {
 	signer: PrivateKeySigner,
-	rpc_client: EvmRpcClient,
+	rpc_client: Arc<Rpc>,
 	nonce_info: Arc<Mutex<Option<NonceInfo>>>,
 	chain_id: u64,
 	chain_name: &'static str,
+	sent_transaction_check_interval: Duration,
 }
+
+/// The node calls [EvmRpcSigningClient] makes to send transactions.
+#[async_trait::async_trait]
+pub trait TransactionSenderRpc: Send + Sync + 'static {
+	/// The nonce of the next transaction from `address`, counting those in the mempool.
+	async fn pending_nonce(&self, address: H160) -> Result<u64>;
+
+	async fn send_raw_transaction(&self, signed_tx: Bytes) -> Result<H256>;
+
+	/// Whether the node has `tx_hash` in its mempool or its chain. Errors only if the request
+	/// fails, which says nothing about the transaction.
+	async fn find_transaction(&self, tx_hash: H256) -> Result<bool>;
+}
+
+#[async_trait::async_trait]
+impl TransactionSenderRpc for EvmRpcClient {
+	async fn pending_nonce(&self, address: H160) -> Result<u64> {
+		Ok(self
+			.request::<U64>(
+				"eth_getTransactionCount",
+				json!([address.into_alloy(), BlockNumberOrTag::Pending]),
+			)
+			.await?
+			.to())
+	}
+
+	async fn send_raw_transaction(&self, signed_tx: Bytes) -> Result<H256> {
+		self.request::<B256>("eth_sendRawTransaction", json!([signed_tx]))
+			.await
+			.map(IntoSpCore::into_sp_core)
+	}
+
+	async fn find_transaction(&self, tx_hash: H256) -> Result<bool> {
+		Ok(self
+			.request::<Option<AnyRpcTransaction>>("eth_getTransactionByHash", json!([tx_hash]))
+			.await?
+			.is_some())
+	}
+}
+
+/// How many times a sent transaction is checked for, `sent_transaction_check_interval` apart.
+const SENT_TRANSACTION_CHECKS: u32 = 3;
 
 impl EvmRpcSigningClient {
 	pub fn new(
@@ -281,6 +329,7 @@ impl EvmRpcSigningClient {
 		http_endpoint: SecretUrl,
 		expected_chain_id: u64,
 		chain_name: &'static str,
+		sent_transaction_check_interval: Duration,
 	) -> Result<impl Future<Output = Self>> {
 		let rpc_client_fut = EvmRpcClient::new(http_endpoint, expected_chain_id, chain_name)?;
 
@@ -300,13 +349,16 @@ impl EvmRpcSigningClient {
 			Self {
 				signer,
 				nonce_info: Arc::new(Mutex::new(None)),
-				rpc_client,
+				rpc_client: Arc::new(rpc_client),
 				chain_id: expected_chain_id,
 				chain_name,
+				sent_transaction_check_interval,
 			}
 		})
 	}
+}
 
+impl<Rpc: TransactionSenderRpc> EvmRpcSigningClient<Rpc> {
 	async fn get_next_nonce(&self) -> Result<u64> {
 		let mut nonce_info_lock = self.nonce_info.lock().await;
 
@@ -325,14 +377,8 @@ impl EvmRpcSigningClient {
 		let nonce_info = match nonce_info_lock.as_mut() {
 			Some(nonce_info) => nonce_info,
 			None => {
-				let tx_count = self
-					.rpc_client
-					.request::<U64>(
-						"eth_getTransactionCount",
-						json!([self.signer.address(), BlockNumberOrTag::Pending]),
-					)
-					.await?
-					.to();
+				let tx_count =
+					self.rpc_client.pending_nonce(self.signer.address().into_sp_core()).await?;
 				nonce_info_lock
 					.insert(NonceInfo { next_nonce: tx_count, requested_at: Instant::now() })
 			},
@@ -341,6 +387,54 @@ impl EvmRpcSigningClient {
 		let result = nonce_info.next_nonce;
 		nonce_info.next_nonce += 1;
 		Ok(result)
+	}
+
+	async fn send(&self, mut tx: TransactionRequest) -> Result<H256> {
+		tx.nonce = Some(self.get_next_nonce().await?);
+
+		let res = async {
+			let signed_tx = sign_transaction(&self.signer, self.chain_id, tx)?;
+			self.rpc_client.send_raw_transaction(signed_tx).await
+		}
+		.await;
+		match res {
+			Ok(tx_hash) => {
+				let rpc_client = self.rpc_client.clone();
+				let nonce_info = self.nonce_info.clone();
+				let chain_name = self.chain_name;
+				let interval = self.sent_transaction_check_interval;
+				// A transaction the node drops without mining leaves a gap at its nonce, and every
+				// later transaction waits behind it. Resetting the cached nonce makes the next send
+				// re-fetch the pending nonce, which fills the gap.
+				tokio::spawn(async move {
+					for check in 1..=SENT_TRANSACTION_CHECKS {
+						tokio::time::sleep(interval).await;
+						match rpc_client.find_transaction(tx_hash).await {
+							Ok(true) => {},
+							Ok(false) => {
+								tracing::warn!(
+									"Sent {chain_name} transaction {tx_hash:#x} but could not find it in the mempool or chain (check {check}/{SENT_TRANSACTION_CHECKS}), resetting the broadcaster nonce"
+								);
+								*nonce_info.lock().await = None;
+								break;
+							},
+							Err(err) => {
+								tracing::warn!(
+									"Could not check for sent {chain_name} transaction {tx_hash:#x} (check {check}/{SENT_TRANSACTION_CHECKS}): {err:?}"
+								);
+							},
+						}
+					}
+				});
+			},
+			Err(_) => {
+				// Reset the nonce just in case (it will be re-requested during next broadcast)
+				tracing::warn!("Resetting {} broadcaster nonce due to error", self.chain_name);
+				*self.nonce_info.lock().await = None;
+			},
+		}
+
+		res
 	}
 }
 
@@ -468,24 +562,8 @@ impl EvmSigningRpcApi for EvmRpcSigningClient {
 		self.signer.address().into_sp_core()
 	}
 
-	async fn send_transaction(&self, mut tx: TransactionRequest) -> Result<H256> {
-		tx.nonce = Some(self.get_next_nonce().await?);
-
-		let res = async {
-			let signed_tx = sign_transaction(&self.signer, self.chain_id, tx)?;
-			self.rpc_client
-				.request::<B256>("eth_sendRawTransaction", json!([signed_tx]))
-				.await
-				.map(IntoSpCore::into_sp_core)
-		}
-		.await;
-		if res.is_err() {
-			// Reset the nonce just in case (it will be re-requested during next broadcast)
-			tracing::warn!("Resetting {} broadcaster nonce due to error", self.chain_name);
-			*self.nonce_info.lock().await = None;
-		}
-
-		res
+	async fn send_transaction(&self, tx: TransactionRequest) -> Result<H256> {
+		self.send(tx).await
 	}
 }
 
@@ -585,6 +663,137 @@ mod tests {
 		);
 	}
 
+	mod sent_transaction_checks {
+		use super::*;
+		use alloy_consensus::Transaction;
+		use alloy_eips::eip2718::Decodable2718;
+		use std::sync::{
+			atomic::{AtomicU32, Ordering::SeqCst},
+			Mutex as StdMutex,
+		};
+
+		const INTERVAL: Duration = Duration::from_secs(12);
+		/// Leaves room for a check beyond the last, so the node would see one.
+		const LONGER_THAN_ALL_CHECKS: Duration =
+			Duration::from_secs(INTERVAL.as_secs() * (SENT_TRANSACTION_CHECKS as u64 + 2));
+		const PENDING_NONCE: u64 = 5;
+
+		/// A node with a fixed pending nonce, recording what the client asks of it.
+		struct MockNode {
+			/// Answers the `check`th lookup of a sent transaction, counting from 1.
+			find_transaction: fn(check: u32) -> Result<bool>,
+			nonce_fetches: AtomicU32,
+			checks: AtomicU32,
+			sent_nonces: StdMutex<Vec<u64>>,
+		}
+
+		impl MockNode {
+			fn new(find_transaction: fn(check: u32) -> Result<bool>) -> Arc<Self> {
+				Arc::new(Self {
+					find_transaction,
+					nonce_fetches: Default::default(),
+					checks: Default::default(),
+					sent_nonces: Default::default(),
+				})
+			}
+
+			fn nonce_fetches(&self) -> u32 {
+				self.nonce_fetches.load(SeqCst)
+			}
+
+			fn checks(&self) -> u32 {
+				self.checks.load(SeqCst)
+			}
+
+			fn sent_nonces(&self) -> Vec<u64> {
+				self.sent_nonces.lock().unwrap().clone()
+			}
+		}
+
+		#[async_trait::async_trait]
+		impl TransactionSenderRpc for MockNode {
+			async fn pending_nonce(&self, _address: H160) -> Result<u64> {
+				self.nonce_fetches.fetch_add(1, SeqCst);
+				Ok(PENDING_NONCE)
+			}
+
+			async fn send_raw_transaction(&self, signed_tx: Bytes) -> Result<H256> {
+				let tx = TxEnvelope::decode_2718(&mut signed_tx.as_ref()).unwrap();
+				self.sent_nonces.lock().unwrap().push(tx.nonce());
+				Ok(H256::repeat_byte(1))
+			}
+
+			async fn find_transaction(&self, _tx_hash: H256) -> Result<bool> {
+				(self.find_transaction)(self.checks.fetch_add(1, SeqCst) + 1)
+			}
+		}
+
+		fn signing_client(node: Arc<MockNode>) -> EvmRpcSigningClient<MockNode> {
+			EvmRpcSigningClient {
+				signer: PrivateKeySigner::from_str(
+					"4c0883a69102937d6231471b5dbb6204fe5129617082792ae468d01a3f362318",
+				)
+				.unwrap(),
+				rpc_client: node,
+				nonce_info: Default::default(),
+				chain_id: 1,
+				chain_name: "Ethereum",
+				sent_transaction_check_interval: INTERVAL,
+			}
+		}
+
+		fn tx() -> TransactionRequest {
+			TransactionRequest {
+				to: Some(TxKind::Call(H160::repeat_byte(0x11).into_alloy())),
+				max_fee_per_gas: Some(30_000_000_000),
+				max_priority_fee_per_gas: Some(1_000_000_000),
+				gas: Some(100_000),
+				transaction_type: Some(2),
+				..Default::default()
+			}
+		}
+
+		/// Sends a transaction, waits for every check on it, then sends another.
+		async fn send_twice(node: &Arc<MockNode>) {
+			let client = signing_client(node.clone());
+			client.send(tx()).await.unwrap();
+			tokio::time::sleep(LONGER_THAN_ALL_CHECKS).await;
+			client.send(tx()).await.unwrap();
+		}
+
+		#[tokio::test(start_paused = true)]
+		async fn nonce_is_reused_after_a_sent_transaction_is_dropped() {
+			// Found by every check but the last.
+			let node = MockNode::new(|check| Ok(check < SENT_TRANSACTION_CHECKS));
+			send_twice(&node).await;
+
+			assert_eq!(node.checks(), SENT_TRANSACTION_CHECKS);
+			assert_eq!(node.nonce_fetches(), 2);
+			assert_eq!(node.sent_nonces(), vec![PENDING_NONCE, PENDING_NONCE]);
+		}
+
+		#[tokio::test(start_paused = true)]
+		async fn nonce_is_cached_while_sent_transactions_are_found() {
+			let node = MockNode::new(|_| Ok(true));
+			send_twice(&node).await;
+
+			assert_eq!(node.checks(), SENT_TRANSACTION_CHECKS);
+			assert_eq!(node.nonce_fetches(), 1);
+			assert_eq!(node.sent_nonces(), vec![PENDING_NONCE, PENDING_NONCE + 1]);
+		}
+
+		#[tokio::test(start_paused = true)]
+		async fn error_checking_transaction_does_not_clear_nonce() {
+			let node = MockNode::new(|_| Err(anyhow!("request timed out")));
+			send_twice(&node).await;
+
+			// Every check is made: a failed request doesn't end the checks early.
+			assert_eq!(node.checks(), SENT_TRANSACTION_CHECKS);
+			assert_eq!(node.nonce_fetches(), 1);
+			assert_eq!(node.sent_nonces(), vec![PENDING_NONCE, PENDING_NONCE + 1]);
+		}
+	}
+
 	#[tokio::test]
 	#[ignore = "Requires correct settings"]
 	async fn eth_rpc_test() {
@@ -595,6 +804,7 @@ mod tests {
 			settings.eth.nodes.primary.http_endpoint,
 			2u64,
 			"Ethereum",
+			crate::constants::ETH_SENT_TRANSACTION_CHECK_INTERVAL,
 		)
 		.unwrap()
 		.await;
