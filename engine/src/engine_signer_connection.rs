@@ -32,7 +32,7 @@ pub trait Wire: 'static {
 }
 
 pub trait WireCodec<Coded: Wire, Plain: Wire> {
-	fn encode(plain: Plain::Data) -> Result<Coded::Data, Coded::SendError>;
+	fn encode(plain: Plain::Data) -> Result<Coded::Data, Plain::SendError>;
 	fn decode(coded: Coded::Data) -> Result<Plain::Data, Plain::RecvError>;
 	fn decode_recv_error(err: Coded::RecvError) -> Plain::RecvError;
 	fn decode_send_error(err: Coded::SendError) -> Plain::SendError;
@@ -89,8 +89,8 @@ pub fn lift_port<
 	});
 	let outgoing = p
 		.outgoing
-		.with(|message| future::ready(OutgoingCodec::encode(message)))
-		.sink_map_err(OutgoingCodec::decode_send_error);
+		.sink_map_err(OutgoingCodec::decode_send_error)
+		.with(|message| future::ready(OutgoingCodec::encode(message)));
 	Port { incoming: Box::pin(incoming), outgoing: Box::pin(outgoing) }
 }
 
@@ -137,6 +137,8 @@ pub mod engine_signer_protocol_v1 {
 	use crate::engine_signer_connection::{Wire, WireCodec};
 
 	use super::Validate;
+
+	const ENGINE_SIGNER_PROTOCOL_VERSION: u16 = 1;
 
 	type ValidatorId = sp_runtime::AccountId32;
 	type AccountId32 = sp_runtime::AccountId32;
@@ -241,19 +243,31 @@ pub mod engine_signer_protocol_v1 {
 	}
 
 	// ---------------------- //
+	// possible errors
+	// ---------------------- //
+
+	pub enum SendError {
+		SerializationError,
+	}
+
+	pub enum RecvError {
+		SerializationError,
+	}
+
+	// ---------------------- //
 	// wire definitions
 	// ---------------------- //
 	pub struct EngineToSigner;
 	impl Wire for EngineToSigner {
 		type Data = ToSigner;
-		type SendError = ();
-		type RecvError = ();
+		type SendError = SendError;
+		type RecvError = RecvError;
 	}
 	pub struct SignerToEngine;
 	impl Wire for SignerToEngine {
 		type Data = ToEngine;
-		type SendError = ();
-		type RecvError = ();
+		type SendError = SendError;
+		type RecvError = RecvError;
 	}
 
 	pub struct ByteWire;
@@ -271,17 +285,20 @@ pub mod engine_signer_protocol_v1 {
 	// wire codecs
 	// ---------------------- //
 	pub struct Codec;
+
 	impl WireCodec<ByteWire, EngineToSigner> for Codec {
 		fn encode(
 			plain: <EngineToSigner as Wire>::Data,
-		) -> Result<<ByteWire as Wire>::Data, <ByteWire as Wire>::SendError> {
-			todo!()
+		) -> Result<<ByteWire as Wire>::Data, SendError> {
+			// todo add version
+			bincode::serialize(&plain).map_err(|_| SendError::SerializationError)
 		}
 
 		fn decode(
 			coded: <ByteWire as Wire>::Data,
-		) -> Result<<EngineToSigner as Wire>::Data, <EngineToSigner as Wire>::RecvError> {
-			todo!()
+		) -> Result<<EngineToSigner as Wire>::Data, RecvError> {
+			// todo add version
+			bincode::deserialize(&coded).map_err(|_| RecvError::SerializationError)
 		}
 
 		fn decode_recv_error(
@@ -300,14 +317,16 @@ pub mod engine_signer_protocol_v1 {
 	impl WireCodec<ByteWire, SignerToEngine> for Codec {
 		fn encode(
 			plain: <SignerToEngine as Wire>::Data,
-		) -> Result<<ByteWire as Wire>::Data, <ByteWire as Wire>::SendError> {
-			todo!()
+		) -> Result<<ByteWire as Wire>::Data, SendError> {
+			// todo add version
+			bincode::serialize(&plain).map_err(|_| SendError::SerializationError)
 		}
 
 		fn decode(
 			coded: <ByteWire as Wire>::Data,
-		) -> Result<<SignerToEngine as Wire>::Data, <SignerToEngine as Wire>::RecvError> {
-			todo!()
+		) -> Result<<SignerToEngine as Wire>::Data, RecvError> {
+			// todo add version
+			bincode::deserialize(&coded).map_err(|_| RecvError::SerializationError)
 		}
 
 		fn decode_recv_error(
