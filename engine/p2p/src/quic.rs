@@ -70,7 +70,8 @@ use cf_utilities::{
 	Port,
 };
 use connection::{
-	configure_client, configure_server, create_endpoint, receive_message, MAX_CONNECTIONS,
+	configure_client, configure_server, create_endpoint, receive_message, send_acceptance,
+	MAX_CONNECTIONS,
 };
 use outbound::{PeerCommand, PeerLimits, PeerTask, PEER_LIMITS};
 use quinn::Endpoint;
@@ -609,7 +610,9 @@ async fn run_listener(
 
 		tokio::spawn(async move {
 			let started = tokio::time::Instant::now();
-			let handshake = tokio::time::timeout(limits.handshake_timeout, incoming).await;
+			// The handshake and the acceptance share one deadline.
+			let deadline = started + limits.handshake_timeout;
+			let handshake = tokio::time::timeout_at(deadline, incoming).await;
 			let accepted = match handshake {
 				Err(_) => {
 					debug!("Incoming handshake timed out after {:?}", limits.handshake_timeout);
@@ -619,14 +622,27 @@ async fn run_listener(
 					debug!("Incoming connection failed: {e}");
 					None
 				},
-				Ok(Ok(connection)) =>
-					match extract_peer_identity(&connection.peer_identity(), &allowlist) {
-						Ok(identity) => Some((connection, identity)),
+				Ok(Ok(connection)) => {
+					// Bound first: `peer_identity()` isn't `Send`, so it can't be held across the
+					// await below.
+					let identity = extract_peer_identity(&connection.peer_identity(), &allowlist);
+					match identity {
+						Ok(identity) =>
+							match tokio::time::timeout_at(deadline, send_acceptance(&connection))
+								.await
+							{
+								Ok(Ok(())) => Some((connection, identity)),
+								outcome => {
+									debug!("Failed to accept the connection: {outcome:?}");
+									None
+								},
+							},
 						Err(e) => {
 							debug!("Failed to verify peer identity: {e}");
 							None
 						},
-					},
+					}
+				},
 			};
 			if accepted.is_none() {
 				source_penalties.charge(source, started.elapsed(), tokio::time::Instant::now());
