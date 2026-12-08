@@ -49,6 +49,13 @@ pub struct P2P {
 	pub allow_local_ip: bool,
 }
 
+#[derive(Debug, Deserialize, Clone, PartialEq, Eq)]
+pub struct SignerConnection {
+	pub signer_ip_address: IpAddr,
+	pub engine_ip_address: IpAddr,
+	pub engine_port: Port,
+}
+
 #[derive(Debug, Deserialize, Clone, Default, PartialEq, Eq)]
 pub struct StateChain {
 	pub ws_endpoint: String,
@@ -206,6 +213,7 @@ pub struct Signing {
 #[derive(Debug, Deserialize, Clone, PartialEq, Eq)]
 pub struct Settings {
 	pub node_p2p: P2P,
+	pub signer_connection: SignerConnection,
 	pub state_chain: StateChain,
 	// External Chain settings
 	pub eth: Evm,

@@ -31,6 +31,7 @@ pub mod p2p;
 pub mod retrier;
 pub mod rpc_utils;
 pub mod settings;
+pub mod signer_communicator;
 pub mod state_chain_observer;
 pub mod witness;
 
@@ -41,7 +42,10 @@ pub mod evm;
 pub mod sol;
 pub mod tron;
 
-use crate::{evm::cached_rpc::EvmCachingClient, tron::cached_rpc::TronCachingClient};
+use crate::{
+	evm::cached_rpc::EvmCachingClient, signer_communicator::start_signer_communicator,
+	tron::cached_rpc::TronCachingClient,
+};
 use ::multisig::{
 	bitcoin::BtcSigning, ed25519::SolSigning, eth::EthSigning, polkadot::PolkadotSigning,
 };
@@ -205,6 +209,14 @@ async fn run_main(
 			.context("Failed to start p2p")?;
 
 			scope.spawn(p2p_fut);
+
+			// start the signer-communicator
+			start_signer_communicator(
+				scope,
+				settings.signer_connection,
+				incoming_message_receiver,
+				outgoing_message_sender,
+			);
 
 			/*
 
