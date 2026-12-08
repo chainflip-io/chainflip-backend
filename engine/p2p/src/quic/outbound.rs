@@ -29,10 +29,10 @@ use tokio::{sync::mpsc::UnboundedReceiver, task::JoinSet, time::Instant};
 use tracing::{debug, warn};
 
 use super::{
-	cert::unix_now,
 	connection::{connect_to_peer, send_message, LocalIdentity},
 	PeerInfo,
 };
+use crate::{message::MAX_MESSAGE_SIZE, tls::cert::unix_now};
 
 /// The first wait before reconnecting to a peer we failed to reach. Each further failure doubles
 /// it, up to [`RECONNECT_INTERVAL_MAX`].
@@ -44,7 +44,7 @@ pub const RECONNECT_INTERVAL_MAX: Duration = Duration::from_secs(30);
 /// in progress needs, and a peer we can't reach shouldn't get a backlog of stale messages ahead of
 /// them once we can.
 pub const MAX_PENDING_MESSAGES: usize = 64;
-pub const SEND_QUEUE_BYTES: usize = 16 * super::connection::MAX_MESSAGE_SIZE;
+pub const SEND_QUEUE_BYTES: usize = 16 * MAX_MESSAGE_SIZE;
 
 #[derive(Clone, Copy)]
 pub(super) struct PeerLimits {
@@ -318,7 +318,7 @@ impl PeerTask {
 
 	fn enqueue(&mut self, payload: Vec<u8>) {
 		// Refused here: failing to send it would take down a healthy connection.
-		if payload.len() > super::connection::MAX_MESSAGE_SIZE {
+		if payload.len() > MAX_MESSAGE_SIZE {
 			warn!(
 				"Dropping a {} byte message to {}: too large",
 				payload.len(),
