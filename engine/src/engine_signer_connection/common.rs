@@ -8,6 +8,8 @@ use tokio::{
 	time::{sleep, timeout},
 };
 
+use crate::engine_signer_connection::engine_signer_protocol_v1::ByteWireError;
+
 /// Maximum body length in either direction: the engine's current 2 MiB ZMQ message limit, plus
 /// room for a 32-byte routing header.
 pub const MAX_FRAME_BYTES: usize = 2 * 1024 * 1024 + 32;
@@ -19,11 +21,13 @@ pub const KEEPALIVE_IDLE: Duration = Duration::from_secs(10);
 pub const KEEPALIVE_INTERVAL: Duration = Duration::from_secs(5);
 pub const USER_TIMEOUT: Duration = Duration::from_secs(30);
 
+pub type CodedReceiveError = ByteWireError;
+
 /// Applies the shared socket options, then relays until either direction ends.
 pub async fn relay_tcp(
 	stream: TcpStream,
 	outbound: &mut mpsc::Receiver<Vec<u8>>,
-	inbound: &mpsc::Sender<Vec<u8>>,
+	inbound: &mpsc::Sender<Result<Vec<u8>, CodedReceiveError>>,
 ) -> io::Result<()> {
 	stream.set_nodelay(true)?;
 	let socket = SockRef::from(&stream);
@@ -42,7 +46,7 @@ pub async fn relay_tcp(
 async fn relay(
 	stream: impl AsyncRead + AsyncWrite,
 	outbound: &mut mpsc::Receiver<Vec<u8>>,
-	inbound: &mpsc::Sender<Vec<u8>>,
+	inbound: &mpsc::Sender<Result<Vec<u8>, CodedReceiveError>>,
 ) -> io::Result<()> {
 	let (mut reader, mut writer) = tokio::io::split(stream);
 
@@ -50,7 +54,7 @@ async fn relay(
 	// the consumer could block on a full outbound channel and stop draining inbound (deadlock).
 	let read = async {
 		while let Some(frame) = read_frame(&mut reader).await? {
-			if inbound.send(frame).await.is_err() {
+			if inbound.send(Ok(frame)).await.is_err() {
 				break;
 			}
 		}

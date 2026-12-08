@@ -174,13 +174,13 @@ async fn run_main(
 				metrics::start(scope, prometheus_settings).await?;
 			}
 
-			let db = Arc::new(
-				PersistentKeyDB::open_and_migrate_to_latest(
-					&settings.signing.db_file,
-					Some(state_chain_client.genesis_hash()),
-				)
-				.context("Failed to open database")?,
-			);
+			// let db = Arc::new(
+			// 	PersistentKeyDB::open_and_migrate_to_latest(
+			// 		&settings.signing.db_file,
+			// 		Some(state_chain_client.genesis_hash()),
+			// 	)
+			// 	.context("Failed to open database")?,
+			// );
 
 			let (
 				// eth_outgoing_sender,

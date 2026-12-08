@@ -6,10 +6,16 @@ pub mod common;
 pub mod engine;
 pub mod signer;
 
+use std::pin::Pin;
+
 use cf_traits::Validate;
+use futures::{future, Sink, SinkExt, Stream, StreamExt};
+use tokio::sync::{self, mpsc::UnboundedSender};
+use tokio_stream::wrappers::{ReceiverStream, UnboundedReceiverStream};
+use tokio_util::sync::PollSender;
 
 // ----------------------------------------------- //
-// Abstract definitions of protocols
+// Abstract definitions of protocols (with 2 participants)
 // ----------------------------------------------- //
 
 pub trait Protocol {
@@ -17,6 +23,85 @@ pub trait Protocol {
 	const VERSION: u16;
 	type ToServer: Validate;
 	type ToClient: Validate;
+}
+
+pub trait Wire: 'static {
+	type Data: 'static + Send;
+	type SendError: 'static + Send;
+	type RecvError: 'static + Send;
+}
+
+pub trait WireCodec<Coded: Wire, Plain: Wire> {
+	fn encode(plain: Plain::Data) -> Result<Coded::Data, Coded::SendError>;
+	fn decode(coded: Coded::Data) -> Result<Plain::Data, Plain::RecvError>;
+	fn decode_recv_error(err: Coded::RecvError) -> Plain::RecvError;
+	fn decode_send_error(err: Coded::SendError) -> Plain::SendError;
+}
+
+pub trait PortType {
+	type Incoming: Wire;
+	type Outgoing: Wire;
+}
+
+pub type PortFor<Ty: PortType> = Port<Ty::Incoming, Ty::Outgoing>;
+
+pub struct Port<Incoming: Wire, Outgoing: Wire> {
+	pub incoming: Pin<Box<dyn Stream<Item = Result<Incoming::Data, Incoming::RecvError>> + Send>>,
+	pub outgoing: Pin<Box<dyn Sink<Outgoing::Data, Error = Outgoing::SendError> + Send>>,
+}
+
+impl<Incoming: Wire, Outgoing: Wire> Port<Incoming, Outgoing> {
+	pub fn new_bounded(
+		limit: usize,
+	) -> (
+		sync::mpsc::Sender<Result<Incoming::Data, Incoming::RecvError>>,
+		sync::mpsc::Receiver<Outgoing::Data>,
+		Self,
+	) {
+		let (raw_incoming_s, raw_incoming_r) = tokio::sync::mpsc::channel(limit);
+		let (raw_outgoing_s, raw_outgoing_r) = tokio::sync::mpsc::channel(limit);
+
+		(
+			raw_incoming_s,
+			raw_outgoing_r,
+			Port {
+				incoming: Box::pin(ReceiverStream::new(raw_incoming_r)),
+				outgoing: Box::pin(PollSender::new(raw_outgoing_s).sink_map_err(|_| todo!())),
+			},
+		)
+	}
+}
+
+pub fn lift_port<
+	CodedIncoming: Wire,
+	CodedOutgoing: Wire,
+	PlainIncoming: Wire,
+	PlainOutgoing: Wire,
+	IncomingCodec: WireCodec<CodedIncoming, PlainIncoming>,
+	OutgoingCodec: WireCodec<CodedOutgoing, PlainOutgoing> + 'static,
+>(
+	p: Port<CodedIncoming, CodedOutgoing>,
+) -> Port<PlainIncoming, PlainOutgoing> {
+	let incoming = p.incoming.map(|message| {
+		message
+			.map_err(IncomingCodec::decode_recv_error)
+			.and_then(IncomingCodec::decode)
+	});
+	let outgoing = p
+		.outgoing
+		.with(|message| future::ready(OutgoingCodec::encode(message)))
+		.sink_map_err(OutgoingCodec::decode_send_error);
+	Port { incoming: Box::pin(incoming), outgoing: Box::pin(outgoing) }
+}
+
+pub trait CommType {
+	type Outgoing;
+	type Incoming;
+}
+
+pub struct UnboundedComm<I: CommType> {
+	pub incoming: UnboundedReceiverStream<I::Incoming>,
+	pub outgoing: UnboundedSender<I::Outgoing>,
 }
 
 pub trait ProtocolCodec<P: Protocol, Q: Protocol> {
@@ -48,6 +133,8 @@ pub mod engine_signer_protocol_v1 {
 	};
 	use multisig::p2p::OutgoingMultisigStageMessages;
 	use serde::{Deserialize, Serialize};
+
+	use crate::engine_signer_connection::{Wire, WireCodec};
 
 	use super::Validate;
 
@@ -150,6 +237,89 @@ pub mod engine_signer_protocol_v1 {
 	impl IntoCeremonyStatusNotification for CeremonyStatusNotificationFor<SolanaCrypto> {
 		fn into_ceremony_status_notification(self) -> CeremonyStatusNotification {
 			CeremonyStatusNotification::Solana(self)
+		}
+	}
+
+	// ---------------------- //
+	// wire definitions
+	// ---------------------- //
+	pub struct EngineToSigner;
+	impl Wire for EngineToSigner {
+		type Data = ToSigner;
+		type SendError = ();
+		type RecvError = ();
+	}
+	pub struct SignerToEngine;
+	impl Wire for SignerToEngine {
+		type Data = ToEngine;
+		type SendError = ();
+		type RecvError = ();
+	}
+
+	pub struct ByteWire;
+	impl Wire for ByteWire {
+		type Data = Vec<u8>;
+		type SendError = ByteWireError;
+		type RecvError = ByteWireError;
+	}
+
+	pub enum ByteWireError {
+		Oversized(),
+	}
+
+	// ---------------------- //
+	// wire codecs
+	// ---------------------- //
+	pub struct Codec;
+	impl WireCodec<ByteWire, EngineToSigner> for Codec {
+		fn encode(
+			plain: <EngineToSigner as Wire>::Data,
+		) -> Result<<ByteWire as Wire>::Data, <ByteWire as Wire>::SendError> {
+			todo!()
+		}
+
+		fn decode(
+			coded: <ByteWire as Wire>::Data,
+		) -> Result<<EngineToSigner as Wire>::Data, <EngineToSigner as Wire>::RecvError> {
+			todo!()
+		}
+
+		fn decode_recv_error(
+			err: <ByteWire as Wire>::RecvError,
+		) -> <EngineToSigner as Wire>::RecvError {
+			todo!()
+		}
+
+		fn decode_send_error(
+			err: <ByteWire as Wire>::SendError,
+		) -> <EngineToSigner as Wire>::SendError {
+			todo!()
+		}
+	}
+
+	impl WireCodec<ByteWire, SignerToEngine> for Codec {
+		fn encode(
+			plain: <SignerToEngine as Wire>::Data,
+		) -> Result<<ByteWire as Wire>::Data, <ByteWire as Wire>::SendError> {
+			todo!()
+		}
+
+		fn decode(
+			coded: <ByteWire as Wire>::Data,
+		) -> Result<<SignerToEngine as Wire>::Data, <SignerToEngine as Wire>::RecvError> {
+			todo!()
+		}
+
+		fn decode_recv_error(
+			err: <ByteWire as Wire>::RecvError,
+		) -> <SignerToEngine as Wire>::RecvError {
+			todo!()
+		}
+
+		fn decode_send_error(
+			err: <ByteWire as Wire>::SendError,
+		) -> <SignerToEngine as Wire>::SendError {
+			todo!()
 		}
 	}
 }

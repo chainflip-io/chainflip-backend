@@ -38,7 +38,9 @@ use tokio::{
 	time::{sleep, timeout},
 };
 
-use crate::engine_signer_connection::common::{drain, relay_tcp, CONNECT_TIMEOUT, RECONNECT_DELAY};
+use crate::engine_signer_connection::common::{
+	drain, relay_tcp, CodedReceiveError, CONNECT_TIMEOUT, RECONNECT_DELAY,
+};
 
 /// Signer side. Sends each `outbound` body as one frame and delivers each received frame's
 /// body to `inbound`. Runs until the inbound receiver is dropped. The engine address must be a
@@ -47,7 +49,7 @@ use crate::engine_signer_connection::common::{drain, relay_tcp, CONNECT_TIMEOUT,
 pub async fn run(
 	engine: SocketAddr,
 	mut outbound: mpsc::Receiver<Vec<u8>>,
-	inbound: mpsc::Sender<Vec<u8>>,
+	inbound: &mpsc::Sender<Result<Vec<u8>, CodedReceiveError>>,
 ) {
 	while !inbound.is_closed() {
 		// Drop anything queued for the previous connection or while disconnected.
@@ -62,7 +64,7 @@ pub async fn run(
 async fn connection(
 	engine: SocketAddr,
 	outbound: &mut mpsc::Receiver<Vec<u8>>,
-	inbound: &mpsc::Sender<Vec<u8>>,
+	inbound: &mpsc::Sender<Result<Vec<u8>, CodedReceiveError>>,
 ) -> io::Result<()> {
 	let stream = timeout(CONNECT_TIMEOUT, TcpStream::connect(engine)).await??;
 	relay_tcp(stream, outbound, inbound).await

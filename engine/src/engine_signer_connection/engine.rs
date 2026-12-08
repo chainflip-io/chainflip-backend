@@ -15,6 +15,8 @@ use tokio::{
 	time::sleep,
 };
 
+use crate::engine_signer_connection::common::CodedReceiveError;
+
 use super::common::{drain, relay_tcp};
 
 // Avoid spinning when accept fails persistently, e.g. because file descriptors ran out.
@@ -27,7 +29,7 @@ pub async fn serve(
 	listener: TcpListener,
 	signer: IpAddr,
 	mut outbound: mpsc::Receiver<Vec<u8>>,
-	inbound: mpsc::Sender<Vec<u8>>,
+	inbound: mpsc::Sender<Result<Vec<u8>, CodedReceiveError>>,
 ) {
 	let mut next = None;
 	loop {

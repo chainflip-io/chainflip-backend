@@ -121,6 +121,7 @@ mockall = { workspace = true, optional = true }
 
 # Already a dependency of tokio's `net` feature; `all` exposes TCP_USER_TIMEOUT.
 socket2 = { version = "0.6", features = ["all"] }
+tokio-util = { version = "0.7" }
 # tokio = { version = "1", features = ["rt", "net", "time", "sync", "macros", "io-util"] }
 
 [dev-dependencies]
