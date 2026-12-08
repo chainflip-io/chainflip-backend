@@ -76,7 +76,7 @@ mod tests {
 		time::timeout,
 	};
 
-	use crate::engine_signer_connection::signer::run;
+	use crate::engine_signer_connection::{common::CodedReceiveError, signer::run};
 
 	use super::{
 		super::common::{read_frame, write_frame},
@@ -89,7 +89,7 @@ mod tests {
 	struct Engine {
 		address: std::net::SocketAddr,
 		outbound: mpsc::Sender<Vec<u8>>,
-		inbound: mpsc::Receiver<Vec<u8>>,
+		inbound: mpsc::Receiver<Result<Vec<u8>, CodedReceiveError>>,
 	}
 
 	async fn start_server(signer: Ipv4Addr) -> Engine {
@@ -105,8 +105,12 @@ mod tests {
 		timeout(WAIT, read_frame(stream)).await.expect("frame or close").expect("valid")
 	}
 
-	async fn recv(channel: &mut mpsc::Receiver<Vec<u8>>) -> Vec<u8> {
-		timeout(WAIT, channel.recv()).await.expect("message").expect("open")
+	async fn recv(channel: &mut mpsc::Receiver<Result<Vec<u8>, CodedReceiveError>>) -> Vec<u8> {
+		timeout(WAIT, channel.recv())
+			.await
+			.expect("message")
+			.expect("open")
+			.unwrap_or_else(|_| panic!("frame, not a receive error"))
 	}
 
 	/// Connects a raw signer and waits until the server is relaying for it.
@@ -123,13 +127,14 @@ mod tests {
 		let Engine { address, outbound: engine_tx, inbound: mut engine_rx } = engine;
 		let (signer_tx, out_rx) = mpsc::channel(8);
 		let (in_tx, mut signer_rx) = mpsc::channel(8);
-		tokio::spawn(run(address, out_rx, in_tx));
+		tokio::spawn(async move { run(address, out_rx, &in_tx).await });
 
 		// Frames sent before the link is up are dropped by design, so retry until one arrives.
 		let first = timeout(WAIT, async {
 			loop {
 				signer_tx.send(b"to engine".to_vec()).await.unwrap();
-				if let Ok(Some(frame)) = timeout(Duration::from_millis(100), engine_rx.recv()).await
+				if let Ok(Some(Ok(frame))) =
+					timeout(Duration::from_millis(100), engine_rx.recv()).await
 				{
 					return frame;
 				}
