@@ -1940,7 +1940,7 @@ export type PalletCfEnvironmentFailedDepositRecoveryRequest = {
   reference: Bytes;
 };
 
-export type CfPrimitivesP2pTransport = 'Zmq' | 'Quic';
+export type CfPrimitivesP2pTransport = 'Zmq' | 'Quic' | 'Tcp';
 
 /**
  * Contains a variant per dispatchable extrinsic that this pallet has.

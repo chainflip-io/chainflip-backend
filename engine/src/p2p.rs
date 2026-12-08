@@ -217,6 +217,7 @@ fn to_engine_transport(transport: cf_primitives::P2pTransport) -> engine_p2p::Tr
 	match transport {
 		cf_primitives::P2pTransport::Zmq => engine_p2p::Transport::Zmq,
 		cf_primitives::P2pTransport::Quic => engine_p2p::Transport::Quic,
+		cf_primitives::P2pTransport::Tcp => engine_p2p::Transport::Tcp,
 	}
 }
 
