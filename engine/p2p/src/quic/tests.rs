@@ -181,6 +181,7 @@ fn listening_peer(
 			let mut connections = Vec::new();
 			while let Some(incoming) = endpoint.accept().await {
 				if let Ok(connection) = incoming.await {
+					let _ = super::connection::send_acceptance(&connection).await;
 					connections.push(connection.clone());
 					let _ = accepted_sender.send(connection);
 				}
@@ -1034,6 +1035,8 @@ async fn dialled_peer_cannot_open_streams_back() {
 		.unwrap();
 
 	assert!(connection.max_datagram_size().is_none(), "datagrams must be disabled");
+	// The one stream a dialled peer may open is the one that accepts the dialler.
+	super::connection::send_acceptance(&connection).await.unwrap();
 	assert!(tokio::time::timeout(Duration::from_secs(1), connection.open_uni())
 		.await
 		.is_err());
@@ -1292,6 +1295,7 @@ async fn dialled_connection_outlives_the_idle_timeout() {
 		.unwrap()
 		.await
 		.unwrap();
+	super::connection::send_acceptance(&connection).await.unwrap();
 
 	tokio::time::sleep(IDLE_TIMEOUT + Duration::from_secs(5)).await;
 	assert_eq!(connection.close_reason(), None);
@@ -2162,6 +2166,37 @@ async fn a_source_that_stalls_handshakes_is_blocked() {
 		.unwrap();
 	// The block starts when the stalled handshake times out.
 	assert!(started.elapsed() >= Duration::from_millis(500) + block - Duration::from_millis(100));
+}
+
+/// In TLS 1.3 the dialler finishes its handshake before the listener has checked its
+/// certificate. A message must not be taken as sent to a peer that hasn't admitted us yet.
+#[tokio::test]
+async fn messages_wait_until_the_peer_admits_us() {
+	let node_key1 = create_keypair();
+	let node_key2 = create_keypair();
+
+	let pi1 = create_node_info(AccountId::new([1; 32]), &node_key1, 9149);
+	let pi2 = create_node_info(AccountId::new([2; 32]), &node_key2, 9150);
+
+	let node1 = spawn_node(&node_key1, 0, pi1.clone(), &[pi1.clone(), pi2.clone()]);
+	// Node 2 hasn't admitted node 1 yet.
+	let mut node2 = spawn_node(&node_key2, 1, pi2.clone(), std::slice::from_ref(&pi2));
+	tokio::time::sleep(Duration::from_millis(500)).await;
+
+	node1
+		.msg_sender
+		.send(private_message(&pi2, b"before admission".to_vec()))
+		.unwrap();
+	assert_eq!(
+		recv_with_custom_timeout(&mut node2.msg_receiver, Duration::from_secs(2)).await,
+		None
+	);
+
+	node2.peer_change_sender.send(PeerChange::Admit(pi1.clone())).unwrap();
+	assert_eq!(
+		recv_with_custom_timeout(&mut node2.msg_receiver, Duration::from_secs(5)).await,
+		Some((pi1.account_id.clone(), b"before admission".to_vec()))
+	);
 }
 
 /// While a peer is unreachable, what is held for it is capped in bytes as well as in number.

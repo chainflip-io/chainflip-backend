@@ -47,6 +47,15 @@ const CONNECTION_RECEIVE_WINDOW: u32 = 4 * MAX_MESSAGE_SIZE as u32;
 /// Comfortably above one connection per authority.
 pub const MAX_CONNECTIONS: usize = 1024;
 
+/// What the listener sends once it has identified the dialler (see [`send_acceptance`]).
+pub const ACCEPTED: u8 = 1;
+
+/// How long a dialler waits to be accepted once its handshake is done.
+const ACCEPTANCE_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// How much a peer we dialled may send us: only its acceptance.
+const DIALLED_RECEIVE_WINDOW: u32 = 1024;
+
 /// How much data connection attempts not yet accepted or refused may hold in all.
 const INCOMING_BUFFER_SIZE_TOTAL: u64 = 16 * 1024 * 1024;
 
@@ -123,13 +132,16 @@ pub fn configure_client(
 		quinn::crypto::rustls::QuicClientConfig::try_from(client_crypto)?,
 	));
 
-	// We only ever send on connections we dial, so the peer gets no streams or datagrams.
+	// We only ever send on connections we dial, so the peer gets the one stream it accepts us on
+	// and nothing else, and little room to send on it.
 	let mut transport_config = quinn::TransportConfig::default();
 	transport_config
 		.max_idle_timeout(Some(IDLE_TIMEOUT.try_into()?))
 		.keep_alive_interval(Some(KEEP_ALIVE_INTERVAL))
 		.max_concurrent_bidi_streams(0u32.into())
-		.max_concurrent_uni_streams(0u32.into())
+		.max_concurrent_uni_streams(1u32.into())
+		.stream_receive_window(DIALLED_RECEIVE_WINDOW.into())
+		.receive_window(DIALLED_RECEIVE_WINDOW.into())
 		.datagram_receive_buffer_size(None);
 	client_config.transport_config(Arc::new(transport_config));
 
@@ -200,9 +212,37 @@ pub async fn connect_to_peer(endpoint: &Endpoint, peer: &PeerInfo) -> anyhow::Re
 		.connect(addr, &server_name_for(&peer.ed_pubkey.to_bytes()).to_str())?
 		.await?;
 
+	let accepted = tokio::time::timeout(ACCEPTANCE_TIMEOUT, async {
+		let mut stream = connection.accept_uni().await?;
+		// That is the one stream the peer may open: nothing else comes back on a connection we
+		// dialled. Done before the stream is finished with, which would grant another.
+		connection.set_max_concurrent_uni_streams(0u32.into());
+		let mut accepted = [0u8; 1];
+		stream.read_exact(&mut accepted).await?;
+		anyhow::ensure!(accepted == [ACCEPTED], "unexpected acceptance {accepted:?}");
+		anyhow::ensure!(stream.read(&mut [0u8; 1]).await?.is_none(), "data after the acceptance");
+		Ok(())
+	})
+	.await
+	.unwrap_or_else(|_| Err(anyhow::anyhow!("timed out after {ACCEPTANCE_TIMEOUT:?}")));
+	if let Err(e) = accepted {
+		connection.close(0u32.into(), b"not accepted");
+		anyhow::bail!("Peer {} did not accept the connection: {e}", peer.account_id);
+	}
+
 	info!("Connected to peer {}", peer.account_id);
 
 	Ok(connection)
+}
+
+/// Tell a dialler we have identified it and will read its messages, on the one stream it lets us
+/// open. In TLS 1.3 the dialler finishes its handshake before we have checked its certificate, so
+/// without this a dialler we reject would take its first messages as sent.
+pub async fn send_acceptance(connection: &Connection) -> anyhow::Result<()> {
+	let mut stream = connection.open_uni().await?;
+	stream.write_all(&[ACCEPTED]).await?;
+	stream.finish()?;
+	Ok(())
 }
 
 /// Send a message to a peer over QUIC.
