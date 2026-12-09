@@ -75,156 +75,6 @@ use multisig::{
 };
 
 // ------------------------------------------------------ //
-// Ceremony extrinsics in the engine
-// ------------------------------------------------------ //
-
-async fn handle_keygen_request<'a, StateChainClient, MultisigClient, C, I>(
-	scope: &Scope<'a, anyhow::Error>,
-	multisig_client: &'a MultisigClient,
-	state_chain_client: Arc<StateChainClient>,
-	ceremony_id: CeremonyId,
-	epoch_index: EpochIndex,
-	keygen_participants: BTreeSet<AccountId32>,
-) where
-	MultisigClient: MultisigClientApi<C::CryptoScheme>,
-	StateChainClient: SignedExtrinsicApi + 'static + Send + Sync,
-	Runtime: pallet_cf_threshold_signature::Config<I>,
-	C: ChainSigning<
-			ChainCrypto = <Runtime as pallet_cf_threshold_signature::Config<I>>::TargetChainCrypto,
-		> + 'static,
-	I: CryptoCompat<C, C::ChainCrypto> + 'static + Sync + Send,
-	RuntimeCall: From<pallet_cf_threshold_signature::Call<Runtime, I>>,
-{
-	if keygen_participants.contains(&state_chain_client.account_id()) {
-		// We initiate keygen outside of the spawn to avoid requesting ceremonies out of order
-		let keygen_result_future =
-			multisig_client.initiate_keygen(ceremony_id, epoch_index, keygen_participants);
-		scope.spawn(async move {
-			state_chain_client
-				.finalize_signed_extrinsic(
-					pallet_cf_threshold_signature::Call::<Runtime, I>::report_keygen_outcome {
-						ceremony_id,
-						reported_outcome: keygen_result_future
-							.await
-							.map(I::pubkey_to_aggkey)
-							.map_err(|(bad_account_ids, _reason)| bad_account_ids),
-					},
-				)
-				.await;
-			Ok(())
-		});
-	} else {
-		// If we are not participating, just send an empty ceremony request (needed for ceremony id
-		// tracking)
-		multisig_client.update_latest_ceremony_id(ceremony_id);
-	}
-}
-
-async fn handle_key_handover_request<'a, StateChainClient, MultisigClient>(
-	scope: &Scope<'a, anyhow::Error>,
-	multisig_client: &'a MultisigClient,
-	state_chain_client: Arc<StateChainClient>,
-	ceremony_id: CeremonyId,
-	from_epoch: EpochIndex,
-	to_epoch: EpochIndex,
-	sharing_participants: BTreeSet<AccountId32>,
-	receiving_participants: BTreeSet<AccountId32>,
-	key_to_share: btc::AggKey,
-	mut new_key: btc::AggKey,
-) where
-	MultisigClient: MultisigClientApi<BtcCryptoScheme>,
-	StateChainClient: SignedExtrinsicApi + 'static + Send + Sync,
-	Runtime: pallet_cf_threshold_signature::Config<BitcoinInstance>,
-	RuntimeCall: From<pallet_cf_threshold_signature::Call<Runtime, BitcoinInstance>>,
-{
-	let account_id = &state_chain_client.account_id();
-	if sharing_participants.contains(account_id) || receiving_participants.contains(account_id) {
-		let key_handover_result_future = multisig_client.initiate_key_handover(
-			ceremony_id,
-			KeyId::new(from_epoch, key_to_share.current),
-			to_epoch,
-			sharing_participants,
-			receiving_participants,
-		);
-		scope.spawn(async move {
-			let _result = state_chain_client
-				.finalize_signed_extrinsic(pallet_cf_threshold_signature::Call::<
-					Runtime,
-					BitcoinInstance,
-				>::report_key_handover_outcome {
-					ceremony_id,
-					reported_outcome: key_handover_result_future
-						.await
-						.map(move |handover_key| {
-							assert!(new_key.previous.replace(handover_key.serialize()).is_none());
-							new_key
-						})
-						.map_err(|(bad_account_ids, _reason)| bad_account_ids),
-				})
-				.await;
-			Ok(())
-		});
-	} else {
-		multisig_client.update_latest_ceremony_id(ceremony_id);
-	}
-}
-
-async fn handle_signing_request<'a, StateChainClient, MultisigClient, C, I>(
-	scope: &Scope<'a, anyhow::Error>,
-	multisig_client: &'a MultisigClient,
-	state_chain_client: Arc<StateChainClient>,
-	ceremony_id: CeremonyId,
-	signers: BTreeSet<AccountId>,
-	signing_info: Vec<(KeyId, C::SigningPayload)>,
-) where
-	MultisigClient: MultisigClientApi<C>,
-	StateChainClient: SignedExtrinsicApi + UnsignedExtrinsicApi + 'static + Send + Sync,
-	C: CryptoScheme,
-	I: 'static + Sync + Send,
-	Runtime: pallet_cf_threshold_signature::Config<I>,
-	RuntimeCall: From<pallet_cf_threshold_signature::Call<Runtime, I>>,
-	Vec<C::Signature>: SignatureToThresholdSignature<
-		<Runtime as pallet_cf_threshold_signature::Config<I>>::TargetChainCrypto,
-	>,
-{
-	if signers.contains(&state_chain_client.account_id()) {
-		// We initiate signing outside of the spawn to avoid requesting ceremonies out of order
-		let signing_result_future =
-			multisig_client.initiate_signing(ceremony_id, signers, signing_info);
-
-		scope.spawn(async move {
-			match signing_result_future.await {
-				Ok(signatures) => {
-					let _result = state_chain_client
-						.submit_unsigned_extrinsic(pallet_cf_threshold_signature::Call::<
-							Runtime,
-							I,
-						>::signature_success {
-							ceremony_id,
-							signature: signatures.to_threshold_signature(),
-						})
-						.await;
-				},
-				Err((bad_account_ids, _reason)) => {
-					state_chain_client
-						.finalize_signed_extrinsic(pallet_cf_threshold_signature::Call::<
-							Runtime,
-							I,
-						>::report_signature_failed {
-							ceremony_id,
-							offenders: BTreeSet::from_iter(bad_account_ids),
-						})
-						.await;
-				},
-			}
-			Ok(())
-		});
-	} else {
-		multisig_client.update_latest_ceremony_id(ceremony_id);
-	}
-}
-
-// ------------------------------------------------------ //
 // Ceremony extrinsics in the signer
 // ------------------------------------------------------ //
 
@@ -275,7 +125,6 @@ async fn handle_keygen_request_in_signer<'a, MultisigClient, C, I>(
 async fn handle_key_handover_request_in_signer<'a, MultisigClient>(
 	scope: &Scope<'a, anyhow::Error>,
 	multisig_client: &'a MultisigClient,
-	// state_chain_client: Arc<StateChainClient>,
 	validator_account_id: &AccountId32,
 	ceremony_id: CeremonyId,
 	from_epoch: EpochIndex,
@@ -287,10 +136,7 @@ async fn handle_key_handover_request_in_signer<'a, MultisigClient>(
 	ceremony_status_notification_sender: mpsc::UnboundedSender<engine_signer_protocol_v1::ToEngine>,
 ) where
 	MultisigClient: MultisigClientApi<BtcCryptoScheme>,
-	// StateChainClient: SignedExtrinsicApi + 'static + Send + Sync,
 	Runtime: pallet_cf_threshold_signature::Config<BitcoinInstance>,
-	// RuntimeCall: From<pallet_cf_threshold_signature::Call<Runtime, BitcoinInstance>>,
-	// CeremonyStatusNotificationFor<C::ChainCrypto>: IntoCeremonyStatusNotification,
 {
 	let account_id = validator_account_id;
 	if sharing_participants.contains(account_id) || receiving_participants.contains(account_id) {
@@ -332,7 +178,6 @@ async fn handle_key_handover_request_in_signer<'a, MultisigClient>(
 async fn handle_signing_request_in_signer<'a, MultisigClient, C, I, Crypto>(
 	scope: &Scope<'a, anyhow::Error>,
 	multisig_client: &'a MultisigClient,
-	// state_chain_client: Arc<StateChainClient>,
 	validator_account_id: &AccountId32,
 	ceremony_id: CeremonyId,
 	signers: BTreeSet<AccountId>,
@@ -340,11 +185,9 @@ async fn handle_signing_request_in_signer<'a, MultisigClient, C, I, Crypto>(
 	ceremony_status_notification_sender: mpsc::UnboundedSender<engine_signer_protocol_v1::ToEngine>,
 ) where
 	MultisigClient: MultisigClientApi<C>,
-	// StateChainClient: SignedExtrinsicApi + UnsignedExtrinsicApi + 'static + Send + Sync,
 	C: CryptoScheme,
 	I: 'static + Sync + Send,
 	Runtime: pallet_cf_threshold_signature::Config<I, TargetChainCrypto = Crypto>,
-	// RuntimeCall: From<pallet_cf_threshold_signature::Call<Runtime, I>>,
 	Vec<C::Signature>: SignatureToThresholdSignature<
 		<Runtime as pallet_cf_threshold_signature::Config<I>>::TargetChainCrypto,
 	>,
@@ -370,34 +213,6 @@ async fn handle_signing_request_in_signer<'a, MultisigClient, C, I, Crypto>(
 				))
 				.map_err(|err| anyhow!("Could not send signing outcome notification {err}"))
 		});
-
-		// scope.spawn(async move {
-		// 	match signing_result_future.await {
-		// 		Ok(signatures) => {
-		// 			let _result = state_chain_client
-		// 				.submit_unsigned_extrinsic(pallet_cf_threshold_signature::Call::<
-		// 					Runtime,
-		// 					I,
-		// 				>::signature_success {
-		// 					ceremony_id,
-		// 					signature: signatures.to_threshold_signature(),
-		// 				})
-		// 				.await;
-		// 		},
-		// 		Err((bad_account_ids, _reason)) => {
-		// 			state_chain_client
-		// 				.finalize_signed_extrinsic(pallet_cf_threshold_signature::Call::<
-		// 					Runtime,
-		// 					I,
-		// 				>::report_signature_failed {
-		// 					ceremony_id,
-		// 					offenders: BTreeSet::from_iter(bad_account_ids),
-		// 				})
-		// 				.await;
-		// 		},
-		// 	}
-		// 	Ok(())
-		// });
 	} else {
 		multisig_client.update_latest_ceremony_id(ceremony_id);
 	}
@@ -428,11 +243,6 @@ macro_rules! match_event {
 pub async fn start_sc_observer_for_signer<
 	StateChainClient,
 	BlockStream,
-	// EvmRpc,
-	// DotRpc,
-	// BtcRpc,
-	// SolRpc,
-	// TronRpc,
 	EthMultisigClient,
 	PolkadotMultisigClient,
 	BitcoinMultisigClient,
@@ -441,13 +251,6 @@ pub async fn start_sc_observer_for_signer<
 	validator_account_id: AccountId32,
 	state_chain_client: Arc<StateChainClient>,
 	sc_block_stream: BlockStream,
-	// eth_rpc: EvmRpc,
-	// arb_rpc: EvmRpc,
-	// btc_rpc: BtcRpc,
-	// sol_rpc: SolRpc,
-	// hub_rpc: DotRpc,
-	// tron_rpc: TronRpc,
-	// bsc_rpc: EvmRpc,
 	eth_multisig_client: EthMultisigClient,
 	dot_multisig_client: PolkadotMultisigClient,
 	btc_multisig_client: BitcoinMultisigClient,
@@ -456,11 +259,6 @@ pub async fn start_sc_observer_for_signer<
 ) -> Result<(), anyhow::Error>
 where
 	BlockStream: StreamApi<FINALIZED>,
-	// EvmRpc: EvmRetrySigningRpcApi + Send + Sync + 'static,
-	// DotRpc: DotRetrySigningRpcApi + Send + Sync + Clone + 'static,
-	// BtcRpc: BtcRpcApi + Send + Sync + Clone + 'static,
-	// SolRpc: SolRetryRpcApi + Send + Sync + 'static,
-	// TronRpc: TronRetrySigningRpcApi + Send + Sync + Clone + 'static,
 	EthMultisigClient: MultisigClientApi<EvmCryptoScheme> + Send + Sync + 'static,
 	PolkadotMultisigClient: MultisigClientApi<PolkadotCryptoScheme> + Send + Sync + 'static,
 	BitcoinMultisigClient: MultisigClientApi<BtcCryptoScheme> + Send + Sync + 'static,
@@ -533,7 +331,6 @@ where
                                         handle_signing_request_in_signer::<_, _, EvmInstance, _>(
                                         scope,
                                         &eth_multisig_client,
-                                        // state_chain_client.clone(),
                                         &validator_account_id,
                                         req.ceremony_id,
                                         req.signatories,
@@ -550,7 +347,6 @@ where
                                             scope,
                                             &dot_multisig_client,
                                             &validator_account_id,
-                                            // state_chain_client.clone(),
                                             req.ceremony_id,
                                             req.signatories,
                                             vec![(
@@ -585,7 +381,6 @@ where
                                             handle_signing_request_in_signer::<_, _, BitcoinInstance, _>(
                                                 scope,
                                                 &btc_multisig_client,
-                                                // state_chain_client.clone(),
                                                 &validator_account_id,
                                                 ceremony_id,
                                                 signatories,
@@ -598,7 +393,6 @@ where
                                         handle_keygen_request_in_signer::<_, _, EvmInstance>(
                                             scope,
                                             &eth_multisig_client,
-                                            // state_chain_client.clone(),
                                             &validator_account_id,
                                             req.ceremony_id,
                                             req.epoch_index,
@@ -610,7 +404,6 @@ where
                                         handle_keygen_request_in_signer::<_, _, BitcoinInstance>(
                                             scope,
                                             &btc_multisig_client,
-                                            // state_chain_client.clone(),
                                             &validator_account_id,
                                             req.ceremony_id,
                                             req.epoch_index,
@@ -622,7 +415,6 @@ where
                                         handle_keygen_request_in_signer::<_, _, PolkadotCryptoInstance>(
                                             scope,
                                             &dot_multisig_client,
-                                            // state_chain_client.clone(),
                                             &validator_account_id,
                                             req.ceremony_id,
                                             req.epoch_index,
@@ -635,7 +427,6 @@ where
                                         handle_key_handover_request_in_signer::<_>(
                                             scope,
                                             &btc_multisig_client,
-                                            // state_chain_client.clone(),
                                             &validator_account_id,
                                             req.ceremony_id,
                                             req.from_epoch,
@@ -668,7 +459,6 @@ where
                                         handle_signing_request_in_signer::<_, _, SolanaInstance, _>(
                                             scope,
                                             &sol_multisig_client,
-                                            // state_chain_client.clone(),
                                             &validator_account_id,
                                             req.ceremony_id,
                                             req.signatories,
@@ -685,7 +475,6 @@ where
                                         handle_keygen_request_in_signer::<_, _, SolanaInstance>(
                                             scope,
                                             &sol_multisig_client,
-                                            // state_chain_client.clone(),
                                             &validator_account_id,
                                             req.ceremony_id,
                                             req.epoch_index,
