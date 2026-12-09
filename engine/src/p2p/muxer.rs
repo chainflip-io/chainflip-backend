@@ -344,6 +344,8 @@ impl P2PMuxer {
 				Some(data) = self.sol_outgoing_receiver.recv() => {
 					self.process_outgoing(ChainTag::Solana, data);
 				}
+				// Every channel has closed: the engine is shutting down.
+				else => break,
 			}
 		}
 	}
