@@ -80,6 +80,8 @@ pub fn lift_port<
 	IncomingCodec: WireCodec<CodedIncoming, PlainIncoming>,
 	OutgoingCodec: WireCodec<CodedOutgoing, PlainOutgoing> + 'static,
 >(
+	_incoming_codec: IncomingCodec,
+	_outgoing_codec: OutgoingCodec,
 	p: Port<CodedIncoming, CodedOutgoing>,
 ) -> Port<PlainIncoming, PlainOutgoing> {
 	let incoming = p.incoming.map(|message| {

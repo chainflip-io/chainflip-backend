@@ -36,22 +36,14 @@ pub fn start_engine_communicator<'env>(
 		},
 	);
 
-	let mut plain_port: Port<EngineToSigner, SignerToEngine> = lift_port::<
-		_,
-		_,
-		_,
-		_,
-		engine_signer_protocol_v1::Codec,
-		engine_signer_protocol_v1::Codec,
-	>(coded_port);
+	let mut plain_port: Port<EngineToSigner, SignerToEngine> =
+		lift_port(engine_signer_protocol_v1::Codec, engine_signer_protocol_v1::Codec, coded_port);
 
 	let (incoming_message_sender, incoming_message_receiver) =
 		engine_p2p::fair_channel::fair_channel(engine_p2p::core::INCOMING_MESSAGE_PER_PEER_LIMIT);
 
 	let (outgoing_message_sender, mut outgoing_message_receiver) =
 		tokio::sync::mpsc::unbounded_channel();
-
-	// let good_outgoing_s_clone = good_outgoing_s.clone();
 
 	let (full_outgoing_message_sender, mut full_outgoing_message_receiver) =
 		tokio::sync::mpsc::unbounded_channel();

@@ -3,7 +3,7 @@ use std::{net::SocketAddr, sync::Arc};
 use cf_utilities::task_scope::Scope;
 use engine_p2p::fair_channel::FairReceiver;
 use engine_sc_client::extrinsic_api::{signed::SignedExtrinsicApi, unsigned::UnsignedExtrinsicApi};
-use futures_util::{select, SinkExt, StreamExt};
+use futures_util::{SinkExt, StreamExt};
 use multisig::p2p::OutgoingMultisigStageMessages;
 use sp_runtime::AccountId32;
 use state_chain_runtime::{
@@ -33,14 +33,8 @@ pub fn start_signer_communicator<'env>(
 	// todo better limit
 	let (s, r, coded_port) = Port::<ByteWire, ByteWire>::new_bounded(1000000);
 
-	let mut plain_port: Port<SignerToEngine, EngineToSigner> = lift_port::<
-		_,
-		_,
-		_,
-		_,
-		engine_signer_protocol_v1::Codec,
-		engine_signer_protocol_v1::Codec,
-	>(coded_port);
+	let mut plain_port: Port<SignerToEngine, EngineToSigner> =
+		lift_port(engine_signer_protocol_v1::Codec, engine_signer_protocol_v1::Codec, coded_port);
 
 	scope.spawn(
 		// the low level communication task that talks over tcp
