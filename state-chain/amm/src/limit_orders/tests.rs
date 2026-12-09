@@ -681,3 +681,52 @@ fn maximum_liquidity_swap() {
 			.fold(Amount::zero(), |acc, x| acc + x)
 	);
 }
+
+#[test]
+fn mul_div_ceil_mantissa_round_up_carries_into_exponent() {
+	let one_half = FloatBetweenZeroAndOne {
+		normalised_mantissa: U256::one() << 255,
+		negative_exponent: U256::zero(),
+	};
+
+	// A fresh fixed pool's `percent_remaining` (just below 1.0) after one partial fill of 7/10.
+	let just_below_seven_tenths = FloatBetweenZeroAndOne::max().mul_div_ceil(7.into(), 10.into());
+
+	// 7/10 * 5/7 = 1/2: the exact product is below 1/2 by less than one mantissa unit.
+	assert_eq!(just_below_seven_tenths.mul_div_ceil(5.into(), 7.into()), one_half);
+
+	let scaled = |float: &FloatBetweenZeroAndOne| FloatBetweenZeroAndOne {
+		normalised_mantissa: float.normalised_mantissa,
+		negative_exponent: float.negative_exponent + 5,
+	};
+	assert_eq!(
+		scaled(&just_below_seven_tenths).mul_div_ceil(5.into(), 7.into()),
+		scaled(&one_half)
+	);
+}
+
+#[test]
+fn partial_fill_rounding_into_power_of_two_does_not_panic() {
+	fn inner<SD: SwapDirection + limit_orders::SwapDirection + range_orders::SwapDirection>() {
+		let lp = LiquidityProvider::from([0; 32]);
+		// 7 * (2^27 - 1), so the first fill leaves exactly 2^27 available.
+		let liquidity: Amount = 939_524_089u128.into();
+
+		let mut pool_state = PoolState::new();
+		assert_ok!(pool_state.collect_and_mint::<SD>(&lp, 0, liquidity));
+
+		let (first_output, first_remaining) =
+			pool_state.swap::<SD>(805_306_362u128.into(), None, 0);
+		assert_eq!((first_output, first_remaining), (805_306_361u128.into(), Amount::zero()));
+
+		let (second_output, second_remaining) =
+			pool_state.swap::<SD>(16_777_216u128.into(), None, 0);
+		assert_eq!(second_remaining, Amount::zero());
+		assert!(second_output <= 16_777_216u128.into());
+		assert!(first_output + second_output <= liquidity);
+
+		assert_ok!(pool_state.collect::<SD>(&lp, 0));
+	}
+	inner::<BaseToQuote>();
+	inner::<QuoteToBase>();
+}
