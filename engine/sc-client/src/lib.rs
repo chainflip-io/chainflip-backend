@@ -202,6 +202,7 @@ impl StateChainClient<extrinsic_api::signed::SignedExtrinsicClient> {
 		wait_for_required_role: bool,
 		submit_cfe_version: bool,
 		start_from: Option<state_chain_runtime::BlockNumber>,
+		tip: cf_primitives::FlipBalance,
 	) -> Result<(impl StreamApi<FINALIZED> + Clone, impl StreamApi<UNFINALIZED> + Clone, Arc<Self>)>
 	{
 		Self::new_with_account(
@@ -212,6 +213,7 @@ impl StateChainClient<extrinsic_api::signed::SignedExtrinsicClient> {
 			wait_for_required_role,
 			submit_cfe_version,
 			start_from,
+			tip,
 		)
 		.await
 	}
@@ -238,6 +240,7 @@ impl<BaseRpcClient: base_rpc_api::BaseRpcApi + Send + Sync + 'static>
 		wait_for_required_role: bool,
 		submit_cfe_version: bool,
 		start_from: Option<state_chain_runtime::BlockNumber>,
+		tip: cf_primitives::FlipBalance,
 	) -> Result<(impl StreamApi<FINALIZED> + Clone, impl StreamApi<UNFINALIZED> + Clone, Arc<Self>)>
 	{
 		Self::new(
@@ -251,6 +254,7 @@ impl<BaseRpcClient: base_rpc_api::BaseRpcApi + Send + Sync + 'static>
 				required_role,
 				wait_for_required_role,
 				submit_cfe_version,
+				tip,
 			},
 			start_from,
 		)
@@ -774,6 +778,7 @@ struct SignedExtrinsicClientBuilder {
 	required_role: AccountRole,
 	wait_for_required_role: bool,
 	submit_cfe_version: bool,
+	tip: cf_primitives::FlipBalance,
 }
 #[async_trait]
 impl SignedExtrinsicClientBuilderTrait for SignedExtrinsicClientBuilder {
@@ -808,7 +813,8 @@ impl SignedExtrinsicClientBuilderTrait for SignedExtrinsicClientBuilder {
 					.map_err(|e| anyhow!("Failed to decode signing key: Wrong length. {e:?}"))
 			},
 		)?);
-		let signer = signer::PairSigner::<sp_core::sr25519::Pair>::new(pair.clone());
+		let signer =
+			signer::PairSigner::<sp_core::sr25519::Pair>::new(pair.clone()).with_tip(self.tip);
 
 		// Pre-check to verify if the correct chain is connected.
 		if base_rpc_client

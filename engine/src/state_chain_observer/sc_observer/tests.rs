@@ -788,6 +788,7 @@ async fn run_the_sc_observer() {
 				false,
 				false,
 				None,
+				0,
 			)
 			.await
 			.unwrap();
