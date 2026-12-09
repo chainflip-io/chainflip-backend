@@ -1,7 +1,3 @@
-// pub struct VersionedMessage<> {
-//     pub version: u32,
-// }
-
 pub mod common;
 pub mod engine;
 pub mod signer;
@@ -37,13 +33,6 @@ pub trait WireCodec<Coded: Wire, Plain: Wire> {
 	fn decode_recv_error(err: Coded::RecvError) -> Plain::RecvError;
 	fn decode_send_error(err: Coded::SendError) -> Plain::SendError;
 }
-
-pub trait PortType {
-	type Incoming: Wire;
-	type Outgoing: Wire;
-}
-
-pub type PortFor<Ty: PortType> = Port<Ty::Incoming, Ty::Outgoing>;
 
 pub struct Port<Incoming: Wire, Outgoing: Wire> {
 	pub incoming: Pin<Box<dyn Stream<Item = Result<Incoming::Data, Incoming::RecvError>> + Send>>,
@@ -344,35 +333,3 @@ pub mod engine_signer_protocol_v1 {
 		}
 	}
 }
-
-// ----------------------------------------------- //
-// Definition of the underlying binary protocol
-// ----------------------------------------------- //
-
-struct BinaryProtocol;
-
-impl Protocol for BinaryProtocol {
-	const NAME: &'static str = "chainflip/engine-signer-protocol/binary";
-	const VERSION: u16 = 1;
-
-	type ToServer = Vec<u8>;
-	type ToClient = Vec<u8>;
-}
-
-/*
-
-struct VersionedBinaryProtocol<Stack: ProtocolStack>(Stack);
-
-impl<Stack: ProtocolStack> Protocol for VersionedBinaryProtocol<Stack> {
-	type Stack;
-	type ToServer;
-	type ToClient;
-}
-
-pub trait CommunicationProtocolServerInstance: Protocol {
-	type Settings;
-	type SenderAndReceiver;
-}
-
-pub trait ProtocolTranslation<P: Protocol, Q: Protocol> {}
- */
