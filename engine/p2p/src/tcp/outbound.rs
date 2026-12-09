@@ -23,7 +23,9 @@
 
 use std::{collections::VecDeque, future::Future, time::Duration};
 
-use cf_utilities::metrics::{P2P_MSG_DROPPED, P2P_MSG_SENT, P2P_RECONNECT_PEERS};
+use cf_utilities::metrics::{
+	P2P_MSG_DROPPED, P2P_MSG_SENT, P2P_RECONNECT_PEERS, P2P_SEND_DURATION,
+};
 use tokio::{io::AsyncReadExt, sync::mpsc::UnboundedReceiver, time::Instant};
 use tracing::{debug, warn};
 
@@ -31,7 +33,7 @@ use super::{
 	connection::{close_once_read, connect_to_peer, write_message, LocalIdentity, OutgoingStream},
 	PeerInfo,
 };
-use crate::{message::MAX_MESSAGE_SIZE, tls::cert::unix_now};
+use crate::{dial::record_dial, message::MAX_MESSAGE_SIZE, tls::cert::unix_now, Transport};
 
 /// The first wait before reconnecting to a peer we failed to reach. Each further failure doubles
 /// it, up to [`RECONNECT_INTERVAL_MAX`].
@@ -73,6 +75,8 @@ pub(super) enum PeerCommand {
 
 struct Outbound {
 	payload: Vec<u8>,
+	/// When it was queued, kept across a retry.
+	queued_at: Instant,
 	/// Whether a connection already failed while sending this message. Each message gets one
 	/// retry on a fresh connection.
 	retried: bool,
@@ -140,7 +144,11 @@ impl Queue {
 			Some(PeerCommand::Send(payload)) => {
 				self.last_activity = Instant::now();
 				self.bytes += payload.len();
-				self.messages.push_back(Outbound { payload, retried: false });
+				self.messages.push_back(Outbound {
+					payload,
+					queued_at: Instant::now(),
+					retried: false,
+				});
 				self.trim(connected);
 				Ok(())
 			},
@@ -294,11 +302,13 @@ impl PeerTask {
 			self.queue.handling_commands(false, tokio::time::sleep(delay)).await?;
 		}
 		let configs = self.local_identity.current();
-		match self
+		let started = Instant::now();
+		let dialled = self
 			.queue
 			.handling_commands(false, connect_to_peer(configs.client, &self.peer))
-			.await?
-		{
+			.await?;
+		record_dial(Transport::Tcp, started.elapsed(), &dialled);
+		match dialled {
 			Ok((connection, peer_not_after)) => {
 				self.backoff = None;
 				// The peer judges our delegation by its clock, hence the margin. We judge the
@@ -344,6 +354,7 @@ impl PeerTask {
 		let error = match sent {
 			Ok(Ok(())) => {
 				P2P_MSG_SENT.inc();
+				P2P_SEND_DURATION.observe(&[Transport::Tcp.label()], outbound.queued_at.elapsed());
 				return Ok(());
 			},
 			Ok(Err(e)) => e,

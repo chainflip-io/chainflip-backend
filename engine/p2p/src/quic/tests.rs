@@ -2412,3 +2412,27 @@ async fn messages_stop_when_certificates_are_not_renewed() {
 	tokio::time::sleep(Duration::from_secs(5)).await;
 	assert!(send_and_receive_message(&node1, &mut node2).await.is_none());
 }
+
+/// Each failure is told apart, for the metrics comparing the transports.
+#[tokio::test]
+async fn a_failed_dial_says_where_it_failed() {
+	use super::connection::connect_to_peer;
+	use crate::dial::DialFailure;
+
+	let (node_key1, node_key2, node_key3) = (create_keypair(), create_keypair(), create_keypair());
+	let pi2 = create_node_info(AccountId::new([2; 32]), &node_key2, 9188);
+	let pi3 = create_node_info(AccountId::new([3; 32]), &node_key3, pi2.port);
+
+	// Node 2 hasn't admitted node 1.
+	let _node2 = spawn_node(&node_key2, 1, pi2.clone(), std::slice::from_ref(&pi2));
+	tokio::time::sleep(Duration::from_millis(500)).await;
+	let dialler = raw_endpoint(&node_key1, 0, &[]);
+	let failure = |server: &PeerInfo| {
+		let (dialler, server, config) =
+			(dialler.clone(), server.clone(), client_config(&node_key1, server));
+		async move { connect_to_peer(&dialler, config, &server).await.err().map(|e| e.failure) }
+	};
+
+	assert_eq!(failure(&pi2).await, Some(DialFailure::NotAccepted));
+	assert_eq!(failure(&pi3).await, Some(DialFailure::Handshake), "another node at the address");
+}

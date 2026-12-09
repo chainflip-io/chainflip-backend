@@ -155,6 +155,7 @@ async fn dial_presenting(
 	connect_to_peer(client_configs(identity, server).client, server)
 		.await
 		.map(|(stream, _)| stream)
+		.map_err(anyhow::Error::from)
 }
 
 /// Whether `server` gets a message from a client presenting `identity`.
@@ -958,4 +959,26 @@ async fn messages_past_the_send_queue_limit_drop_the_oldest() {
 		(2..=queue_capacity + 1).collect::<Vec<_>>(),
 		"the oldest queued messages are the ones dropped"
 	);
+}
+
+/// Each failure is told apart, for the metrics comparing the transports.
+#[tokio::test]
+async fn a_failed_dial_says_where_it_failed() {
+	use crate::dial::DialFailure;
+
+	let (key1, key2, key3) = (create_keypair(), create_keypair(), create_keypair());
+	let pi2 = create_node_info(2, &key2, 10162);
+	let failure = |server: PeerInfo| {
+		let client = client_configs(&issue_identity(&key1), &server).client;
+		async move { connect_to_peer(client, &server).await.err().map(|e| e.failure) }
+	};
+
+	assert_eq!(failure(pi2.clone()).await, Some(DialFailure::Refused), "nothing listening");
+
+	// Node 2 hasn't admitted node 1.
+	let _node2 = spawn_node(&key2, &pi2, std::slice::from_ref(&pi2));
+	settle().await;
+	assert_eq!(failure(pi2.clone()).await, Some(DialFailure::NotAccepted));
+	let pi3 = create_node_info(3, &key3, pi2.port);
+	assert_eq!(failure(pi3).await, Some(DialFailure::Handshake), "another node at the address");
 }
