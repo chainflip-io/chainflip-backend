@@ -37,6 +37,7 @@ pub const MAX_BTC_SIGNING_PAYLOADS: usize = 20_000;
 
 pub mod p2p {
 	use cf_primitives::AccountId;
+	use serde::{Deserialize, Serialize};
 
 	pub type ProtocolVersion = u16;
 
@@ -45,7 +46,7 @@ pub mod p2p {
 
 	// TODO: Consider if this should be removed, particularly once we no longer use Substrate for
 	// peering
-	#[derive(Debug, PartialEq, Eq)]
+	#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 	pub enum OutgoingMultisigStageMessages {
 		Broadcast(Vec<AccountId>, Vec<u8>),
 		Private(Vec<(AccountId, Vec<u8>)>),

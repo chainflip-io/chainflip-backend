@@ -25,11 +25,13 @@ pub mod common;
 pub mod constants;
 pub mod db;
 pub mod elections;
+pub mod engine_signer_connection;
 pub mod multisig;
 pub mod p2p;
 pub mod retrier;
 pub mod rpc_utils;
 pub mod settings;
+pub mod signer_communicator;
 pub mod state_chain_observer;
 pub mod witness;
 
@@ -40,7 +42,10 @@ pub mod evm;
 pub mod sol;
 pub mod tron;
 
-use crate::{evm::cached_rpc::EvmCachingClient, tron::cached_rpc::TronCachingClient};
+use crate::{
+	evm::cached_rpc::EvmCachingClient, signer_communicator::start_signer_communicator,
+	tron::cached_rpc::TronCachingClient,
+};
 use ::multisig::{
 	bitcoin::BtcSigning, ed25519::SolSigning, eth::EthSigning, polkadot::PolkadotSigning,
 };
@@ -173,23 +178,25 @@ async fn run_main(
 				metrics::start(scope, prometheus_settings).await?;
 			}
 
-			let db = Arc::new(
-				PersistentKeyDB::open_and_migrate_to_latest(
-					&settings.signing.db_file,
-					Some(state_chain_client.genesis_hash()),
-				)
-				.context("Failed to open database")?,
-			);
+			// let db = Arc::new(
+			// 	PersistentKeyDB::open_and_migrate_to_latest(
+			// 		&settings.signing.db_file,
+			// 		Some(state_chain_client.genesis_hash()),
+			// 	)
+			// 	.context("Failed to open database")?,
+			// );
 
 			let (
-				eth_outgoing_sender,
-				eth_incoming_receiver,
-				dot_outgoing_sender,
-				dot_incoming_receiver,
-				btc_outgoing_sender,
-				btc_incoming_receiver,
-				sol_outgoing_sender,
-				sol_incoming_receiver,
+				// eth_outgoing_sender,
+				// eth_incoming_receiver,
+				// dot_outgoing_sender,
+				// dot_incoming_receiver,
+				// btc_outgoing_sender,
+				// btc_incoming_receiver,
+				// sol_outgoing_sender,
+				// sol_incoming_receiver,
+				incoming_message_receiver,
+				outgoing_message_sender,
 				p2p_ready_receiver,
 				p2p_fut,
 			) = p2p::start(
@@ -202,6 +209,17 @@ async fn run_main(
 			.context("Failed to start p2p")?;
 
 			scope.spawn(p2p_fut);
+
+			// start the signer-communicator
+			start_signer_communicator(
+				scope,
+				state_chain_client.clone(),
+				settings.signer_connection,
+				incoming_message_receiver,
+				outgoing_message_sender,
+			);
+
+			/*
 
 			// Use the ceremony id counters from before the initial block so the SCO can process the
 			// events from the initial block.
@@ -254,6 +272,8 @@ async fn run_main(
 				);
 
 			scope.spawn(sol_multisig_client_backend_future);
+
+			 */
 
 			// Create all the clients
 			let eth_client = {
@@ -406,7 +426,7 @@ async fn run_main(
 			)
 			.await?;
 
-			scope.spawn(state_chain_observer::start(
+			scope.spawn(state_chain_observer::start_sc_observer_for_engine(
 				state_chain_client.clone(),
 				state_chain_stream,
 				eth_client,
@@ -416,10 +436,10 @@ async fn run_main(
 				hub_caching_client,
 				tron_client,
 				bsc_client,
-				eth_multisig_client,
-				dot_multisig_client,
-				btc_multisig_client,
-				sol_multisig_client,
+				// eth_multisig_client,
+				// dot_multisig_client,
+				// btc_multisig_client,
+				// sol_multisig_client,
 			));
 
 			p2p_ready_receiver.await.unwrap();

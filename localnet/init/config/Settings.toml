@@ -5,6 +5,12 @@ ip_address = "127.0.0.1"
 #port = 8078
 allow_local_ip = true
 
+[signer_connection]
+# Must match the engine address hardcoded in engine-signer-bin/src/main.rs.
+signer_ip_address = "127.0.0.1"
+engine_ip_address = "127.0.0.1"
+engine_port = 3200
+
 #[state_chain]
 # 32 byte hex secret key - associated with the node's public id (public key)
 #signing_key_file = "./keys/signing_key_file"
