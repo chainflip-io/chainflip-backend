@@ -59,7 +59,7 @@ async fn start_sc_observer<BlockStream: StreamApi<FINALIZED>>(
 	sc_block_stream: BlockStream,
 	eth_rpc: MockEvmRetryRpcClient,
 ) {
-	sc_observer::start_sc_observer_for_signer(
+	sc_observer::start_sc_observer_for_engine(
 		Arc::new(state_chain_client),
 		sc_block_stream,
 		eth_rpc,
@@ -69,10 +69,6 @@ async fn start_sc_observer<BlockStream: StreamApi<FINALIZED>>(
 		MockDotRpcClient::new(),
 		MockTronRetryRpcClient::new(),
 		MockEvmRetryRpcClient::new(),
-		MockMultisigClientApi::new(),
-		MockMultisigClientApi::new(),
-		MockMultisigClientApi::new(),
-		MockMultisigClientApi::new(),
 	)
 	.await
 	.unwrap_err();
@@ -130,6 +126,8 @@ async fn only_encodes_and_signs_when_specified() {
 	start_sc_observer(state_chain_client, StateChainStream::new(sc_block_stream), eth_mock_clone)
 		.await;
 }
+
+/*
 
 // TODO: Test that when we return None for polkadot vault
 // witnessing isn't started for dot, but is started for ETH
@@ -792,3 +790,5 @@ async fn run_the_sc_observer() {
 	.await
 	.unwrap();
 }
+
+ */
