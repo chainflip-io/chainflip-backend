@@ -213,6 +213,7 @@ async fn run_main(
 			// start the signer-communicator
 			start_signer_communicator(
 				scope,
+				state_chain_client.clone(),
 				settings.signer_connection,
 				incoming_message_receiver,
 				outgoing_message_sender,
