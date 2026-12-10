@@ -25,7 +25,7 @@ use tracing::{info_span, Instrument};
 
 use super::{
 	auth::AllowlistVerifier,
-	cert::CertificateIdentity,
+	cert::{unix_now, CertificateIdentity, DelegationPolicy, PeerIdentity, DELEGATION_POLICY},
 	outbound::{PeerLimits, PEER_LIMITS, RECONNECT_INTERVAL},
 	start, start_with_limits, PeerChange, PeerInfo,
 };
@@ -75,6 +75,17 @@ fn spawn_node_with_limits(
 	peer_infos: &[PeerInfo],
 	limits: PeerLimits,
 ) -> Node {
+	spawn_node_with_policy(key, idx, our_peer_info, peer_infos, limits, DELEGATION_POLICY)
+}
+
+fn spawn_node_with_policy(
+	key: &SigningKey,
+	idx: usize,
+	our_peer_info: PeerInfo,
+	peer_infos: &[PeerInfo],
+	limits: PeerLimits,
+	delegation_policy: DelegationPolicy,
+) -> Node {
 	let account_id = AccountId::new([idx as u8 + 1; 32]);
 
 	let (incoming_message_sender, incoming_message_receiver) =
@@ -107,6 +118,7 @@ fn spawn_node_with_limits(
 				peer_change_receiver,
 				shutdown_receiver,
 				limits,
+				delegation_policy,
 			)
 			.await
 			.expect("QUIC transport failed");
@@ -125,6 +137,37 @@ fn spawn_node_with_limits(
 
 fn create_keypair() -> SigningKey {
 	SigningKey::generate(&mut OsRng)
+}
+
+/// A certificate `node_key` has delegated to, as a node presents.
+fn issue_identity(node_key: &SigningKey) -> CertificateIdentity {
+	CertificateIdentity::issue(node_key, DELEGATION_POLICY.lifetime).unwrap()
+}
+
+/// The identity a connection from `peer` authenticates with, never expiring.
+fn identity_of(peer: &PeerInfo) -> PeerIdentity {
+	PeerIdentity { node_key: peer.ed_pubkey.to_bytes(), not_after: u64::MAX }
+}
+
+/// The configuration `node_key`'s node dials `server` with.
+fn client_config(node_key: &SigningKey, server: &PeerInfo) -> quinn::ClientConfig {
+	client_config_presenting(&issue_identity(node_key), server)
+}
+
+fn client_config_presenting(
+	identity: &CertificateIdentity,
+	server: &PeerInfo,
+) -> quinn::ClientConfig {
+	let allowlist = Arc::new(AllowlistVerifier::new());
+	allowlist.set_key(server.account_id.clone(), server.ed_pubkey.to_bytes());
+	super::connection::configure_client(identity, allowlist).unwrap()
+}
+
+/// A bare client presenting `identity`, for certificates a node would never issue.
+fn raw_client_presenting(identity: &CertificateIdentity, server: &PeerInfo) -> quinn::Endpoint {
+	let mut endpoint = quinn::Endpoint::client("[::]:0".parse().unwrap()).unwrap();
+	endpoint.set_default_client_config(client_config_presenting(identity, server));
+	endpoint
 }
 
 async fn send_and_receive_message(from: &Node, to: &mut Node) -> Option<(AccountId, Vec<u8>)> {
@@ -154,7 +197,7 @@ fn listening_peer(
 ) -> StallingPeer {
 	use super::connection::configure_server;
 
-	let identity = CertificateIdentity::from_ed25519(key).unwrap();
+	let identity = issue_identity(key);
 	let allowlist = Arc::new(AllowlistVerifier::new());
 	for peer in allowed {
 		allowlist.set_key(peer.account_id.clone(), peer.ed_pubkey.to_bytes());
@@ -612,16 +655,21 @@ async fn dialling_reaches_no_further_than_the_handshake_with_the_wrong_peer() {
 	let allowlist = Arc::new(AllowlistVerifier::new());
 	allowlist.set_key(pi1.account_id.clone(), pi1.ed_pubkey.to_bytes());
 	let server = quinn::Endpoint::server(
-		configure_server(&CertificateIdentity::from_ed25519(&node_key3).unwrap(), allowlist)
-			.unwrap(),
+		configure_server(&issue_identity(&node_key3), allowlist).unwrap(),
 		"[::]:0".parse().unwrap(),
 	)
 	.unwrap();
 	let pi2 =
 		create_node_info(AccountId::new([2; 32]), &node_key2, server.local_addr().unwrap().port());
 
-	let dialler = raw_endpoint(&node_key1, 0, &[pi2.clone(), pi3]);
-	let dial = tokio::spawn(async move { connect_to_peer(&dialler, &pi2).await });
+	let dialler = raw_endpoint(&node_key1, 0, &[]);
+	let allowlist = Arc::new(AllowlistVerifier::new());
+	for peer in [&pi2, &pi3] {
+		allowlist.set_key(peer.account_id.clone(), peer.ed_pubkey.to_bytes());
+	}
+	let client_config =
+		super::connection::configure_client(&issue_identity(&node_key1), allowlist).unwrap();
+	let dial = tokio::spawn(async move { connect_to_peer(&dialler, client_config, &pi2).await });
 	let incoming = tokio::time::timeout(Duration::from_secs(2), server.accept())
 		.await
 		.unwrap()
@@ -764,18 +812,16 @@ async fn shutdown_with_open_connections_releases_the_port_before_returning() {
 fn raw_endpoint(key: &SigningKey, port: Port, allowed: &[PeerInfo]) -> quinn::Endpoint {
 	use super::connection::{configure_client, configure_server, create_endpoint};
 
-	let identity = CertificateIdentity::from_ed25519(key).unwrap();
+	let identity = issue_identity(key);
 	let allowlist = Arc::new(AllowlistVerifier::new());
 	for peer in allowed {
 		allowlist.set_key(peer.account_id.clone(), peer.ed_pubkey.to_bytes());
 	}
 
-	create_endpoint(
-		port,
-		configure_server(&identity, allowlist.clone()).unwrap(),
-		configure_client(&identity, allowlist).unwrap(),
-	)
-	.unwrap()
+	let mut endpoint =
+		create_endpoint(port, configure_server(&identity, allowlist.clone()).unwrap()).unwrap();
+	endpoint.set_default_client_config(configure_client(&identity, allowlist).unwrap());
+	endpoint
 }
 
 /// A peer that opens a stream and stalls part-way through the length prefix must not hold up
@@ -793,7 +839,10 @@ async fn stalled_inbound_stream_does_not_block_later_messages() {
 
 	// Stand in for node 2 with a bare endpoint so we control each stream.
 	let endpoint = raw_endpoint(&node_key2, pi2.port, std::slice::from_ref(&pi1));
-	let connection = super::connection::connect_to_peer(&endpoint, &pi1).await.unwrap();
+	let (connection, _) =
+		super::connection::connect_to_peer(&endpoint, client_config(&node_key2, &pi1), &pi1)
+			.await
+			.unwrap();
 
 	// Stream A: send half a length prefix and then stall, leaving the stream open.
 	let mut stalled = connection.open_uni().await.unwrap();
@@ -932,14 +981,7 @@ async fn burst_of_messages_to_one_peer_is_delivered() {
 
 /// A bare client for a registered peer, for tests that misbehave below the transport.
 fn raw_client(key: &SigningKey, server: &PeerInfo) -> quinn::Endpoint {
-	use super::connection::configure_client;
-
-	let identity = CertificateIdentity::from_ed25519(key).unwrap();
-	let allowlist = Arc::new(AllowlistVerifier::new());
-	allowlist.set_key(server.account_id.clone(), server.ed_pubkey.to_bytes());
-	let mut endpoint = quinn::Endpoint::client("[::]:0".parse().unwrap()).unwrap();
-	endpoint.set_default_client_config(configure_client(&identity, allowlist).unwrap());
-	endpoint
+	raw_client_presenting(&issue_identity(key), server)
 }
 
 /// The server name a dialler expects `peer` by.
@@ -1175,7 +1217,6 @@ async fn inbound_connection_is_cut_off_by_key_rotation_and_deregistration() {
 /// deliver messages as that peer.
 #[tokio::test]
 async fn certificate_naming_a_registered_key_cannot_impersonate_it() {
-	use super::connection::configure_client;
 	use rustls_pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
 
 	let node_key1 = create_keypair();
@@ -1195,12 +1236,9 @@ async fn certificate_naming_a_registered_key_cannot_impersonate_it() {
 	let forged = CertificateIdentity {
 		cert_der: CertificateDer::from(params.self_signed(&other_key).unwrap().der().to_vec()),
 		key_der: PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(other_key.serialize_der())),
-		ed25519_pubkey: pi2.ed_pubkey.to_bytes(),
+		not_after: u64::MAX,
 	};
-	let allowlist = Arc::new(AllowlistVerifier::new());
-	allowlist.set_key(pi1.account_id.clone(), pi1.ed_pubkey.to_bytes());
-	let mut client = quinn::Endpoint::client("[::]:0".parse().unwrap()).unwrap();
-	client.set_default_client_config(configure_client(&forged, allowlist).unwrap());
+	let client = raw_client_presenting(&forged, &pi1);
 
 	if let Ok(connection) =
 		client.connect(socket_addr(&pi1), &peer_server_name(&pi1)).unwrap().await
@@ -1228,19 +1266,21 @@ async fn ipv4_only_endpoint_can_dial_peers() {
 	let mut node1 = spawn_node(&node_key1, 0, pi1.clone(), &[pi1.clone(), pi2.clone()]);
 	tokio::time::sleep(Duration::from_millis(500)).await;
 
-	let identity = CertificateIdentity::from_ed25519(&node_key2).unwrap();
+	let identity = issue_identity(&node_key2);
 	let allowlist = Arc::new(AllowlistVerifier::new());
 	allowlist.set_key(pi1.account_id.clone(), pi1.ed_pubkey.to_bytes());
-	let mut ipv4_endpoint = quinn::Endpoint::new(
+	let ipv4_endpoint = quinn::Endpoint::new(
 		quinn::EndpointConfig::default(),
 		Some(configure_server(&identity, allowlist.clone()).unwrap()),
 		std::net::UdpSocket::bind(("0.0.0.0", pi2.port)).unwrap(),
 		quinn::default_runtime().unwrap(),
 	)
 	.unwrap();
-	ipv4_endpoint.set_default_client_config(configure_client(&identity, allowlist).unwrap());
 
-	let connection = connect_to_peer(&ipv4_endpoint, &pi1).await.unwrap();
+	let (connection, _) =
+		connect_to_peer(&ipv4_endpoint, configure_client(&identity, allowlist).unwrap(), &pi1)
+			.await
+			.unwrap();
 	super::connection::send_message(&connection, b"over IPv4").await.unwrap();
 	assert_eq!(
 		recv_with_custom_timeout(&mut node1.msg_receiver, Duration::from_secs(2)).await,
@@ -1529,7 +1569,7 @@ async fn messages_on_an_open_connection_are_checked_against_the_allow_list() {
 	let (incoming_sender, mut incoming_receiver) = fair_channel(INCOMING_MESSAGE_PER_PEER_LIMIT);
 	tokio::spawn(super::handle_incoming_connection(
 		server_connection,
-		pi2.ed_pubkey.to_bytes(),
+		identity_of(&pi2),
 		pi2.account_id.clone(),
 		allowlist.clone(),
 		incoming_sender,
@@ -1586,7 +1626,7 @@ async fn received_messages_past_the_per_peer_limit_are_dropped() {
 	let (incoming_sender, mut incoming_receiver) = fair_channel(INCOMING_MESSAGE_PER_PEER_LIMIT);
 	tokio::spawn(super::handle_incoming_connection(
 		server_connection,
-		pi2.ed_pubkey.to_bytes(),
+		identity_of(&pi2),
 		pi2.account_id.clone(),
 		allowlist,
 		incoming_sender,
@@ -1718,7 +1758,7 @@ fn slow_client(key: &SigningKey, server: &PeerInfo, delay: Duration) -> quinn::E
 		}
 	}
 
-	let identity = CertificateIdentity::from_ed25519(key).unwrap();
+	let identity = issue_identity(key);
 	let allowlist = Arc::new(AllowlistVerifier::new());
 	allowlist.set_key(server.account_id.clone(), server.ed_pubkey.to_bytes());
 	let mut crypto = rustls::ClientConfig::builder()
@@ -2258,4 +2298,283 @@ async fn a_stream_with_data_after_its_message_delivers_nothing() {
 		recv_with_custom_timeout(&mut node1.msg_receiver, Duration::from_secs(1)).await,
 		Some((pi2.account_id.clone(), b"hello".to_vec()))
 	);
+}
+
+/// Connects to `server` presenting `identity` and sends a message, returning what `server`
+/// received.
+async fn deliver_presenting(
+	identity: &CertificateIdentity,
+	server_info: &PeerInfo,
+	server: &mut Node,
+) -> Option<(AccountId, Vec<u8>)> {
+	let client = raw_client_presenting(identity, server_info);
+	// Kept until the server has had time to read the message: dropping a connection closes it.
+	let connection = client
+		.connect(socket_addr(server_info), &peer_server_name(server_info))
+		.unwrap()
+		.await;
+	if let Ok(connection) = &connection {
+		let _ = super::connection::send_message(connection, b"hello").await;
+	}
+	recv_with_custom_timeout(&mut server.msg_receiver, Duration::from_secs(2)).await
+}
+
+/// A delegation is public, since every peer a node dials sees its certificate. Presenting a
+/// copy with another transport key must not authenticate as the node.
+#[tokio::test]
+async fn copied_delegation_cannot_impersonate_its_node() {
+	let node_key1 = create_keypair();
+	let node_key2 = create_keypair();
+
+	let pi1 = create_node_info(AccountId::new([1; 32]), &node_key1, 9171);
+	let pi2 = create_node_info(AccountId::new([2; 32]), &node_key2, 9172);
+
+	let mut node1 = spawn_node(&node_key1, 0, pi1.clone(), &[pi1.clone(), pi2.clone()]);
+	tokio::time::sleep(Duration::from_millis(500)).await;
+
+	assert_eq!(
+		deliver_presenting(
+			&super::cert::tests::identity_with_copied_delegation(&node_key2),
+			&pi1,
+			&mut node1
+		)
+		.await,
+		None
+	);
+	// The node's own certificate, for comparison.
+	assert_eq!(
+		deliver_presenting(&issue_identity(&node_key2), &pi1, &mut node1).await,
+		Some((pi2.account_id, b"hello".to_vec()))
+	);
+}
+
+/// The node key itself is not accepted as a certificate's key, so a node key can't be put to
+/// use in a handshake even by its holder.
+#[tokio::test]
+async fn certificate_keyed_by_a_registered_node_key_is_rejected() {
+	let node_key1 = create_keypair();
+	let node_key2 = create_keypair();
+
+	let pi1 = create_node_info(AccountId::new([1; 32]), &node_key1, 9173);
+	let pi2 = create_node_info(AccountId::new([2; 32]), &node_key2, 9174);
+
+	let mut node1 = spawn_node(&node_key1, 0, pi1.clone(), &[pi1.clone(), pi2.clone()]);
+	tokio::time::sleep(Duration::from_millis(500)).await;
+
+	assert_eq!(
+		deliver_presenting(
+			&super::cert::tests::identity_keyed_by_node_key(&node_key2),
+			&pi1,
+			&mut node1
+		)
+		.await,
+		None
+	);
+}
+
+#[tokio::test]
+async fn expired_delegation_cannot_connect() {
+	let node_key1 = create_keypair();
+	let node_key2 = create_keypair();
+
+	let pi1 = create_node_info(AccountId::new([1; 32]), &node_key1, 9175);
+	let pi2 = create_node_info(AccountId::new([2; 32]), &node_key2, 9176);
+
+	let mut node1 = spawn_node(&node_key1, 0, pi1.clone(), &[pi1.clone(), pi2.clone()]);
+	tokio::time::sleep(Duration::from_millis(500)).await;
+
+	let expired = CertificateIdentity::issue_until(&node_key2, unix_now()).unwrap();
+	assert_eq!(deliver_presenting(&expired, &pi1, &mut node1).await, None);
+}
+
+/// A dialler must not accept a peer whose delegation has expired either: it would send that
+/// peer's private messages to whoever holds the old transport key.
+#[tokio::test]
+async fn dialler_rejects_a_peer_with_an_expired_delegation() {
+	use super::connection::{configure_server, connect_to_peer};
+
+	let node_key1 = create_keypair();
+	let node_key2 = create_keypair();
+
+	let pi1 = create_node_info(AccountId::new([1; 32]), &node_key1, 9177);
+	let pi2 = create_node_info(AccountId::new([2; 32]), &node_key2, 9178);
+
+	let allowlist = Arc::new(AllowlistVerifier::new());
+	allowlist.set_key(pi2.account_id.clone(), pi2.ed_pubkey.to_bytes());
+	let expired = CertificateIdentity::issue_until(&node_key1, unix_now()).unwrap();
+	let _server = quinn::Endpoint::server(
+		configure_server(&expired, allowlist).unwrap(),
+		std::net::SocketAddr::new(std::net::Ipv6Addr::UNSPECIFIED.into(), pi1.port),
+	)
+	.unwrap();
+
+	let client = quinn::Endpoint::client("[::]:0".parse().unwrap()).unwrap();
+	assert!(connect_to_peer(&client, client_config(&node_key2, &pi1), &pi1).await.is_err());
+}
+
+/// A connection is kept open by its keep-alives, so without a check it would outlive the
+/// delegation it was authenticated with, whether or not anything is sent on it.
+#[tokio::test]
+async fn open_connection_is_closed_once_its_delegation_expires() {
+	let node_key1 = create_keypair();
+	let node_key2 = create_keypair();
+
+	let pi1 = create_node_info(AccountId::new([1; 32]), &node_key1, 9179);
+	let pi2 = create_node_info(AccountId::new([2; 32]), &node_key2, 9180);
+
+	let mut node1 = spawn_node(&node_key1, 0, pi1.clone(), &[pi1.clone(), pi2.clone()]);
+	tokio::time::sleep(Duration::from_millis(500)).await;
+
+	let not_after = unix_now() + 3;
+	let short_lived = CertificateIdentity::issue_until(&node_key2, not_after).unwrap();
+	let client = raw_client_presenting(&short_lived, &pi1);
+	let connection = client
+		.connect(socket_addr(&pi1), &peer_server_name(&pi1))
+		.unwrap()
+		.await
+		.unwrap();
+
+	super::connection::send_message(&connection, b"in time").await.unwrap();
+	assert_eq!(
+		recv_with_custom_timeout(&mut node1.msg_receiver, Duration::from_secs(2)).await,
+		Some((pi2.account_id.clone(), b"in time".to_vec()))
+	);
+
+	// Idle until it expires.
+	let closed = tokio::time::timeout(Duration::from_secs(6), connection.closed()).await.unwrap();
+	assert!(unix_now() >= not_after, "closed only once the delegation has expired");
+	assert!(
+		matches!(
+			closed,
+			quinn::ConnectionError::ApplicationClosed(close) if &close.reason[..] == b"delegation expired"
+		),
+		"the receiver closes the connection, so the sender has to authenticate again"
+	);
+	assert!(super::connection::send_message(&connection, b"too late").await.is_err());
+	assert_eq!(
+		recv_with_custom_timeout(&mut node1.msg_receiver, Duration::from_millis(500)).await,
+		None
+	);
+}
+
+/// Nodes replace their certificates before the delegations expire, and stop using connections
+/// made with the old ones in time, so that messages keep arriving across many lifetimes.
+#[tokio::test]
+async fn messages_keep_arriving_across_certificate_renewals() {
+	const POLICY: DelegationPolicy = DelegationPolicy {
+		lifetime: Duration::from_secs(6),
+		renewal_interval: Duration::from_secs(2),
+	};
+	let limits = PeerLimits { retire_margin: Duration::from_secs(2), ..PEER_LIMITS };
+
+	let node_key1 = create_keypair();
+	let node_key2 = create_keypair();
+
+	let pi1 = create_node_info(AccountId::new([1; 32]), &node_key1, 9181);
+	let pi2 = create_node_info(AccountId::new([2; 32]), &node_key2, 9182);
+	let peers = [pi1.clone(), pi2.clone()];
+
+	let mut node1 = spawn_node_with_policy(&node_key1, 0, pi1, &peers, limits, POLICY);
+	let mut node2 = spawn_node_with_policy(&node_key2, 1, pi2, &peers, limits, POLICY);
+	tokio::time::sleep(Duration::from_millis(500)).await;
+
+	// Three lifetimes, in both directions.
+	for i in 0..18 {
+		assert!(send_and_receive_message(&node1, &mut node2).await.is_some(), "message {i}");
+		assert!(send_and_receive_message(&node2, &mut node1).await.is_some(), "message {i}");
+		tokio::time::sleep(Duration::from_secs(1)).await;
+	}
+}
+
+/// Retiring a connection closes it, which discards whatever the peer hasn't received. Here every
+/// message after the first finds its connection due for retirement, so each close comes right
+/// after a large message was handed to the connection, and none may be lost. Waiting for the
+/// peer's acknowledgement also keeps this quick.
+#[tokio::test]
+async fn retiring_a_connection_loses_none_of_the_messages_sent_on_it() {
+	const MESSAGES: usize = 20;
+	// A margin longer than the lifetime: every connection is due for retirement at once.
+	let limits = PeerLimits { retire_margin: DELEGATION_POLICY.lifetime * 2, ..PEER_LIMITS };
+
+	let node_key1 = create_keypair();
+	let node_key2 = create_keypair();
+
+	let pi1 = create_node_info(AccountId::new([1; 32]), &node_key1, 9185);
+	let pi2 = create_node_info(AccountId::new([2; 32]), &node_key2, 9186);
+	let peers = [pi1.clone(), pi2.clone()];
+
+	let node1 = spawn_node_with_limits(&node_key1, 0, pi1, &peers, limits);
+	let mut node2 = spawn_node_with_limits(&node_key2, 1, pi2, &peers, limits);
+	tokio::time::sleep(Duration::from_millis(500)).await;
+
+	let started = tokio::time::Instant::now();
+	for i in 0..MESSAGES {
+		node1
+			.msg_sender
+			.send(OutgoingMessage::Private {
+				messages: vec![(node2.account_id.clone(), vec![i as u8; 1024 * 1024])],
+			})
+			.unwrap();
+	}
+	for i in 0..MESSAGES {
+		let (_, payload) =
+			recv_with_custom_timeout(&mut node2.msg_receiver, Duration::from_secs(10))
+				.await
+				.unwrap_or_else(|| panic!("message {i} was lost"));
+		assert_eq!((payload[0], payload.len()), (i as u8, 1024 * 1024));
+	}
+	assert!(started.elapsed() < Duration::from_secs(10));
+}
+
+/// The margins the defaults leave: a certificate we dial with outlasts the point at which we
+/// retire its connections, and peers accept the lifetime we issue.
+#[test]
+fn default_delegation_timings_are_consistent() {
+	let shortest_remaining_at_dial =
+		DELEGATION_POLICY.lifetime - DELEGATION_POLICY.renewal_interval;
+	assert!(shortest_remaining_at_dial > PEER_LIMITS.retire_margin + PEER_LIMITS.send_timeout);
+	assert!(DELEGATION_POLICY.lifetime * 2 <= super::cert::MAX_DELEGATION_VALIDITY);
+}
+
+#[test]
+fn renewal_is_due_at_its_time_or_once_the_clock_has_stepped_back() {
+	use super::renewal_due;
+
+	let policy = DELEGATION_POLICY;
+	let (lifetime, interval) = (policy.lifetime.as_secs(), policy.renewal_interval.as_secs());
+	let issued = 1_000_000;
+	let (renew_at, not_after) = (issued + interval, issued + lifetime);
+
+	assert!(!renewal_due(issued, renew_at, not_after, &policy));
+	assert!(!renewal_due(renew_at - 1, renew_at, not_after, &policy));
+	assert!(renewal_due(renew_at, renew_at, not_after, &policy));
+	// The clock steps back by a minute: our delegation now runs longer than we issue them.
+	assert!(renewal_due(issued - 60, renew_at, not_after, &policy));
+}
+
+/// Without renewal the same traffic stops once the first delegations expire, which shows the
+/// test above depends on it.
+#[tokio::test]
+async fn messages_stop_when_certificates_are_not_renewed() {
+	const POLICY: DelegationPolicy = DelegationPolicy {
+		lifetime: Duration::from_secs(4),
+		renewal_interval: Duration::from_secs(60 * 60),
+	};
+	// No margin, so the sender keeps using the connection.
+	let limits = PeerLimits { retire_margin: Duration::ZERO, ..PEER_LIMITS };
+
+	let node_key1 = create_keypair();
+	let node_key2 = create_keypair();
+
+	let pi1 = create_node_info(AccountId::new([1; 32]), &node_key1, 9183);
+	let pi2 = create_node_info(AccountId::new([2; 32]), &node_key2, 9184);
+	let peers = [pi1.clone(), pi2.clone()];
+
+	let node1 = spawn_node_with_policy(&node_key1, 0, pi1, &peers, limits, POLICY);
+	let mut node2 = spawn_node_with_policy(&node_key2, 1, pi2, &peers, limits, POLICY);
+	tokio::time::sleep(Duration::from_millis(500)).await;
+
+	assert!(send_and_receive_message(&node1, &mut node2).await.is_some());
+	tokio::time::sleep(Duration::from_secs(5)).await;
+	assert!(send_and_receive_message(&node1, &mut node2).await.is_none());
 }

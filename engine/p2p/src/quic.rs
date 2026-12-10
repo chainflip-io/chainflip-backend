@@ -14,8 +14,20 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-//! QUIC transport for P2P networking: QUIC with TLS 1.3, using the Ed25519 node keys registered
-//! on the State Chain as certificates.
+//! QUIC transport for P2P networking: QUIC with TLS 1.3, authenticated by the Ed25519 node keys
+//! registered on the State Chain.
+//!
+//! # Identity
+//!
+//! A node key never signs a handshake. We present a certificate for a transport key that exists
+//! only in this process, carrying the node key's signed statement that the transport key speaks
+//! for it until a given time (see [`cert`]). The certificate is replaced with a new transport key
+//! and statement well before that time. A peer is who the statement says it is, provided the
+//! statement verifies and hasn't expired; connections stop being used once it has.
+//!
+//! The node key is still held by this process, to sign those statements. What this buys today
+//! is that the node key signs nothing a peer has a say in; it also lets the node key move out of
+//! this process later, at which point the expiry limits what a stolen transport key is worth.
 //!
 //! # Connections
 //!
@@ -30,9 +42,10 @@
 //!
 //! The listener is a UDP socket that anyone can send to. Until its handshake completes, the other
 //! side of a connection is unauthenticated: we know its address, nothing more. Authentication is
-//! mutual: each side presents a certificate for its node key and proves in the handshake that it
-//! holds the key, and only the keys of admitted peers are accepted. Until then, the listener bounds
-//! what a source can cost us:
+//! mutual: each side presents its certificate and proves in the handshake that it holds the
+//! transport key, and only certificates delegated to by the node keys of admitted peers are
+//! accepted. A certificate is parsed, and its node key looked up, before any signature is
+//! verified. Until then, the listener bounds what a source can cost us:
 //! - It must first show that it receives at its address (a QUIC retry), so a spoofed address can't
 //!   make us hold state or send to a third party.
 //! - Handshakes are limited in number, per source (an IPv4 address or an IPv6 /64) and in duration.
@@ -43,7 +56,8 @@
 //! An authenticated peer can have a bounded number of messages in flight on its connection, each of
 //! bounded size and with a deadline to arrive in full, and its messages count against its share of
 //! the incoming channel as soon as they are read. Each message is checked against the peer's
-//! current key, so a key revoked while its connection is open delivers nothing more.
+//! current key and its delegation's expiry, so a key revoked or a delegation expired while its
+//! connection is open delivers nothing more.
 //!
 //! Sources are not checked against the addresses peers registered, since a peer may connect from
 //! another address than the one it can be reached at, behind NAT for example.
@@ -62,6 +76,7 @@ use std::{
 };
 
 use anyhow::Context;
+use cert::{unix_now, DelegationPolicy, PeerIdentity, DELEGATION_POLICY};
 use cf_utilities::{
 	metrics::{
 		P2P_ACTIVE_CONNECTIONS, P2P_BAD_MSG, P2P_DECLINED_CONNECTIONS, P2P_MSG_RECEIVED,
@@ -71,7 +86,7 @@ use cf_utilities::{
 };
 use connection::{
 	configure_client, configure_server, create_endpoint, receive_message, send_acceptance,
-	MAX_CONNECTIONS,
+	LocalIdentity, MAX_CONNECTIONS,
 };
 use outbound::{PeerCommand, PeerLimits, PeerTask, PEER_LIMITS};
 use quinn::Endpoint;
@@ -82,7 +97,7 @@ use tokio::{
 	},
 	task::JoinSet,
 };
-use tracing::{debug, info, info_span, trace, warn, Instrument};
+use tracing::{debug, error, info, info_span, trace, warn, Instrument};
 
 pub use auth::AllowlistVerifier;
 pub use cert::CertificateIdentity;
@@ -151,6 +166,7 @@ const SHUTDOWN_DRAIN_TIMEOUT: std::time::Duration = std::time::Duration::from_se
 /// The transport's state, owned by the control loop.
 struct QuicContext {
 	endpoint: Endpoint,
+	local_identity: LocalIdentity,
 	allowlist: Arc<AllowlistVerifier>,
 	/// The admitted peers, each with the task that sends to it.
 	peers: BTreeMap<AccountId, PeerHandle>,
@@ -401,6 +417,7 @@ impl QuicContext {
 				self.peer_tasks.spawn(
 					PeerTask::run(
 						self.endpoint.clone(),
+						self.local_identity.clone(),
 						peer_info,
 						command_receiver,
 						self.peer_limits,
@@ -444,8 +461,71 @@ pub async fn start(
 		peer_change_receiver,
 		shutdown,
 		PEER_LIMITS,
+		DELEGATION_POLICY,
 	)
 	.await
+}
+
+/// A certificate for a new transport key, delegated to by `node_key` for `lifetime`, as the
+/// configurations to accept and dial connections with, and when the delegation expires.
+fn issue_identity(
+	node_key: &ed25519_dalek::SigningKey,
+	allowlist: &Arc<AllowlistVerifier>,
+	lifetime: std::time::Duration,
+) -> anyhow::Result<(quinn::ServerConfig, quinn::ClientConfig, u64)> {
+	let identity = CertificateIdentity::issue(node_key, lifetime)
+		.context("Failed to generate TLS certificate")?;
+	Ok((
+		configure_server(&identity, allowlist.clone())?,
+		configure_client(&identity, allowlist.clone())?,
+		identity.not_after,
+	))
+}
+
+/// How often to check whether our certificate is due for renewal.
+const RENEWAL_CHECK_INTERVAL: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// Whether a delegation expiring at `not_after` is due for renewal at `now`.
+fn renewal_due(now: u64, renew_at: u64, not_after: u64, policy: &DelegationPolicy) -> bool {
+	// After the clock steps back, the delegation runs for longer than we issue them, which peers
+	// may refuse, and `renew_at` is as far off.
+	now >= renew_at || not_after.saturating_sub(now) > policy.lifetime.as_secs()
+}
+
+/// Replace our certificate every `policy.renewal_interval`. Connections made from then on use
+/// the new one; the peer tasks redial those made with the old one before it expires.
+async fn renew_identity(
+	endpoint: Endpoint,
+	mut server_config: quinn::ServerConfig,
+	node_key: ed25519_dalek::SigningKey,
+	allowlist: Arc<AllowlistVerifier>,
+	local_identity: LocalIdentity,
+	mut not_after: u64,
+	policy: DelegationPolicy,
+) {
+	let mut renew_at = unix_now().saturating_add(policy.renewal_interval.as_secs());
+	loop {
+		// Delegations expire by the wall clock, which a sleep doesn't follow across a suspended
+		// host or a clock change, so the wall clock is checked often instead.
+		tokio::time::sleep(policy.renewal_interval.min(RENEWAL_CHECK_INTERVAL)).await;
+		if !renewal_due(unix_now(), renew_at, not_after, &policy) {
+			continue;
+		}
+		match issue_identity(&node_key, &allowlist, policy.lifetime) {
+			Ok((renewed, client_config, renewed_not_after)) => {
+				// Only the certificate changes: a new server config would also bring a new retry
+				// token key, failing the connection attempts given a token just before.
+				server_config.crypto = renewed.crypto;
+				endpoint.set_server_config(Some(server_config.clone()));
+				local_identity.set(client_config, renewed_not_after);
+				not_after = renewed_not_after;
+				renew_at = unix_now().saturating_add(policy.renewal_interval.as_secs());
+				debug!("Renewed our certificate");
+			},
+			// The current certificate stays in use, and we try again at the next check.
+			Err(e) => error!("Failed to renew our certificate: {e:#}"),
+		}
+	}
 }
 
 async fn start_with_limits(
@@ -457,17 +537,16 @@ async fn start_with_limits(
 	peer_change_receiver: UnboundedReceiver<PeerChange>,
 	shutdown: oneshot::Receiver<()>,
 	peer_limits: PeerLimits,
+	delegation_policy: DelegationPolicy,
 ) -> anyhow::Result<()> {
-	let identity = CertificateIdentity::from_ed25519(&p2p_key.signing_key)
-		.context("Failed to generate TLS certificate")?;
-
-	debug!("Our Ed25519 pubkey: {}", hex::encode(identity.ed25519_pubkey));
+	debug!("Our node key: {}", hex::encode(p2p_key.signing_key.verifying_key().to_bytes()));
 
 	let allowlist = Arc::new(AllowlistVerifier::new());
 
-	let server_config = configure_server(&identity, allowlist.clone())?;
-	let client_config = configure_client(&identity, allowlist.clone())?;
-	let endpoint = create_endpoint(port, server_config, client_config)?;
+	let (server_config, client_config, not_after) =
+		issue_identity(&p2p_key.signing_key, &allowlist, delegation_policy.lifetime)?;
+	let endpoint = create_endpoint(port, server_config.clone())?;
+	let local_identity = LocalIdentity::new(client_config, not_after);
 
 	// The gauges are shared with the other transport, which may have run before this one.
 	P2P_RECONNECT_PEERS.set(0);
@@ -477,6 +556,7 @@ async fn start_with_limits(
 
 	let mut context = QuicContext {
 		endpoint: endpoint.clone(),
+		local_identity: local_identity.clone(),
 		allowlist: allowlist.clone(),
 		peers: Default::default(),
 		peer_tasks: JoinSet::new(),
@@ -501,11 +581,21 @@ async fn start_with_limits(
 		_ = run_listener(
 			endpoint.clone(),
 			incoming_message_sender,
-			allowlist,
+			allowlist.clone(),
 			inbound_connections,
 			LISTENER_LIMITS,
 		)
 			.instrument(info_span!("quic_listener")) => {},
+		_ = renew_identity(
+			endpoint.clone(),
+			server_config,
+			p2p_key.signing_key.clone(),
+			allowlist,
+			local_identity,
+			not_after,
+			delegation_policy,
+		)
+			.instrument(info_span!("quic")) => {},
 		_ = control_loop(&mut context, outgoing_message_receiver, peer_change_receiver)
 			.instrument(info_span!("quic")) => {},
 	}
@@ -649,10 +739,10 @@ async fn run_listener(
 			}
 			drop((handshake_permit, source_permit));
 
-			let Some((connection, (pubkey, account_id))) = accepted else { return };
+			let Some((connection, (identity, account_id))) = accepted else { return };
 
 			if !inbound_connections.insert_if(account_id.clone(), connection.clone(), || {
-				allowlist.is_key_of(&account_id, &pubkey)
+				allowlist.is_key_of(&account_id, &identity.node_key)
 			}) {
 				debug!("Dropping connection from {account_id}: key no longer registered");
 				connection.close(0u32.into(), b"peer no longer registered");
@@ -661,7 +751,7 @@ async fn run_listener(
 			debug!("Accepted connection from {}", account_id);
 			handle_incoming_connection(
 				connection.clone(),
-				pubkey,
+				identity,
 				account_id.clone(),
 				allowlist,
 				sender,
@@ -673,12 +763,12 @@ async fn run_listener(
 	}
 }
 
-/// Extract and verify peer identity from TLS certificates, returning the peer's key and the
-/// account it is registered to.
+/// Identify the peer from its TLS certificate, returning its node key, when its delegation
+/// expires, and the account the key is registered to.
 fn extract_peer_identity(
 	peer_identity: &Option<Box<dyn std::any::Any>>,
 	allowlist: &AllowlistVerifier,
-) -> anyhow::Result<([u8; 32], AccountId)> {
+) -> anyhow::Result<(PeerIdentity, AccountId)> {
 	let certs = peer_identity
 		.as_ref()
 		.and_then(|id| id.downcast_ref::<Vec<rustls_pki_types::CertificateDer<'static>>>())
@@ -686,24 +776,35 @@ fn extract_peer_identity(
 
 	let cert = certs.first().ok_or_else(|| anyhow::anyhow!("Empty certificate chain"))?;
 
-	let pubkey = CertificateIdentity::extract_pubkey_from_cert(cert)?;
-
-	let account_id = allowlist
-		.account_id(&pubkey)
-		.ok_or_else(|| anyhow::anyhow!("Peer not on allowlist"))?;
-	Ok((pubkey, account_id))
+	// The handshake has proven the certificate the peer's.
+	Ok(allowlist.identify(cert, unix_now(), true)?)
 }
 
 /// Handle incoming streams from a connected peer.
 async fn handle_incoming_connection(
 	connection: quinn::Connection,
-	pubkey: [u8; 32],
+	identity: PeerIdentity,
 	account_id: AccountId,
 	allowlist: Arc<AllowlistVerifier>,
 	incoming_sender: FairSender<AccountId, Vec<u8>>,
 ) {
+	// Otherwise a connection kept open by its keep-alives would outlive the delegation it was
+	// authenticated with. Its messages are checked too, as this follows the monotonic clock
+	// rather than the wall clock delegations expire by.
+	let expiry = tokio::time::sleep(std::time::Duration::from_secs(
+		identity.not_after.saturating_sub(unix_now()),
+	));
+	tokio::pin!(expiry);
 	loop {
-		match connection.accept_uni().await {
+		let accepted = tokio::select! {
+			accepted = connection.accept_uni() => accepted,
+			() = &mut expiry => {
+				debug!("Closing the connection from {account_id}: its delegation has expired");
+				connection.close(0u32.into(), b"delegation expired");
+				return;
+			},
+		};
+		match accepted {
 			Ok(mut recv_stream) => {
 				if incoming_sender.is_closed() {
 					debug!("Incoming message channel closed");
@@ -724,9 +825,20 @@ async fn handle_incoming_connection(
 					{
 						// The key must still belong to this account: a rotation or
 						// deregistration since the handshake revokes it.
-						Ok(_) if !allowlist.is_key_of(&account_id, &pubkey) => {
+						Ok(_) if !allowlist.is_key_of(&account_id, &identity.node_key) => {
 							debug!("Dropping message from {account_id}: key no longer registered");
 							connection.close(0u32.into(), b"peer no longer registered");
+						},
+						// Otherwise a connection kept open would outlive the delegation it was
+						// authenticated with.
+						Ok(_) if unix_now() >= identity.not_after => {
+							// A sender redials well before this, so it is as much a sign of a
+							// wrong clock as an expired delegation in a handshake.
+							allowlist.warn_of_refused_delegation(
+								&account_id,
+								"the delegation it connected with has expired",
+							);
+							connection.close(0u32.into(), b"delegation expired");
 						},
 						Ok(payload) => {
 							incoming_sender.try_send_or_drop(account_id, payload, || {
