@@ -133,7 +133,11 @@ async function main(): Promise<void> {
 
   // Every localnet starts with a single authority. The other nodes have to qualify for the
   // auction before the rotation is forced, so that the rotation brings them into the authority set.
-  const expectedAuthorities = Number(process.env.NODE_COUNT ?? 1);
+  // Checked up front: a bad value would otherwise only fail the authority count check at the end.
+  const expectedAuthorities = Number((process.env.NODE_COUNT || '1').replace(/-node$/, ''));
+  if (expectedAuthorities !== 1 && expectedAuthorities !== 3) {
+    throw new Error(`Invalid NODE_COUNT '${process.env.NODE_COUNT}': expected 1 or 3`);
+  }
   const joiningNodes = nodesToJoin(expectedAuthorities);
 
   // The vault doesn't depend on the rotation, only its proxy does.
