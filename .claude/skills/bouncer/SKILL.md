@@ -156,7 +156,7 @@ Rough durations on a healthy 1-node localnet:
 | `AllSwaps` describe block             | ~5 min     |
 | `ConcurrentTests` (default "bouncer") | ~5–10 min  |
 | `./fast_bouncer.sh`                   | ~10-15 min |
-| `./full_bouncer.sh 1`            | 40 min+    |
+| `./full_bouncer.sh 1`                 | 40 min+    |
 
 Anything `AllSwaps` or larger: **always run in the background** and tee to a log file. Foreground tool calls cap at 10 minutes, and even within that the lack of streamed output makes debugging painful.
 
