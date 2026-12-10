@@ -119,7 +119,7 @@ export class ChainflipIO<Requirements> {
    * that was returned by the extrinsic.
    */
   async submitExtrinsic<
-    Data extends Requirements & { account: PartialAccount },
+    Data extends Requirements & { account: SigningAccount },
     Schema extends z.ZodTypeAny,
   >(
     this: ChainflipIO<Data>,
@@ -134,9 +134,9 @@ export class ChainflipIO<Requirements> {
 
       const readable = extrinsicToHumanReadable(ext);
       const { account } = this.requirements;
-      this.debug(`Submitting extrinsic '${readable}' for ${account.uri}`);
+      this.debug(`Submitting extrinsic '${readable}' for ${account.name}`);
 
-      const result = await signSendAndWait(client, ext, account.keypair, account.uri);
+      const result = await signSendAndWait(client, ext, account.keypair, account.name);
 
       this.debug(`Successfully submitted extrinsic with hash ${result.txHash}`);
 
@@ -586,9 +586,16 @@ export type ExtrinsicFromClient = (
 
 export type AccountType = 'Broker' | 'LP';
 
-export type PartialAccount = {
-  uri: `//${string}`;
+// All that is needed to submit extrinsics. Accounts whose key isn't derived from a `//` uri (e.g.
+// a validator's key file) are only this.
+export type SigningAccount = {
+  // Identifies the account in logs and serialises its extrinsic submissions.
+  name: string;
   keypair: KeyringPair;
+};
+
+export type PartialAccount = SigningAccount & {
+  uri: `//${string}`;
 };
 
 export type FullAccount<T extends AccountType> = PartialAccount & {
@@ -604,6 +611,7 @@ export function fullAccountFromUri<A extends AccountType>(
   type: A,
 ): FullAccount<A> {
   return {
+    name: uri,
     uri,
     keypair: createStateChainKeypair(uri),
     type,
@@ -612,6 +620,7 @@ export function fullAccountFromUri<A extends AccountType>(
 
 export function partialAccountFromUri(uri: `//${string}`): PartialAccount {
   return {
+    name: uri,
     uri,
     keypair: createStateChainKeypair(uri),
   };

@@ -27,7 +27,7 @@ import { testRpcCalls } from 'tests/rpc_tests';
 // Tests that will run in parallel by both ci-development and ci-main-e2e
 describe('ConcurrentTests', () => {
   // Specify the number of nodes via setting the env var.
-  // NODE_COUNT="3-node" pnpm vitest --maxConcurrency=100 run -t "ConcurrentTests"
+  // NODE_COUNT=3 pnpm vitest --maxConcurrency=100 run -t "ConcurrentTests"
   const match = process.env.NODE_COUNT ? process.env.NODE_COUNT.match(/\d+/) : null;
   const numberOfNodes = match ? parseInt(match[0]) : 1;
   const singleSwapTimeout = numberOfNodes === 1 ? 400 : 420;

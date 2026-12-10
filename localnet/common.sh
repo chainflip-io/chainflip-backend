@@ -1,6 +1,10 @@
 export LOCALNET_INIT_DIR=localnet/init
 export WORKFLOW=build-localnet
-export GENESIS_NODES=("bashful" "doc" "dopey")
+export LOCALNET_NODES=("bashful" "doc" "dopey")
+# The only genesis authority. The other nodes join through the rotation that the bouncer's
+# `setup_vaults` forces, so every node count runs on the 1-node external-chain images.
+export GENESIS_NODE="${LOCALNET_NODES[0]}"
+export INIT_RPC_PORT=9944
 export REQUIRED_BINARIES="engine-runner chainflip-node chainflip-broker-api chainflip-lp-api"
 # The native (non-docker) processes that `destroy` is allowed to kill.
 export LOCALNET_BINARIES="$REQUIRED_BINARIES solana-test-validator"
@@ -22,14 +26,12 @@ touch $CHAINFLIP_BASE_PATH/debug.log
 
 set -eo pipefail
 
-OS_TYPE=$(uname)
-
 if [[ $CI == true ]]; then
   set -x
   additional_docker_compose_up_args="--quiet-pull"
   additional_docker_compose_down_args="--volumes --remove-orphans"
-  if [[ -z NODE_COUNT ]]; then
-    export NODE_COUNT="1-node"
+  if [[ -z "$NODE_COUNT" ]]; then
+    export NODE_COUNT="1"
   fi
 else
   additional_docker_compose_up_args=""
@@ -59,15 +61,53 @@ else
 fi
 
 function select_nodes(){
-  if [[ $NODE_COUNT == "1-node" ]]; then
-    export SELECTED_NODES="${GENESIS_NODES[0]}"
-  elif [[ $NODE_COUNT == "3-node" ]]; then
-    export SELECTED_NODES="${GENESIS_NODES[@]}"
+  # NODE_COUNT is a plain number. The "-node" suffix is still accepted because the upgrade test
+  # shares one NODE_COUNT between these scripts and the previous release's, which require it.
+  export NODE_COUNT=${NODE_COUNT%-node}
+  if [[ $NODE_COUNT == "1" ]]; then
+    export SELECTED_NODES="$GENESIS_NODE"
+  elif [[ $NODE_COUNT == "3" ]]; then
+    export SELECTED_NODES="${LOCALNET_NODES[*]}"
+  else
+    echo "❌ Invalid node count ($NODE_COUNT)"
+    exit 1
   fi
+}
+
+# The compose project name, container names, host ports and base paths are all fixed, and
+# `destroy` kills the localnet binaries machine-wide, so a second localnet would corrupt the first.
+function ensure_no_running_localnet() {
+  local reasons=()
+  mkdir -p $CHAINFLIP_BASE_PATH
+
+  if [[ -n "$($DOCKER_COMPOSE_CMD -f localnet/docker-compose.yml -p "chainflip-localnet" ps -a -q 2>>$DEBUG_OUTPUT_DESTINATION)" ]]; then
+    reasons+=("the 'chainflip-localnet' docker compose project has containers")
+  fi
+  if [[ -n "$(pids_by_binary_name $LOCALNET_BINARIES)" ]]; then
+    reasons+=("localnet processes are running ($LOCALNET_BINARIES)")
+  fi
+  if (exec 3<>"/dev/tcp/127.0.0.1/$INIT_RPC_PORT") 2>/dev/null; then
+    reasons+=("port $INIT_RPC_PORT is in use")
+  fi
+
+  if [[ ${#reasons[@]} -eq 0 ]]; then
+    return 0
+  fi
+
+  echo "❌ Another localnet is already running:"
+  printf '   • %s\n' "${reasons[@]}"
+  local started_from
+  started_from=$(source $CHAINFLIP_BASE_PATH/settings.sh 2>/dev/null && echo "$LOCALNET_ROOT") || true
+  if [[ -n "$started_from" && "$started_from" != "$(pwd)" ]]; then
+    echo "   It was started from another checkout: $started_from"
+  fi
+  echo "   Destroy it with './localnet/manage.sh' (destroy), or replace it with './localnet/recreate.sh'."
+  exit 1
 }
 
 build-localnet() {
   select_nodes
+  ensure_no_running_localnet
 
   if [[ ! -d $BINARY_ROOT_PATH ]]; then
     echo "❌  Couldn't find directory at $BINARY_ROOT_PATH"
@@ -134,41 +174,25 @@ build-localnet() {
   echo "🪄 Deploying L2 Contracts"
   $DOCKER_COMPOSE_CMD -f localnet/docker-compose.yml -p "chainflip-localnet" up arb-init $additional_docker_compose_up_args -d >>$DEBUG_OUTPUT_DESTINATION 2>&1
 
-  INIT_RPC_PORT=9944
-
   # This is unset on `destroy()`
   export DOT_GENESIS_HASH=${DOT_GENESIS_HASH:2}
 
   KEYS_DIR=./$LOCALNET_INIT_DIR/keys
   CHAINSPEC_DIR=./state-chain/node/chainspecs
 
-  if [ $NODE_COUNT == "1-node" ]; then
-      echo "Starting 1-node"
-      if [ $BACKSPIN == "true" ]; then
-          echo "Using backspin chainspec"
-          export CHAIN="$CHAINSPEC_DIR/backspin.chainspec.raw.json"
-          echo "CHAIN: $CHAIN"
-      else
-          echo "Using dev chainspec for 1-node"
-          export CHAIN="dev"
-          echo "CHAIN: $CHAIN"
-      fi
-  elif [ $NODE_COUNT == "3-node" ]; then
-      if [ $BACKSPIN == "true" ]; then
-          echo "Error: Backspin chainspec is not supported for 3-node"
+  if [ $BACKSPIN == "true" ]; then
+      if [ $NODE_COUNT != "1" ]; then
+          echo "Error: Backspin chainspec is only supported for 1 node"
           exit 1
-      else
-          echo "Using dev chainspec for 3-node"
-          export CHAIN="dev-3"
-          echo "CHAIN: $CHAIN"
       fi
+      export CHAIN="$CHAINSPEC_DIR/backspin.chainspec.raw.json"
   else
-      echo "Error: Invalid node count ($NODE_COUNT)"
-      exit 1
+      export CHAIN="dev"
   fi
+  echo "Starting $NODE_COUNT node(s) with chainspec: $CHAIN"
 
   BINARY_ROOT_PATH=$BINARY_ROOT_PATH \
-  SELECTED_NODES=${SELECTED_NODES[@]} \
+  SELECTED_NODES=$SELECTED_NODES \
   NODE_COUNT=$NODE_COUNT \
   INIT_RPC_PORT=$INIT_RPC_PORT \
   LOCALNET_INIT_DIR=$LOCALNET_INIT_DIR \
@@ -202,24 +226,26 @@ build-localnet() {
   BINARY_ROOT_PATH=$BINARY_ROOT_PATH \
   SC_RPC_PORT=$INIT_RPC_PORT \
   LOCALNET_INIT_DIR=$LOCALNET_INIT_DIR \
-  SELECTED_NODES=${SELECTED_NODES[@]} \
+  SELECTED_NODES=$SELECTED_NODES \
   ./$LOCALNET_INIT_DIR/scripts/start-all-engines.sh
 
   echo "Starting engines health check ..."
 
-  HEALTH_PORT=5555
-  for NODE in "${SELECTED_NODES[@]}"; do
-    while true; do
-        output=$(check_endpoint_health "http://localhost:$HEALTH_PORT/health")
-        echo "🩺 Checking $NODE's chainflip-engine health ..."
-        if [[ $output == "RUNNING" ]]; then
-            echo "💚 $NODE's chainflip-engine is running!"
-            break
-        fi
-        sleep 1
-    done
-    ((HEALTH_PORT++))
+  # Only the genesis node's engine is checked: the other engines serve their health endpoint
+  # once their account has the Validator role, which they get when they join (see
+  # bouncer/commands/join_node.ts).
+  while true; do
+      output=$(check_endpoint_health "http://localhost:5555/health")
+      echo "🩺 Checking $GENESIS_NODE's chainflip-engine health ..."
+      if [[ $output == "RUNNING" ]]; then
+          echo "💚 $GENESIS_NODE's chainflip-engine is running!"
+          break
+      fi
+      sleep 1
   done
+  if [[ "$SELECTED_NODES" != "$GENESIS_NODE" ]]; then
+      echo "⏳ ${SELECTED_NODES#"$GENESIS_NODE" } are not validators yet. They join when the bouncer's setup_for_test.sh runs."
+  fi
 
   wait
 
@@ -372,7 +398,7 @@ bouncer() {
     echo "🔧 Setting up Bouncer"
     echo "💾 Installing packages ..."
     pnpm install >>$DEBUG_OUTPUT_DESTINATION 2>&1
-    ./fast_bouncer.sh $NODE_COUNT
+    ./fast_bouncer.sh
   )
 }
 
@@ -380,7 +406,7 @@ function save_settings() {
 cat <<EOF > $CHAINFLIP_BASE_PATH/settings.sh
 export NODE_COUNT=${NODE_COUNT}
 export BINARY_ROOT_PATH=${BINARY_ROOT_PATH}
-export BINARY_ROOT_PATH=${BINARY_ROOT_PATH}
+export LOCALNET_ROOT=$(pwd)
 EOF
 }
 

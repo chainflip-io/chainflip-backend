@@ -58,7 +58,7 @@ get-workflow() {
       exit 1
     fi
     echo "🎩 You have chosen $NODE_COUNT_INPUT node(s) network"
-    export NODE_COUNT="$NODE_COUNT_INPUT-node"
+    export NODE_COUNT="$NODE_COUNT_INPUT"
 
     if [[ -z "${BINARY_ROOT_PATH}" ]]; then
       local detected_root

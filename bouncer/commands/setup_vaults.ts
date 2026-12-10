@@ -29,7 +29,12 @@ import {
   initializeAssethubChain,
 } from 'shared/initialize_new_chains';
 import { globalLogger, Logger, loggerChild } from 'shared/utils/logger';
-import { getAssethubApi, observeEvent, DisposableApiPromise } from 'shared/utils/substrate';
+import {
+  getAssethubApi,
+  getChainflipApi,
+  observeEvent,
+  DisposableApiPromise,
+} from 'shared/utils/substrate';
 import { brokerApiEndpoint, lpApiEndpoint } from 'shared/json_rpc';
 import { updateDefaultPriceFeeds } from 'shared/update_price_feed';
 import { newChainflipIO } from 'shared/utils/chainflip_io';
@@ -266,6 +271,18 @@ async function main(): Promise<void> {
   cf.info('Waiting for new epoch...');
   await cf.stepUntilEvent(validatorNewEpochEvent);
   cf.info('New Epoch');
+
+  // A node that was meant to join in this rotation but didn't qualify for the auction is left
+  // out silently, so check the size of the new authority set.
+  const expectedAuthorities = Number(process.env.NODE_COUNT ?? 1);
+  await using chainflip = await getChainflipApi();
+  const authorities = await chainflip.query.validator.currentAuthorities();
+  if (authorities.length !== expectedAuthorities) {
+    throw new Error(
+      `Expected ${expectedAuthorities} authorities after the rotation, but there are ${authorities.length}`,
+    );
+  }
+  cf.info(`Authority count: ${authorities.length}`);
 
   // Wait for updateDefaultPriceFeeds Promise to resolve
   await updateDefaultPriceFeedsHandle;
