@@ -30,3 +30,6 @@ pub enum OutgoingMessage {
 	/// Send different payloads to different recipients
 	Private { messages: Vec<(AccountId, Vec<u8>)> },
 }
+
+/// The largest payload a transport carries (the same as ZMQ's limit).
+pub const MAX_MESSAGE_SIZE: usize = 2 * 1024 * 1024;

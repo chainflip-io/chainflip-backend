@@ -139,7 +139,7 @@ struct ReconnectContext {
 
 impl ReconnectContext {
 	fn new(reconnect_sender: UnboundedSender<AccountId>) -> Self {
-		// The gauge is shared with the other transport, which may have run before this one.
+		// The gauge is shared with the other transports, which may have run before this one.
 		P2P_RECONNECT_PEERS.set(0);
 		ReconnectContext { reconnect_delays: BTreeMap::new(), reconnect_sender }
 	}

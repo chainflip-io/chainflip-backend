@@ -219,18 +219,14 @@ fn update_p2p_transport() {
 		// Defaults to ZMQ.
 		assert_eq!(P2pTransportValue::<Test>::get(), P2pTransport::Zmq);
 
-		assert_ok!(Environment::update_p2p_transport(OriginTrait::root(), P2pTransport::Quic));
-		assert_eq!(P2pTransportValue::<Test>::get(), P2pTransport::Quic);
-		System::assert_last_event(RuntimeEvent::Environment(Event::P2pTransportUpdated {
-			transport: P2pTransport::Quic,
-		}));
-
-		// Can be reverted.
-		assert_ok!(Environment::update_p2p_transport(OriginTrait::root(), P2pTransport::Zmq));
-		assert_eq!(P2pTransportValue::<Test>::get(), P2pTransport::Zmq);
-		System::assert_last_event(RuntimeEvent::Environment(Event::P2pTransportUpdated {
-			transport: P2pTransport::Zmq,
-		}));
+		// Each can be selected, and ZMQ again after the others.
+		for transport in [P2pTransport::Quic, P2pTransport::Tcp, P2pTransport::Zmq] {
+			assert_ok!(Environment::update_p2p_transport(OriginTrait::root(), transport));
+			assert_eq!(P2pTransportValue::<Test>::get(), transport);
+			System::assert_last_event(RuntimeEvent::Environment(Event::P2pTransportUpdated {
+				transport,
+			}));
+		}
 	});
 }
 

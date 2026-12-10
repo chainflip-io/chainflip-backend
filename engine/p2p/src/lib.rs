@@ -19,18 +19,19 @@
 //! This crate provides protocol-agnostic peer-to-peer messaging infrastructure.
 //! It handles:
 //! - Peer discovery and connection management
-//! - Encrypted communication using X25519 (ZMQ) or TLS 1.3 with Ed25519 (QUIC)
+//! - Encrypted communication using X25519 (ZMQ) or TLS 1.3 with Ed25519 (QUIC and TCP)
 //!
 //! Payloads are opaque: framing and routing them for multisig is the engine's job.
 //!
 //! ## Transport Selection
 //!
-//! Two transports are available, both compiled in and selected at runtime via the
+//! Three transports are available, all compiled in and selected at runtime via the
 //! [`Transport`] enum passed to [`start_transport`]:
 //! - [`Transport::Zmq`]: ZeroMQ with CURVE encryption
 //! - [`Transport::Quic`]: QUIC with TLS 1.3 and Ed25519 certificates
+//! - [`Transport::Tcp`]: TLS 1.3 over TCP, with the same certificates as QUIC
 //!
-//! The two are mutually unintelligible on the wire, so the choice must be coordinated
+//! They are mutually unintelligible on the wire, so the choice must be coordinated
 //! network-wide.
 
 use sp_core::ed25519;
@@ -40,14 +41,17 @@ use cf_utilities::Port;
 
 // Transport modules
 pub mod quic;
+pub mod tcp;
 pub mod zmq;
 
 // Shared modules
 pub mod admission;
 pub mod fair_channel;
+mod handshake_limits;
 pub mod message;
 pub mod peer;
 pub mod supervisor;
+mod tls;
 
 // Re-export commonly used types
 pub use admission::{PeerChange, PeerSet};
@@ -70,10 +74,11 @@ pub const INCOMING_MESSAGE_PER_PEER_LIMIT: usize = 100;
 pub enum Transport {
 	Zmq,
 	Quic,
+	Tcp,
 }
 
-/// Start the selected P2P transport. The two transports share the same interface; this
-/// dispatches to the chosen one.
+/// Start the selected P2P transport. The transports share the same interface; this dispatches to
+/// the chosen one.
 ///
 /// The transport runs until `shutdown` fires, at which point it tears down (stopping its
 /// background threads/tasks and releasing its socket) and returns. This lets the
@@ -111,6 +116,17 @@ pub async fn start_transport(
 				shutdown,
 			)
 			.await,
+		Transport::Tcp =>
+			tcp::start(
+				p2p_key,
+				port,
+				admitted_peers,
+				incoming_message_sender,
+				outgoing_message_receiver,
+				peer_change_receiver,
+				shutdown,
+			)
+			.await,
 	}
 }
 
@@ -130,7 +146,7 @@ pub struct X25519KeyPair {
 
 /// Key material for P2P communication.
 ///
-/// Contains both the Ed25519 signing key (which delegates to the TLS keys used in QUIC)
+/// Contains both the Ed25519 signing key (which delegates to the TLS keys used by QUIC and TCP)
 /// and the derived X25519 encryption key (used for CURVE encryption in ZMQ).
 ///
 /// Cloneable so the [`supervisor`] can hand the node identity to each transport

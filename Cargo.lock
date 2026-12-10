@@ -4452,6 +4452,7 @@ dependencies = [
  "socket2 0.6.5",
  "sp-core",
  "tokio",
+ "tokio-rustls",
  "tracing",
  "utilities",
  "x25519-dalek",
