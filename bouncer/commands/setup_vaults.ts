@@ -51,6 +51,7 @@ import { validatorRotationAbortedEvent } from 'generated/events/validator/rotati
 import { environmentBitcoinBlockNumberSetForVaultEvent } from 'generated/events/environment/bitcoinBlockNumberSetForVault';
 import { environmentSolanaInitializedEvent } from 'generated/events/environment/solanaInitialized';
 import { submitHubExtrinsic } from 'shared/send_hubasset';
+import { joinNode, nodesToJoin } from 'shared/join_node';
 
 async function rotateAndFund(api: DisposableApiPromise, vault: AddressOrPair, key: AddressOrPair) {
   const { promise, resolve } = deferredPromise<void>();
@@ -130,6 +131,14 @@ async function main(): Promise<void> {
 
   cf.info('Performing initial Vault setup');
 
+  // Every localnet starts with a single authority. The other nodes have to qualify for the
+  // auction before the rotation is forced, so that the rotation brings them into the authority set.
+  const expectedAuthorities = Number(process.env.NODE_COUNT ?? 1);
+  const joiningNodes = nodesToJoin(expectedAuthorities);
+
+  // The vault doesn't depend on the rotation, only its proxy does.
+  const assetHubVaultCreateHandle = createAssetHubVault(cf.logger);
+
   // Step 1
   await Promise.all([
     initializeArbitrumChain(cf.logger),
@@ -137,6 +146,7 @@ async function main(): Promise<void> {
     initializeTronChain(cf.logger),
     initializeAssethubChain(cf.logger),
     initializeBscChain(cf.logger),
+    cf.all(joiningNodes.map((node) => (subcf) => joinNode(subcf, node))),
   ]);
 
   // Step 2
@@ -154,7 +164,6 @@ async function main(): Promise<void> {
       `Initial setup_vaults forced rotation was ABORTED. Cannot continue with the test, please check the node logs for possible reasons.`,
     );
   }
-  const assetHubVaultCreateHandle = createAssetHubVault(cf.logger);
 
   // Step 3
   cf.info('Waiting for new keys');
@@ -272,9 +281,8 @@ async function main(): Promise<void> {
   await cf.stepUntilEvent(validatorNewEpochEvent);
   cf.info('New Epoch');
 
-  // A node that was meant to join in this rotation but didn't qualify for the auction is left
-  // out silently, so check the size of the new authority set.
-  const expectedAuthorities = Number(process.env.NODE_COUNT ?? 1);
+  // A node that didn't qualify for the auction is left out silently, so check the size of the
+  // new authority set.
   await using chainflip = await getChainflipApi();
   const authorities = await chainflip.query.validator.currentAuthorities();
   if (authorities.length !== expectedAuthorities) {

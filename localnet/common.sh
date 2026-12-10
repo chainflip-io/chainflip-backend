@@ -105,9 +105,54 @@ function ensure_no_running_localnet() {
   exit 1
 }
 
+# Runs a start-up step concurrently with whatever follows. `wait_for_background_steps` joins them.
+BACKGROUND_STEPS=()
+function run_in_background() {
+  "$@" &
+  BACKGROUND_STEPS+=($!)
+}
+
+function wait_for_background_steps() {
+  local pid
+  for pid in "${BACKGROUND_STEPS[@]}"; do
+    if ! wait $pid; then
+      echo "❌ A start-up step failed. Check $DEBUG_OUTPUT_DESTINATION"
+      exit 1
+    fi
+  done
+  BACKGROUND_STEPS=()
+}
+
+function start_deposit_monitor() {
+  echo "🔬 Starting Deposit Monitor ..."
+  LOCALNET_INIT_DIR=$LOCALNET_INIT_DIR \
+  DOCKER_COMPOSE_CMD=$DOCKER_COMPOSE_CMD \
+  DEPOSIT_MONITOR_CONTAINER=$DEPOSIT_MONITOR_CONTAINER \
+  additional_docker_compose_up_args=$additional_docker_compose_up_args \
+  ./$LOCALNET_INIT_DIR/scripts/start-deposit-monitor.sh
+}
+
+function start_indexer() {
+  echo "🗂️ Starting Indexer ..."
+  $DOCKER_COMPOSE_CMD -f localnet/docker-compose.yml -p "chainflip-localnet" up postgres indexer $additional_docker_compose_up_args -d >>$DEBUG_OUTPUT_DESTINATION 2>&1
+  create_webstack_databases
+}
+
+function generate_bouncer_types() {
+  echo "📐 Updating event schemas ..."
+  (cd bouncer && ./commands/generate_event_schemas.ts)
+  echo "📐 Updating chaintypes ..."
+  (cd bouncer && ./commands/generate_chaintypes.ts)
+}
+
 build-localnet() {
   select_nodes
   ensure_no_running_localnet
+
+  if ! which solana-test-validator >>$DEBUG_OUTPUT_DESTINATION 2>&1; then
+    echo "❌  Solana is not installed, please see https://solana.com/developers/guides/getstarted/setup-local-development#3-install-the-solana-cli"
+    exit 1
+  fi
 
   if [[ ! -d $BINARY_ROOT_PATH ]]; then
     echo "❌  Couldn't find directory at $BINARY_ROOT_PATH"
@@ -138,6 +183,9 @@ build-localnet() {
   tar -xzf $SOLANA_BASE_PATH/solana-ledger.tar.gz -C $SOLANA_BASE_PATH
   rm -rf $SOLANA_BASE_PATH/solana-ledger.tar.gz
 
+  # Solana only needs the ledger extracted above, so it starts up alongside the containers.
+  ./localnet/init/scripts/start-solana.sh
+
   echo "🏗 Building network"
   $DOCKER_COMPOSE_CMD -f localnet/docker-compose.yml -p "chainflip-localnet" up $CORE_CONTAINERS $additional_docker_compose_up_args -d >>$DEBUG_OUTPUT_DESTINATION 2>&1
 
@@ -147,6 +195,12 @@ build-localnet() {
   echo "💎 Waiting for ETH node to start"
   check_endpoint_health -s -H "Content-Type: application/json" --data '{"jsonrpc":"2.0","method":"net_version","params":[],"id":67}' http://localhost:8545 >>$DEBUG_OUTPUT_DESTINATION
   wscat -c ws://127.0.0.1:8546 -x '{"jsonrpc":"2.0","method":"net_version","params":[],"id":67}' >>$DEBUG_OUTPUT_DESTINATION
+
+  # Arbitrum only depends on the ETH node, so it starts up alongside the remaining chains.
+  echo "🦑 Starting Arbitrum nodes"
+  $DOCKER_COMPOSE_CMD -f localnet/docker-compose.yml -p "chainflip-localnet" up $ARB_CONTAINERS $additional_docker_compose_up_args -d >>$DEBUG_OUTPUT_DESTINATION 2>&1
+  echo "🪄 Deploying L2 Contracts"
+  $DOCKER_COMPOSE_CMD -f localnet/docker-compose.yml -p "chainflip-localnet" up arb-init $additional_docker_compose_up_args -d >>$DEBUG_OUTPUT_DESTINATION 2>&1
 
   echo "🌞 Waiting for TRON node to start"
   check_endpoint_health -s -X POST -H "Content-Type: application/json" http://localhost:8090/wallet/getnowblock >>$DEBUG_OUTPUT_DESTINATION
@@ -160,19 +214,8 @@ build-localnet() {
   REPLY=$(check_endpoint_health -H "Content-Type: application/json" -s -d '{"id":1, "jsonrpc":"2.0", "method": "chain_getBlockHash", "params":[0]}' 'http://localhost:9947') || [ -z $(echo $REPLY | grep -o '\"result\":\"0x[^"]*' | grep -o '0x.*') ]
   DOT_GENESIS_HASH=$(echo $REPLY | grep -o '\"result\":\"0x[^"]*' | grep -o '0x.*')
 
-  if which solana-test-validator >>$DEBUG_OUTPUT_DESTINATION 2>&1; then
-    echo "☀️ Waiting for Solana node to start"
-    ./localnet/init/scripts/start-solana.sh
-    check_endpoint_health -s http://localhost:8899 >> $DEBUG_OUTPUT_DESTINATION 2>&1
-  else
-    echo "❌  Solana is not installed, please see https://solana.com/developers/guides/getstarted/setup-local-development#3-install-the-solana-cli"
-    exit 1
-  fi
-
-  echo "🦑 Waiting for Arbitrum nodes to start"
-  $DOCKER_COMPOSE_CMD -f localnet/docker-compose.yml -p "chainflip-localnet" up $ARB_CONTAINERS $additional_docker_compose_up_args -d >>$DEBUG_OUTPUT_DESTINATION 2>&1
-  echo "🪄 Deploying L2 Contracts"
-  $DOCKER_COMPOSE_CMD -f localnet/docker-compose.yml -p "chainflip-localnet" up arb-init $additional_docker_compose_up_args -d >>$DEBUG_OUTPUT_DESTINATION 2>&1
+  echo "☀️ Waiting for Solana node to start"
+  check_endpoint_health -s http://localhost:8899 >> $DEBUG_OUTPUT_DESTINATION 2>&1
 
   # This is unset on `destroy()`
   export DOT_GENESIS_HASH=${DOT_GENESIS_HASH:2}
@@ -229,6 +272,17 @@ build-localnet() {
   SELECTED_NODES=$SELECTED_NODES \
   ./$LOCALNET_INIT_DIR/scripts/start-all-engines.sh
 
+  echo "🕺 Starting Broker API ..."
+  KEYS_DIR=$KEYS_DIR ./$LOCALNET_INIT_DIR/scripts/start-broker-api.sh $BINARY_ROOT_PATH
+
+  echo "🤑 Starting LP API ..."
+  KEYS_DIR=$KEYS_DIR ./$LOCALNET_INIT_DIR/scripts/start-lp-api.sh $BINARY_ROOT_PATH
+
+  # These only need the State Chain node, so they don't wait for the engines or for each other.
+  run_in_background start_deposit_monitor
+  run_in_background start_indexer
+  run_in_background generate_bouncer_types
+
   echo "Starting engines health check ..."
 
   # Only the genesis node's engine is checked: the other engines serve their health endpoint
@@ -247,31 +301,7 @@ build-localnet() {
       echo "⏳ ${SELECTED_NODES#"$GENESIS_NODE" } are not validators yet. They join when the bouncer's setup_for_test.sh runs."
   fi
 
-  wait
-
-  echo "🕺 Starting Broker API ..."
-  KEYS_DIR=$KEYS_DIR ./$LOCALNET_INIT_DIR/scripts/start-broker-api.sh $BINARY_ROOT_PATH
-
-  echo "🤑 Starting LP API ..."
-  KEYS_DIR=$KEYS_DIR ./$LOCALNET_INIT_DIR/scripts/start-lp-api.sh $BINARY_ROOT_PATH
-
-  echo "🔬 Starting Deposit Monitor ..."
-  LOCALNET_INIT_DIR=$LOCALNET_INIT_DIR \
-  DOCKER_COMPOSE_CMD=$DOCKER_COMPOSE_CMD \
-  DEPOSIT_MONITOR_CONTAINER=$DEPOSIT_MONITOR_CONTAINER \
-  additional_docker_compose_up_args=$additional_docker_compose_up_args \
-  ./$LOCALNET_INIT_DIR/scripts/start-deposit-monitor.sh
-
-  echo "🗂️ Starting Indexer ..."
-  $DOCKER_COMPOSE_CMD -f localnet/docker-compose.yml -p "chainflip-localnet" up postgres indexer $additional_docker_compose_up_args -d >>$DEBUG_OUTPUT_DESTINATION 2>&1
-
-  create_webstack_databases
-
-  echo "📐 Updating event schemas ..."
-  cd bouncer && ./commands/generate_event_schemas.ts && cd ..
-
-  echo "📐 Updating chaintypes ..."
-  cd bouncer && ./commands/generate_chaintypes.ts && cd ..
+  wait_for_background_steps
 
   print_success
 }

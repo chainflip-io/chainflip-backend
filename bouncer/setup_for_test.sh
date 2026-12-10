@@ -2,12 +2,8 @@
 set -e
 source ./resolve_node_count.sh "$1"
 
-# Every localnet starts with bashful as its only authority. The other nodes have to be bidding
-# before setup_vaults forces its rotation, so that the rotation brings them into the authority set.
-if [[ "$NODE_COUNT" == "3" ]]; then
-  ./commands/join_node.ts doc dopey
-fi
-
+# setup_vaults reads NODE_COUNT: it joins the nodes that aren't genesis authorities before it
+# forces its rotation.
 ./commands/setup_vaults.ts
 ./commands/setup_concurrent.ts
 

@@ -21,6 +21,11 @@ const FUNDING_AMOUNT_FLIP = '5000';
 // The engine submits its first heartbeat a minute after its account gets the Validator role.
 const ENGINE_READY_TIMEOUT_SECONDS = 240;
 
+/** The nodes of a localnet of `nodeCount` nodes that aren't genesis authorities. */
+export function nodesToJoin(nodeCount: number): LocalnetNode[] {
+  return LOCALNET_NODES.slice(1, nodeCount);
+}
+
 export function isLocalnetNode(name: string): name is LocalnetNode {
   return (LOCALNET_NODES as readonly string[]).includes(name);
 }

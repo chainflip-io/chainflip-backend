@@ -76,7 +76,7 @@ A fresh boot starts everything: state chain node, engine, chainflip-broker-api, 
 - **`setup_vaults.ts`** — initialises Polkadot/Arbitrum/Solana chains, forces a validator rotation, registers the new vault keys with the state chain, sets up price feeds. Equivalent to "make TSS happen for external chains".
 - **`setup_concurrent.ts`** — creates swap pools, range orders (zero-to-infinity), boost pools, lending pools, witnessing config. Without it most tests fail with "no swap pool" / "no boost pool" errors.
 
-On a 3-node localnet it first runs `commands/join_node.ts doc dopey`. Every localnet boots with bashful as the only authority; the join funds and registers the other nodes and starts them bidding, so that the rotation `setup_vaults.ts` forces brings them into the authority set. The node count comes from the first argument, then `NODE_COUNT`, then `/tmp/chainflip/settings.sh`.
+Every localnet boots with bashful as the only authority. On a 3-node localnet `setup_vaults.ts` joins doc and dopey before it forces its rotation: it funds and registers them and starts them bidding, so that the rotation brings them into the authority set. `commands/join_node.ts <node>...` does the same join on its own. The node count comes from the first argument, then `NODE_COUNT`, then `/tmp/chainflip/settings.sh`.
 
 `build_and_run.sh` runs this for you. Only invoke manually if you booted via `recreate.sh` or `manage.sh` directly.
 
