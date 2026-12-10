@@ -41,7 +41,10 @@ use cf_utilities::{
 	Port,
 };
 use serde::{Deserialize, Serialize};
-use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
+use tokio::sync::{
+	mpsc::{UnboundedReceiver, UnboundedSender},
+	oneshot,
+};
 use tracing::{debug, error, info, info_span, trace, warn, Instrument};
 
 use crate::{
@@ -84,6 +87,9 @@ const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(3);
 pub const MAX_INACTIVITY_THRESHOLD: Duration = Duration::from_secs(60 * 60);
 /// How often to check for "stale" connections
 pub const ACTIVITY_CHECK_INTERVAL: Duration = Duration::from_secs(60);
+
+/// How often the native ZMQ threads wake up to check whether the transport has stopped.
+const STOP_CHECK_INTERVAL_MS: i64 = 100;
 
 /// ZMQ's internal peer representation. In addition to the shared [`PeerInfo`] fields it
 /// carries the x25519 (CURVE) public key derived from the peer's Ed25519 key.
@@ -133,6 +139,8 @@ struct ReconnectContext {
 
 impl ReconnectContext {
 	fn new(reconnect_sender: UnboundedSender<AccountId>) -> Self {
+		// The gauge is shared with the other transport, which may have run before this one.
+		P2P_RECONNECT_PEERS.set(0);
 		ReconnectContext { reconnect_delays: BTreeMap::new(), reconnect_sender }
 	}
 
@@ -162,7 +170,8 @@ impl ReconnectContext {
 			let sender = self.reconnect_sender.clone();
 			async move {
 				tokio::time::sleep(delay).await;
-				sender.send(account_id).unwrap();
+				// Fails only once the transport has stopped.
+				let _ = sender.send(account_id);
 			}
 		});
 	}
@@ -209,6 +218,8 @@ struct ActiveConnectionWrapper {
 
 impl ActiveConnectionWrapper {
 	fn new() -> ActiveConnectionWrapper {
+		// The gauge is shared with the other transports, which may have run before this one.
+		P2P_ACTIVE_CONNECTIONS.set(0);
 		ActiveConnectionWrapper { metric: &P2P_ACTIVE_CONNECTIONS, map: Default::default() }
 	}
 	fn get(&self, account_id: &AccountId) -> Option<&ConnectionStateInfo> {
@@ -255,8 +266,10 @@ struct P2PContext {
 	/// to ensure its destructor is called after that of any zmq sockets
 	zmq_context: zmq::Context,
 
-	/// This is used to stop the listening thread.
+	/// This is used to stop the native threads.
 	stop_thread: Arc<AtomicBool>,
+	/// The native threads, joined when the transport stops.
+	threads: Vec<std::thread::JoinHandle<()>>,
 }
 
 impl Drop for P2PContext {
@@ -275,6 +288,7 @@ pub async fn start(
 	incoming_message_sender: FairSender<AccountId, Vec<u8>>,
 	outgoing_message_receiver: UnboundedReceiver<OutgoingMessage>,
 	peer_change_receiver: UnboundedReceiver<PeerChange>,
+	shutdown: oneshot::Receiver<()>,
 ) -> anyhow::Result<()> {
 	debug!("Our derived x25519 pubkey: {}", pk_to_string(&p2p_key.encryption_key.public_key));
 
@@ -286,7 +300,7 @@ pub async fn start(
 		context.on_peer_change(PeerChange::Admit(peer_info));
 	}
 
-	let incoming_message_receiver_ed25519 = context.start_listening_thread(port)?;
+	let incoming_message_receiver_ed25519 = context.start_listening_thread(port).await?;
 
 	context
 		.control_loop(
@@ -295,10 +309,16 @@ pub async fn start(
 			peer_change_receiver,
 			monitor_event_receiver,
 			reconnect_receiver,
+			shutdown,
 		)
 		.instrument(info_span!("p2p"))
 		.await;
 
+	// Another transport may take over the port as soon as this returns, so every thread is
+	// stopped and every socket closed first. Joining the threads blocks.
+	tokio::task::spawn_blocking(move || context.stop_threads())
+		.await
+		.map_err(|e| anyhow::anyhow!("Failed to stop the ZMQ transport: {e}"))?;
 	Ok(())
 }
 
@@ -317,12 +337,15 @@ impl P2PContext {
 
 		zmq_context.set_max_sockets(65536).expect("should update socket limit");
 
-		let authenticator = auth::start_authentication_thread(zmq_context.clone());
+		let stop_thread = Arc::new(AtomicBool::new(false));
+
+		let (authenticator, auth_thread) =
+			auth::start_authentication_thread(zmq_context.clone(), stop_thread.clone());
 
 		let (reconnect_sender, reconnect_receiver) = tokio::sync::mpsc::unbounded_channel();
 
-		let (monitor_handle, monitor_event_receiver) =
-			monitor::start_monitoring_thread(zmq_context.clone());
+		let (monitor_handle, monitor_event_receiver, monitor_thread) =
+			monitor::start_monitoring_thread(zmq_context.clone(), stop_thread.clone());
 
 		let context = P2PContext {
 			zmq_context,
@@ -333,24 +356,39 @@ impl P2PContext {
 			x25519_to_account_id: Default::default(),
 			reconnect_context: ReconnectContext::new(reconnect_sender),
 			incoming_message_sender,
-			stop_thread: Arc::new(AtomicBool::new(false)),
+			stop_thread,
+			threads: vec![auth_thread, monitor_thread],
 		};
 
 		(context, monitor_event_receiver, reconnect_receiver)
 	}
 
+	/// Stop the native threads and wait for them to end. The sockets they own close with them,
+	/// and the rest with `self`.
+	fn stop_threads(mut self) {
+		self.stop_thread.store(true, Ordering::Relaxed);
+		for thread in std::mem::take(&mut self.threads) {
+			let _ = thread.join();
+		}
+	}
+
 	async fn control_loop(
-		mut self,
+		&mut self,
 		mut outgoing_message_receiver: UnboundedReceiver<OutgoingMessage>,
 		mut incoming_message_receiver: FairReceiver<XPublicKey, Vec<u8>>,
 		mut peer_change_receiver: UnboundedReceiver<PeerChange>,
 		mut monitor_event_receiver: UnboundedReceiver<MonitorEvent>,
 		mut reconnect_receiver: UnboundedReceiver<AccountId>,
+		mut shutdown: oneshot::Receiver<()>,
 	) {
 		let mut check_activity_interval = make_periodic_tick(ACTIVITY_CHECK_INTERVAL, false);
 
 		loop {
 			tokio::select! {
+				_ = &mut shutdown => {
+					info!("Shutting down ZMQ transport");
+					break
+				}
 				Some(messages) = outgoing_message_receiver.recv() => {
 					self.send_messages(messages);
 				}
@@ -622,7 +660,7 @@ impl P2PContext {
 	}
 
 	/// Start listening for incoming p2p messages on a separate thread
-	fn start_listening_thread(
+	async fn start_listening_thread(
 		&mut self,
 		port: Port,
 	) -> anyhow::Result<FairReceiver<XPublicKey, Vec<u8>>> {
@@ -660,17 +698,18 @@ impl P2PContext {
 		// Bound how many messages ZMQ buffers per peer before dropping further input.
 		socket.set_rcvhwm(INCOMING_MESSAGES_BUFFER_SIZE).unwrap();
 
+		// Closing returns before the connections are gone.
+		socket.set_linger(socket::DO_NOT_LINGER).unwrap();
+
 		// Listen on all interfaces
 		let endpoint = format!("tcp://0.0.0.0:{port}");
 		// In the case of an upgrade, it's possible the system still needs time to release the port.
-		let mut i = 0;
+		let mut attempts = 0;
 		while let Err(e) = socket.bind(&endpoint) {
-			error!("Failed to bind to endpoint: {}, error: {}. Retrying in 2 seconds", endpoint, e);
-			std::thread::sleep(Duration::from_secs(2));
-			i += 1;
-			if i > 10 {
-				panic!("Failed to bind to endpoint: {}", endpoint);
-			}
+			attempts += 1;
+			anyhow::ensure!(attempts <= 10, "Failed to bind to endpoint {endpoint}: {e}");
+			error!("Failed to bind to endpoint: {endpoint}, error: {e}. Retrying in 2 seconds");
+			tokio::time::sleep(Duration::from_secs(2)).await;
 		}
 
 		info!("Started listening for incoming p2p connections on: {endpoint}");
@@ -682,7 +721,7 @@ impl P2PContext {
 
 		// This OS thread is for incoming messages
 		// TODO: combine this with the authentication thread?
-		spawn_named("p2p-incoming", move || loop {
+		let thread = spawn_named("p2p-incoming", move || loop {
 			if stop_thread.load(Ordering::Relaxed) {
 				break
 			}
@@ -731,6 +770,7 @@ impl P2PContext {
 				)
 			}
 		});
+		self.threads.push(thread);
 
 		Ok(incoming_message_receiver)
 	}

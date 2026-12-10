@@ -88,6 +88,24 @@ pub struct FairSender<K, T> {
 	per_peer_capacity: usize,
 }
 
+// Not derived, as that would require `K: Clone` and `T: Clone`.
+impl<K, T> Clone for FairSender<K, T> {
+	fn clone(&self) -> Self {
+		FairSender {
+			sender: self.sender.clone(),
+			counts: self.counts.clone(),
+			per_peer_capacity: self.per_peer_capacity,
+		}
+	}
+}
+
+impl<K, T> FairSender<K, T> {
+	/// Whether the receiving end has been dropped.
+	pub fn is_closed(&self) -> bool {
+		self.sender.is_closed()
+	}
+}
+
 impl<K: Eq + Hash + Clone, T: Weight> FairSender<K, T> {
 	/// Send a message attributed to peer `key`, or drop it (returning an error)
 	/// if that peer is at its in-flight limit. Never blocks.

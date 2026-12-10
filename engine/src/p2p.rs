@@ -14,6 +14,8 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
+#[cfg(test)]
+mod live_transport_tests;
 mod muxer;
 mod peer_info_submitter;
 #[cfg(test)]
@@ -30,11 +32,11 @@ use crate::settings::P2P as P2PSettings;
 use engine_sc_client::{
 	chain_api::ChainApi,
 	extrinsic_api::signed::SignedExtrinsicApi,
-	storage_api::StorageApi,
+	storage_api::{StorageApi, StorageValueAssociatedTypes},
 	stream_api::{StreamApi, FINALIZED},
 };
 
-use engine_p2p::{PeerChange, PeerInfo, PeerSet, PeerUpdate};
+use engine_p2p::{PeerInfo, PeerUpdate};
 
 pub use muxer::{MultisigMessageReceiver, MultisigMessageSender};
 
@@ -46,11 +48,8 @@ use pallet_cf_validator::{
 };
 use sp_core::H256;
 use state_chain_runtime::{AccountId, Runtime};
-use tokio::sync::{
-	mpsc::{UnboundedReceiver, UnboundedSender},
-	oneshot,
-};
-use tracing::{error, info_span, warn, Instrument};
+use tokio::sync::{mpsc::UnboundedSender, oneshot};
+use tracing::{error, info, info_span, warn, Instrument};
 use zeroize::Zeroizing;
 
 use cf_utilities::{read_clean_and_decode_hex_str_file, task_scope::task_scope};
@@ -102,8 +101,7 @@ where
 	let allowed_accounts = get_allowed_accounts(&*state_chain_client, initial_block_hash)
 		.await
 		.context("Failed to get the initial set of allowed p2p peers")?;
-	let peers = PeerSet::new(our_account_id, peer_infos, allowed_accounts);
-	let admitted_peers = peers.admitted().cloned().collect();
+	let peers = engine_p2p::PeerSet::new(our_account_id, peer_infos, allowed_accounts);
 
 	let (incoming_message_sender, incoming_message_receiver) =
 		engine_p2p::fair_channel::fair_channel(engine_p2p::INCOMING_MESSAGE_PER_PEER_LIMIT);
@@ -112,7 +110,11 @@ where
 		tokio::sync::mpsc::unbounded_channel();
 
 	let (peer_update_sender, peer_update_receiver) = tokio::sync::mpsc::unbounded_channel();
-	let (peer_change_sender, peer_change_receiver) = tokio::sync::mpsc::unbounded_channel();
+
+	// Carries the newly-selected transport from the monitor to the supervisor when governance
+	// changes the network-wide transport, so it can be restarted in-process.
+	let (transport_restart_sender, transport_restart_receiver) =
+		tokio::sync::mpsc::unbounded_channel();
 
 	let (p2p_ready_sender, p2p_ready_receiver) = oneshot::channel();
 
@@ -127,6 +129,15 @@ where
 		sol_incoming_receiver,
 		muxer_future,
 	) = muxer::P2PMuxer::start(incoming_message_receiver, outgoing_message_sender);
+
+	// Read the network-wide P2P transport selection from the State Chain. If it later
+	// changes, the monitor task below has the supervisor switch to the new transport
+	// in-process, keeping the whole validator set on a single (wire-incompatible) transport.
+	let initial_transport = read_transport(&*state_chain_client, initial_block_hash)
+		.await
+		.context("Failed to read the P2P transport setting from the State Chain")?
+		.context("The State Chain has selected a P2P transport this engine doesn't support")?;
+	info!("P2P transport selected by the State Chain: {initial_transport}");
 
 	let fut = task_scope(move |scope| {
 		async move {
@@ -145,13 +156,19 @@ where
 
 					p2p_ready_sender.send(()).unwrap();
 
-					engine_p2p::zmq::start(
+					// The supervisor owns the muxer-facing channels and (re)starts the
+					// transport in-process whenever the monitor signals a change, so a
+					// transport switch does not disturb the muxer or the multisig ceremonies
+					// above it.
+					engine_p2p::supervisor::run_transport_supervisor(
+						to_engine_transport(initial_transport),
 						node_key,
 						settings.port,
-						admitted_peers,
+						peers,
 						incoming_message_sender,
 						outgoing_message_receiver,
-						peer_change_receiver,
+						peer_update_receiver,
+						transport_restart_receiver,
 					)
 					.await?;
 
@@ -165,12 +182,14 @@ where
 			});
 
 			scope.spawn(async move {
-				admit_peers(peers, peer_update_receiver, peer_change_sender).await;
-				Ok(())
-			});
-
-			scope.spawn(async move {
-				monitor_peers(state_chain_client, sc_block_stream, peer_update_sender).await;
+				monitor_peers(
+					state_chain_client,
+					sc_block_stream,
+					peer_update_sender,
+					transport_restart_sender,
+					initial_transport,
+				)
+				.await;
 				Ok(())
 			});
 
@@ -193,19 +212,11 @@ where
 	))
 }
 
-/// Turns what the State Chain tells us about peers into the admissions and evictions the transport
-/// acts on.
-async fn admit_peers(
-	mut peers: PeerSet,
-	mut peer_update_receiver: UnboundedReceiver<PeerUpdate>,
-	peer_change_sender: UnboundedSender<PeerChange>,
-) {
-	while let Some(update) = peer_update_receiver.recv().await {
-		for change in peers.update(update) {
-			if peer_change_sender.send(change).is_err() {
-				return;
-			}
-		}
+/// Maps the on-chain transport selection to the engine's transport enum.
+fn to_engine_transport(transport: cf_primitives::P2pTransport) -> engine_p2p::Transport {
+	match transport {
+		cf_primitives::P2pTransport::Zmq => engine_p2p::Transport::Zmq,
+		cf_primitives::P2pTransport::Quic => engine_p2p::Transport::Quic,
 	}
 }
 
@@ -216,11 +227,15 @@ async fn monitor_peers<StateChainClient, BlockStream: StreamApi<FINALIZED>>(
 	state_chain_client: Arc<StateChainClient>,
 	sc_block_stream: BlockStream,
 	peer_update_sender: UnboundedSender<PeerUpdate>,
+	transport_restart_sender: UnboundedSender<engine_p2p::Transport>,
+	initial_transport: cf_primitives::P2pTransport,
 ) where
 	StateChainClient: StorageApi + 'static + Send + Sync,
 {
 	type CfeEvent = pallet_cf_cfe_interface::CfeEvent<Runtime>;
 
+	let mut current_transport = initial_transport;
+	let mut unsupported_transport_reported = false;
 	let mut sc_block_stream = Box::pin(sc_block_stream);
 	// The receiver is only dropped when the p2p core has exited, leaving nothing to update.
 	let send = |update: PeerUpdate| {
@@ -301,6 +316,32 @@ async fn monitor_peers<StateChainClient, BlockStream: StreamApi<FINALIZED>>(
 						},
 					Err(error) => warn!("Failed to read the set of allowed p2p peers: {error:#}"),
 				}
+
+				// If governance has changed the network-wide transport, have the supervisor switch
+				// to it in-process. Otherwise the current transport keeps running.
+				match read_transport(&*state_chain_client, current_block.hash).await {
+					Ok(Some(on_chain_transport)) => {
+						unsupported_transport_reported = false;
+						if on_chain_transport != current_transport {
+							info!(
+								"P2P transport changed from {current_transport} to \
+								 {on_chain_transport}; switching in-process"
+							);
+							// The supervisor only goes away when the engine is shutting down.
+							let _ = transport_restart_sender
+								.send(to_engine_transport(on_chain_transport));
+							current_transport = on_chain_transport;
+						}
+					},
+					Ok(None) =>
+						if !std::mem::replace(&mut unsupported_transport_reported, true) {
+							error!(
+								"The State Chain has selected a P2P transport this engine doesn't \
+								 support, so it stays on {current_transport}: upgrade the engine"
+							);
+						},
+					Err(error) => warn!("Failed to read the P2P transport: {error:#}"),
+				}
 			},
 			None => {
 				error!("Exiting as State Chain block stream ended");
@@ -308,6 +349,28 @@ async fn monitor_peers<StateChainClient, BlockStream: StreamApi<FINALIZED>>(
 			},
 		}
 	}
+}
+
+/// The transport governance has selected, or `None` if it was added after this engine was built.
+///
+/// Read as a raw byte rather than decoded as the runtime's type, so that a transport this engine
+/// doesn't know can't fail the read.
+async fn read_transport<StateChainClient: StorageApi>(
+	state_chain_client: &StateChainClient,
+	block_hash: H256,
+) -> anyhow::Result<Option<cf_primitives::P2pTransport>> {
+	use codec::Decode;
+	use frame_support::{storage::types::OptionQuery, traits::GetDefault};
+
+	Ok(state_chain_client
+		.storage_item::<u8, GetDefault, OptionQuery>(
+			pallet_cf_environment::P2pTransportValue::<Runtime>::_hashed_key(),
+			block_hash,
+		)
+		.await?
+		.map_or(Some(Default::default()), |index| {
+			cf_primitives::P2pTransport::decode(&mut &[index][..]).ok()
+		}))
 }
 
 async fn get_peer_infos<StateChainClient: StorageApi>(
