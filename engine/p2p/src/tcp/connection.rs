@@ -40,6 +40,7 @@ use tracing::{debug, info, trace, warn};
 
 use super::PeerInfo;
 use crate::{
+	dial::{DialError, DialFailure},
 	message::MAX_MESSAGE_SIZE,
 	tls::{
 		auth::{server_name_for, AllowlistVerifier},
@@ -219,20 +220,27 @@ pub fn configure_socket(stream: &TcpStream) -> std::io::Result<()> {
 pub async fn connect_to_peer(
 	client_config: Arc<rustls::ClientConfig>,
 	peer: &PeerInfo,
-) -> anyhow::Result<(OutgoingStream, u64)> {
+) -> Result<(OutgoingStream, u64), DialError> {
 	// Registered addresses are IPv6, with IPv4 as IPv4-mapped addresses. Dialling those as IPv4
 	// works whether or not the host's IPv6 sockets accept IPv4.
 	let addr = SocketAddr::new(IpAddr::V6(peer.ip).to_canonical(), peer.port);
 	debug!("Connecting to peer {} at {}", peer.account_id, addr);
 
 	let (stream, not_after) = tokio::time::timeout(DIAL_TIMEOUT, async {
-		let tcp = TcpStream::connect(addr).await?;
-		configure_socket(&tcp)?;
+		let tcp = TcpStream::connect(addr).await.map_err(|e| {
+			let failure = match e.kind() {
+				std::io::ErrorKind::ConnectionRefused => DialFailure::Refused,
+				_ => DialFailure::Connect,
+			};
+			DialError::new(failure, e)
+		})?;
+		configure_socket(&tcp).map_err(|e| DialError::new(DialFailure::Connect, e))?;
 		// The verifier checks the peer's certificate against the key in the server name, so this
 		// account's private messages can never reach another, admitted, node.
 		let mut stream = TlsConnector::from(client_config)
 			.connect(server_name_for(&peer.ed_pubkey.to_bytes()), tcp)
-			.await?;
+			.await
+			.map_err(|e| DialError::new(DialFailure::Handshake, e))?;
 
 		// Identified again for when the peer's delegation expires.
 		let cert = stream
@@ -240,27 +248,44 @@ pub async fn connect_to_peer(
 			.1
 			.peer_certificates()
 			.and_then(|certs| certs.first())
-			.ok_or_else(|| anyhow::anyhow!("peer presented no certificate"))?;
+			.ok_or_else(|| {
+				DialError::new(
+					DialFailure::Identity,
+					anyhow::anyhow!("peer presented no certificate"),
+				)
+			})?;
 		let (identity, ()) = identify_peer(cert, unix_now(), |node_key| {
 			(*node_key == peer.ed_pubkey.to_bytes()).then_some(())
 		})
 		.map_err(|rejected| {
-			anyhow::anyhow!(
-				"Connected to unexpected peer at {addr}: expected node key {}, but {rejected}",
-				hex::encode(peer.ed_pubkey.as_bytes()),
+			DialError::new(
+				DialFailure::Identity,
+				anyhow::anyhow!(
+					"Connected to unexpected peer at {addr}: expected node key {}, but {rejected}",
+					hex::encode(peer.ed_pubkey.as_bytes()),
+				),
 			)
 		})?;
 
 		let mut accepted = [0u8; 1];
-		stream
-			.read_exact(&mut accepted)
-			.await
-			.context("The peer did not accept the connection")?;
-		anyhow::ensure!(accepted == [ACCEPTED], "Unexpected acceptance byte {accepted:?}");
-		Ok::<_, anyhow::Error>((stream, identity.not_after))
+		stream.read_exact(&mut accepted).await.map_err(|e| {
+			DialError::new(
+				DialFailure::NotAccepted,
+				anyhow::Error::new(e).context("The peer did not accept the connection"),
+			)
+		})?;
+		if accepted != [ACCEPTED] {
+			return Err(DialError::new(
+				DialFailure::NotAccepted,
+				anyhow::anyhow!("Unexpected acceptance byte {accepted:?}"),
+			));
+		}
+		Ok((stream, identity.not_after))
 	})
 	.await
-	.map_err(|_| anyhow::anyhow!("Timed out after {DIAL_TIMEOUT:?}"))??;
+	.map_err(|_| {
+		DialError::new(DialFailure::Timeout, anyhow::anyhow!("Timed out after {DIAL_TIMEOUT:?}"))
+	})??;
 
 	info!("Connected to peer {}", peer.account_id);
 	Ok((stream, not_after))

@@ -469,6 +469,36 @@ build_counter_vec!(
 	"Count the outgoing p2p msgs the engine dropped without sending, labelled by the reason",
 	["reason"]
 );
+build_gauge_vec!(
+	P2P_TRANSPORT,
+	"cfe_p2p_transport",
+	"1 for the p2p transport the engine is running, 0 for the others",
+	["transport"]
+);
+build_counter_vec!(
+	P2P_DIALS,
+	"cfe_p2p_dials",
+	"Count the engine's attempts to connect to a p2p peer, labelled by the transport and how each ended",
+	["transport", "outcome"]
+);
+lazy_static::lazy_static! {
+	pub static ref P2P_DIAL_DURATION: HistogramVecWrapper<1> = HistogramVecWrapper::new(
+		"cfe_p2p_dial_duration",
+		"Measure how long a successful connection to a p2p peer takes to establish, in seconds",
+		&["transport"],
+		vec![0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0],
+		&REGISTRY,
+	);
+}
+lazy_static::lazy_static! {
+	pub static ref P2P_SEND_DURATION: HistogramVecWrapper<1> = HistogramVecWrapper::new(
+		"cfe_p2p_send_duration",
+		"Measure the time from queueing an outgoing p2p msg to handing it to the transport's socket, including any wait to connect, in seconds",
+		&["transport"],
+		vec![0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0],
+		&REGISTRY,
+	);
+}
 build_counter_vec!(
 	TASK_RESTARTS,
 	"cfe_task_restarts",

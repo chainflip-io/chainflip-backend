@@ -37,7 +37,7 @@
 use sp_core::ed25519;
 use tokio::sync::{mpsc::UnboundedReceiver, oneshot};
 
-use cf_utilities::Port;
+use cf_utilities::{metrics::P2P_TRANSPORT, Port};
 
 // Transport modules
 pub mod quic;
@@ -46,6 +46,7 @@ pub mod zmq;
 
 // Shared modules
 pub mod admission;
+mod dial;
 pub mod fair_channel;
 mod handshake_limits;
 pub mod message;
@@ -77,6 +78,37 @@ pub enum Transport {
 	Tcp,
 }
 
+impl Transport {
+	pub const ALL: [Transport; 3] = [Transport::Zmq, Transport::Quic, Transport::Tcp];
+
+	/// The transport's label in the metrics.
+	pub fn label(self) -> &'static str {
+		match self {
+			Transport::Zmq => "zmq",
+			Transport::Quic => "quic",
+			Transport::Tcp => "tcp",
+		}
+	}
+}
+
+/// Marks `transport` as the one running in the metrics, until dropped.
+struct ActiveTransport(Transport);
+
+impl ActiveTransport {
+	fn new(transport: Transport) -> Self {
+		for other in Transport::ALL {
+			P2P_TRANSPORT.set(&[other.label()], i64::from(other == transport));
+		}
+		ActiveTransport(transport)
+	}
+}
+
+impl Drop for ActiveTransport {
+	fn drop(&mut self) {
+		P2P_TRANSPORT.set(&[self.0.label()], 0);
+	}
+}
+
 /// Start the selected P2P transport. The transports share the same interface; this dispatches to
 /// the chosen one.
 ///
@@ -93,6 +125,7 @@ pub async fn start_transport(
 	peer_change_receiver: UnboundedReceiver<PeerChange>,
 	shutdown: oneshot::Receiver<()>,
 ) -> anyhow::Result<()> {
+	let _active = ActiveTransport::new(transport);
 	match transport {
 		Transport::Zmq =>
 			zmq::start(

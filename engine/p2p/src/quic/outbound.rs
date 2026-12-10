@@ -23,7 +23,9 @@
 
 use std::{collections::VecDeque, future::Future, time::Duration};
 
-use cf_utilities::metrics::{P2P_MSG_DROPPED, P2P_MSG_SENT, P2P_RECONNECT_PEERS};
+use cf_utilities::metrics::{
+	P2P_MSG_DROPPED, P2P_MSG_SENT, P2P_RECONNECT_PEERS, P2P_SEND_DURATION,
+};
 use quinn::{Connection, Endpoint};
 use tokio::{sync::mpsc::UnboundedReceiver, task::JoinSet, time::Instant};
 use tracing::{debug, warn};
@@ -32,7 +34,7 @@ use super::{
 	connection::{connect_to_peer, send_message, LocalIdentity},
 	PeerInfo,
 };
-use crate::{message::MAX_MESSAGE_SIZE, tls::cert::unix_now};
+use crate::{dial::record_dial, message::MAX_MESSAGE_SIZE, tls::cert::unix_now, Transport};
 
 /// The first wait before reconnecting to a peer we failed to reach. Each further failure doubles
 /// it, up to [`RECONNECT_INTERVAL_MAX`].
@@ -73,6 +75,8 @@ pub(super) enum PeerCommand {
 
 struct Outbound {
 	payload: Vec<u8>,
+	/// When it was queued, kept across a retry.
+	queued_at: Instant,
 	/// Whether a connection already failed while sending this message. Each message gets one
 	/// retry on a fresh connection.
 	retried: bool,
@@ -219,12 +223,14 @@ impl PeerTask {
 		}
 		let (endpoint, peer) = (self.endpoint.clone(), self.peer.clone());
 		let (client_config, local_not_after) = self.local_identity.current();
-		match self
+		let started = Instant::now();
+		let dialled = self
 			.handling_commands(
 				async move { connect_to_peer(&endpoint, client_config, &peer).await },
 			)
-			.await?
-		{
+			.await?;
+		record_dial(Transport::Quic, started.elapsed(), &dialled);
+		match dialled {
 			Ok((connection, peer_not_after)) => {
 				self.backoff = None;
 				// Whatever was sent on an earlier connection went with it.
@@ -269,6 +275,7 @@ impl PeerTask {
 		let error = match sent {
 			Ok(Ok(stream)) => {
 				P2P_MSG_SENT.inc();
+				P2P_SEND_DURATION.observe(&[Transport::Quic.label()], outbound.queued_at.elapsed());
 				while self.unacknowledged.try_join_next().is_some() {}
 				self.unacknowledged.spawn(async move {
 					let _ = tokio::time::timeout(send_timeout, stream.stopped()).await;
@@ -329,7 +336,8 @@ impl PeerTask {
 		}
 		self.last_activity = Instant::now();
 		self.queued_bytes += payload.len();
-		self.queue.push_back(Outbound { payload, retried: false });
+		self.queue
+			.push_back(Outbound { payload, queued_at: Instant::now(), retried: false });
 		self.trim_queue();
 	}
 

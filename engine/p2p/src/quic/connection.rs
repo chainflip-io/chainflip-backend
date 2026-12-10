@@ -29,6 +29,7 @@ use tracing::{debug, info, trace, warn};
 
 use super::PeerInfo;
 use crate::{
+	dial::{DialError, DialFailure},
 	handshake_limits::MAX_CONNECTIONS,
 	message::MAX_MESSAGE_SIZE,
 	tls::{
@@ -211,12 +212,19 @@ pub async fn connect_to_peer(
 	endpoint: &Endpoint,
 	client_config: ClientConfig,
 	peer: &PeerInfo,
-) -> anyhow::Result<(Connection, u64)> {
+) -> Result<(Connection, u64), DialError> {
 	// Peer addresses are IPv6, with IPv4 peers as IPv4-mapped addresses, which an IPv4-only
 	// socket can't send to directly.
-	let ip = if endpoint.local_addr()?.is_ipv4() {
+	let ip = if endpoint
+		.local_addr()
+		.map_err(|e| DialError::new(DialFailure::Connect, e))?
+		.is_ipv4()
+	{
 		IpAddr::V4(peer.ip.to_ipv4_mapped().ok_or_else(|| {
-			anyhow::anyhow!("Can't reach IPv6 address {} from an IPv4-only socket", peer.ip)
+			DialError::new(
+				DialFailure::Connect,
+				anyhow::anyhow!("Can't reach IPv6 address {} from an IPv4-only socket", peer.ip),
+			)
 		})?)
 	} else {
 		IpAddr::V6(peer.ip)
@@ -226,8 +234,21 @@ pub async fn connect_to_peer(
 	debug!("Connecting to peer {} at {}", peer.account_id, addr);
 
 	let connection = endpoint
-		.connect_with(client_config, addr, &server_name_for(&peer.ed_pubkey.to_bytes()).to_str())?
-		.await?;
+		.connect_with(client_config, addr, &server_name_for(&peer.ed_pubkey.to_bytes()).to_str())
+		.map_err(|e| DialError::new(DialFailure::Connect, e))?
+		.await
+		.map_err(|e| {
+			let failure = match e {
+				// Also how an unreachable host shows, as QUIC has no handshake of its own to
+				// refuse.
+				quinn::ConnectionError::TimedOut => DialFailure::Timeout,
+				quinn::ConnectionError::ConnectionClosed(ref close)
+					if close.error_code == quinn::TransportErrorCode::CONNECTION_REFUSED =>
+					DialFailure::Refused,
+				_ => DialFailure::Handshake,
+			};
+			DialError::new(failure, e)
+		})?;
 
 	// The verifier has checked the certificate against the node key in the server name, so this
 	// account's private messages can never reach another, admitted, node. Identified again here
@@ -237,20 +258,27 @@ pub async fn connect_to_peer(
 		let certs = peer_identity
 			.as_ref()
 			.and_then(|id| id.downcast_ref::<Vec<rustls::pki_types::CertificateDer<'static>>>())
-			.ok_or_else(|| anyhow::anyhow!("peer presented no certificate"))?;
-		let cert = certs.first().ok_or_else(|| anyhow::anyhow!("empty peer certificate chain"))?;
-		identify_peer(cert, unix_now(), |node_key| {
-			(*node_key == peer.ed_pubkey.to_bytes()).then_some(())
+			.ok_or_else(|| anyhow::anyhow!("peer presented no certificate"))
+			.and_then(|certs| {
+				certs.first().ok_or_else(|| anyhow::anyhow!("empty peer certificate chain"))
+			});
+		certs.and_then(|certs| {
+			identify_peer(certs, unix_now(), |node_key| {
+				(*node_key == peer.ed_pubkey.to_bytes()).then_some(())
+			})
+			.map_err(|rejected| {
+				anyhow::anyhow!(
+					"Connected to unexpected peer at {addr}: expected node key {}, but {rejected}",
+					hex::encode(peer.ed_pubkey.as_bytes()),
+				)
+			})
 		})
 	};
 	let identity = match identity {
 		Ok((identity, ())) => identity,
-		Err(rejected) => {
+		Err(e) => {
 			connection.close(0u32.into(), b"unexpected peer identity");
-			anyhow::bail!(
-				"Connected to unexpected peer at {addr}: expected node key {}, but {rejected}",
-				hex::encode(peer.ed_pubkey.as_bytes()),
-			);
+			return Err(DialError::new(DialFailure::Identity, e));
 		},
 	};
 
@@ -269,7 +297,10 @@ pub async fn connect_to_peer(
 	.unwrap_or_else(|_| Err(anyhow::anyhow!("timed out after {ACCEPTANCE_TIMEOUT:?}")));
 	if let Err(e) = accepted {
 		connection.close(0u32.into(), b"not accepted");
-		anyhow::bail!("Peer {} did not accept the connection: {e}", peer.account_id);
+		return Err(DialError::new(
+			DialFailure::NotAccepted,
+			anyhow::anyhow!("Peer {} did not accept the connection: {e}", peer.account_id),
+		));
 	}
 
 	info!("Connected to peer {}", peer.account_id);
