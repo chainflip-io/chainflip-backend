@@ -105,6 +105,12 @@ function ensure_no_running_localnet() {
   exit 1
 }
 
+# Prints a progress message, prefixed with the time since the build started.
+function step() {
+  local elapsed=$((SECONDS - ${BUILD_STARTED_AT:-$SECONDS}))
+  printf '[%d:%02d] %s\n' $((elapsed / 60)) $((elapsed % 60)) "$*"
+}
+
 # Runs a start-up step concurrently with whatever follows. `wait_for_background_steps` joins them.
 BACKGROUND_STEPS=()
 function run_in_background() {
@@ -124,28 +130,32 @@ function wait_for_background_steps() {
 }
 
 function start_deposit_monitor() {
-  echo "🔬 Starting Deposit Monitor ..."
+  step "🔬 Starting Deposit Monitor ..."
   LOCALNET_INIT_DIR=$LOCALNET_INIT_DIR \
   DOCKER_COMPOSE_CMD=$DOCKER_COMPOSE_CMD \
   DEPOSIT_MONITOR_CONTAINER=$DEPOSIT_MONITOR_CONTAINER \
   additional_docker_compose_up_args=$additional_docker_compose_up_args \
   ./$LOCALNET_INIT_DIR/scripts/start-deposit-monitor.sh
+  step "🔬 Deposit Monitor started"
 }
 
 function start_indexer() {
-  echo "🗂️ Starting Indexer ..."
+  step "🗂️ Starting Indexer ..."
   $DOCKER_COMPOSE_CMD -f localnet/docker-compose.yml -p "chainflip-localnet" up postgres indexer $additional_docker_compose_up_args -d >>$DEBUG_OUTPUT_DESTINATION 2>&1
   create_webstack_databases
+  step "🗂️ Indexer started"
 }
 
 function generate_bouncer_types() {
-  echo "📐 Updating event schemas ..."
+  step "📐 Updating event schemas ..."
   (cd bouncer && ./commands/generate_event_schemas.ts)
-  echo "📐 Updating chaintypes ..."
+  step "📐 Updating chaintypes ..."
   (cd bouncer && ./commands/generate_chaintypes.ts)
+  step "📐 Bouncer types updated"
 }
 
 build-localnet() {
+  BUILD_STARTED_AT=$SECONDS
   select_nodes
   ensure_no_running_localnet
 
@@ -175,9 +185,9 @@ build-localnet() {
     echo "🚶 Default speed. Default docker images will be used for external chains."
   fi
 
-  echo "🪢 Pulling Docker Images"
+  step "🪢 Pulling Docker Images"
   $DOCKER_COMPOSE_CMD -f localnet/docker-compose.yml -p "chainflip-localnet" pull --quiet >>$DEBUG_OUTPUT_DESTINATION 2>&1
-  echo "🔮 Initializing Network"
+  step "🔮 Initializing Network"
   $DOCKER_COMPOSE_CMD -f localnet/docker-compose.yml -p "chainflip-localnet" up $INIT_CONTAINERS $additional_docker_compose_up_args >>$DEBUG_OUTPUT_DESTINATION 2>&1
 
   tar -xzf $SOLANA_BASE_PATH/solana-ledger.tar.gz -C $SOLANA_BASE_PATH
@@ -186,35 +196,36 @@ build-localnet() {
   # Solana only needs the ledger extracted above, so it starts up alongside the containers.
   ./localnet/init/scripts/start-solana.sh
 
-  echo "🏗 Building network"
+  step "🏗 Building network"
   $DOCKER_COMPOSE_CMD -f localnet/docker-compose.yml -p "chainflip-localnet" up $CORE_CONTAINERS $additional_docker_compose_up_args -d >>$DEBUG_OUTPUT_DESTINATION 2>&1
 
-  echo "🪙 Waiting for Bitcoin node to start"
+  step "🪙 Waiting for Bitcoin node to start"
   check_endpoint_health -s --user flip:flip -H 'Content-Type: text/plain;' --data '{"jsonrpc":"1.0", "id": "1", "method": "getblockchaininfo", "params" : []}' http://localhost:8332 >>$DEBUG_OUTPUT_DESTINATION
 
-  echo "💎 Waiting for ETH node to start"
+  step "💎 Waiting for ETH node to start"
   check_endpoint_health -s -H "Content-Type: application/json" --data '{"jsonrpc":"2.0","method":"net_version","params":[],"id":67}' http://localhost:8545 >>$DEBUG_OUTPUT_DESTINATION
   wscat -c ws://127.0.0.1:8546 -x '{"jsonrpc":"2.0","method":"net_version","params":[],"id":67}' >>$DEBUG_OUTPUT_DESTINATION
 
   # Arbitrum only depends on the ETH node, so it starts up alongside the remaining chains.
-  echo "🦑 Starting Arbitrum nodes"
+  step "🦑 Starting Arbitrum nodes"
   $DOCKER_COMPOSE_CMD -f localnet/docker-compose.yml -p "chainflip-localnet" up $ARB_CONTAINERS $additional_docker_compose_up_args -d >>$DEBUG_OUTPUT_DESTINATION 2>&1
-  echo "🪄 Deploying L2 Contracts"
+  step "🪄 Deploying L2 Contracts"
   $DOCKER_COMPOSE_CMD -f localnet/docker-compose.yml -p "chainflip-localnet" up arb-init $additional_docker_compose_up_args -d >>$DEBUG_OUTPUT_DESTINATION 2>&1
 
-  echo "🌞 Waiting for TRON node to start"
+  step "🌞 Waiting for TRON node to start"
   check_endpoint_health -s -X POST -H "Content-Type: application/json" http://localhost:8090/wallet/getnowblock >>$DEBUG_OUTPUT_DESTINATION
+  step "🌞 Waiting for TRON peer to connect"
   ./localnet/init/scripts/wait-for-tron-peer.sh
 
-  echo "🔶 Waiting for BSC node to start"
+  step "🔶 Waiting for BSC node to start"
   check_endpoint_health -s -H "Content-Type: application/json" --data '{"jsonrpc":"2.0","method":"net_version","params":[],"id":67}' http://localhost:8645 >>$DEBUG_OUTPUT_DESTINATION
   wscat -c ws://127.0.0.1:8645 -x '{"jsonrpc":"2.0","method":"net_version","params":[],"id":67}' >>$DEBUG_OUTPUT_DESTINATION
 
-  echo "🚦 Waiting for polkadot nodes to start"
+  step "🚦 Waiting for polkadot nodes to start"
   REPLY=$(check_endpoint_health -H "Content-Type: application/json" -s -d '{"id":1, "jsonrpc":"2.0", "method": "chain_getBlockHash", "params":[0]}' 'http://localhost:9947') || [ -z $(echo $REPLY | grep -o '\"result\":\"0x[^"]*' | grep -o '0x.*') ]
   DOT_GENESIS_HASH=$(echo $REPLY | grep -o '\"result\":\"0x[^"]*' | grep -o '0x.*')
 
-  echo "☀️ Waiting for Solana node to start"
+  step "☀️ Waiting for Solana node to start"
   check_endpoint_health -s http://localhost:8899 >> $DEBUG_OUTPUT_DESTINATION 2>&1
 
   # This is unset on `destroy()`
@@ -232,7 +243,7 @@ build-localnet() {
   else
       export CHAIN="dev"
   fi
-  echo "Starting $NODE_COUNT node(s) with chainspec: $CHAIN"
+  step "Starting $NODE_COUNT node(s) with chainspec: $CHAIN"
 
   BINARY_ROOT_PATH=$BINARY_ROOT_PATH \
   SELECTED_NODES=$SELECTED_NODES \
@@ -244,12 +255,12 @@ build-localnet() {
   CHAIN=$CHAIN \
   ./$LOCALNET_INIT_DIR/scripts/start-all-nodes.sh
 
-  echo "🚧 Checking health ..."
+  step "🚧 Checking health ..."
 
   RPC_PORT=$INIT_RPC_PORT
   for NODE in $SELECTED_NODES; do
       check_endpoint_health -s -H "Content-Type: application/json" -d '{"id":1, "jsonrpc":"2.0", "method": "chain_getBlock"}' "http://localhost:$RPC_PORT" >>$DEBUG_OUTPUT_DESTINATION
-      echo "💚 $NODE's chainflip-node is running!"
+      step "💚 $NODE's chainflip-node is running!"
       ((RPC_PORT++))
   done
 
@@ -258,11 +269,11 @@ build-localnet() {
     --header 'Content-Type: application/json' \
     --data '{"id":9,"jsonrpc":"2.0","method":"state_call","params":["AuraApi_slot_duration",""]}' | jq -r '.result')"
   if [[ $SLOT_DURATION == 0x7017000000000000 ]]; then
-    echo "🕐 Block time is 6000ms."
+    step "🕐 Block time is 6000ms."
   elif [[ $SLOT_DURATION == 0xe803000000000000 ]]; then
-    echo "🕐 Block time is 1000ms."
+    step "🕐 Block time is 1000ms."
   else
-    echo "🕐 Warning: unrecognized block time: ${SLOT_DURATION} ⚠️"
+    step "🕐 Warning: unrecognized block time: ${SLOT_DURATION} ⚠️"
   fi
 
   NODE_COUNT=$NODE_COUNT \
@@ -272,10 +283,10 @@ build-localnet() {
   SELECTED_NODES=$SELECTED_NODES \
   ./$LOCALNET_INIT_DIR/scripts/start-all-engines.sh
 
-  echo "🕺 Starting Broker API ..."
+  step "🕺 Starting Broker API ..."
   KEYS_DIR=$KEYS_DIR ./$LOCALNET_INIT_DIR/scripts/start-broker-api.sh $BINARY_ROOT_PATH
 
-  echo "🤑 Starting LP API ..."
+  step "🤑 Starting LP API ..."
   KEYS_DIR=$KEYS_DIR ./$LOCALNET_INIT_DIR/scripts/start-lp-api.sh $BINARY_ROOT_PATH
 
   # These only need the State Chain node, so they don't wait for the engines or for each other.
@@ -283,7 +294,7 @@ build-localnet() {
   run_in_background start_indexer
   run_in_background generate_bouncer_types
 
-  echo "Starting engines health check ..."
+  step "Starting engines health check ..."
 
   # Only the genesis node's engine is checked: the other engines serve their health endpoint
   # once their account has the Validator role, which they get when they join (see
@@ -292,16 +303,17 @@ build-localnet() {
       output=$(check_endpoint_health "http://localhost:5555/health")
       echo "🩺 Checking $GENESIS_NODE's chainflip-engine health ..."
       if [[ $output == "RUNNING" ]]; then
-          echo "💚 $GENESIS_NODE's chainflip-engine is running!"
+          step "💚 $GENESIS_NODE's chainflip-engine is running!"
           break
       fi
       sleep 1
   done
   if [[ "$SELECTED_NODES" != "$GENESIS_NODE" ]]; then
-      echo "⏳ ${SELECTED_NODES#"$GENESIS_NODE" } are not validators yet. They join when the bouncer's setup_for_test.sh runs."
+      step "⏳ ${SELECTED_NODES#"$GENESIS_NODE" } are not validators yet. They join when the bouncer's setup_for_test.sh runs."
   fi
 
   wait_for_background_steps
+  step "🏁 Build finished"
 
   print_success
 }
