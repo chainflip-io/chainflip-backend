@@ -1419,12 +1419,29 @@ export interface ChainStorage extends GenericChainStorage {
      * The max bid determines how much of the delegator's balance can be used
      * used by the operator when bidding for an authority slot.
      *
+     * Must only be written via `set_delegation_choice` / `take_delegation_choice`, which keep
+     * [`DelegatorsByOperator`] in sync. Checked in `try_state`.
+     *
      * @param {AccountId32Like} arg
      * @param {Callback<[AccountId32, bigint] | undefined> =} callback
      **/
     delegationChoice: GenericStorageQuery<
       (arg: AccountId32Like) => [AccountId32, bigint] | undefined,
       AccountId32
+    >;
+
+    /**
+     * Reverse index of [`DelegationChoice`]: operator -> delegator, so an operator's delegators
+     * can be found without scanning every delegator on the network.
+     *
+     * Must only be written via `set_delegation_choice` / `take_delegation_choice`.
+     *
+     * @param {[AccountId32Like, AccountId32Like]} arg
+     * @param {Callback<[] | undefined> =} callback
+     **/
+    delegatorsByOperator: GenericStorageQuery<
+      (arg: [AccountId32Like, AccountId32Like]) => [] | undefined,
+      [AccountId32, AccountId32]
     >;
 
     /**
