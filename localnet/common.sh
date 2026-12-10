@@ -80,7 +80,7 @@ function ensure_no_running_localnet() {
   local reasons=()
   mkdir -p $CHAINFLIP_BASE_PATH
 
-  if [[ -n "$($DOCKER_COMPOSE_CMD -f localnet/docker-compose.yml -p "chainflip-localnet" ps -a -q 2>>$DEBUG_OUTPUT_DESTINATION)" ]]; then
+  if [[ -n "$($DOCKER_COMPOSE_CMD -f localnet/docker-compose.yml -p "chainflip-localnet" ps -a -q 2>/dev/null)" ]]; then
     reasons+=("the 'chainflip-localnet' docker compose project has containers")
   fi
   if [[ -n "$(pids_by_binary_name $LOCALNET_BINARIES)" ]]; then
