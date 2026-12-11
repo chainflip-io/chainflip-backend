@@ -11,7 +11,8 @@
 import { runWithTimeoutAndExit } from 'shared/utils';
 import { globalLogger, loggerChild } from 'shared/utils/logger';
 import { newChainflipIO } from 'shared/utils/chainflip_io';
-import { isLocalnetNode, joinNode } from 'shared/join_node';
+import { joinNode } from 'shared/join_node';
+import { isLocalnetNode, localnetJoinOptions } from 'shared/localnet_nodes';
 
 async function main(): Promise<void> {
   const nodes = process.argv.slice(2);
@@ -25,7 +26,7 @@ async function main(): Promise<void> {
       if (!isLocalnetNode(node)) {
         throw new Error(`Unknown localnet node: ${node}`);
       }
-      return (subcf) => joinNode(subcf, node);
+      return (subcf) => joinNode(subcf, localnetJoinOptions(node));
     }),
   );
 }

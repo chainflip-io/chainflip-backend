@@ -1,5 +1,4 @@
 import { readFileSync } from 'fs';
-import path from 'path';
 import { createStateChainKeypair, sleep, waitForNodeHealthy } from 'shared/utils';
 import { fundFlip } from 'shared/fund_flip';
 import { getChainflipApi } from 'shared/utils/substrate';
@@ -7,32 +6,26 @@ import { ChainflipIO } from 'shared/utils/chainflip_io';
 import { accountRolesAccountRoleRegisteredEvent } from 'generated/events/accountRoles/accountRoleRegistered';
 import { validatorStartedBiddingEvent } from 'generated/events/validator/startedBidding';
 
-// Every per-node resource is derived from the node's index: `localnet/init/scripts` allocate the
-// same ports in the same order.
-const LOCALNET_NODES = ['bashful', 'doc', 'dopey'] as const;
-export type LocalnetNode = (typeof LOCALNET_NODES)[number];
+export type JoinNodeOptions = {
+  /** Only used to label logs and errors. */
+  name: string;
+  /** File holding the hex seed of the node's State Chain account. */
+  signingKeyFile: string;
+  /** The joining node's own RPC: session keys have to be generated in its keystore. */
+  nodeRpcUrl: string;
+  engineHealthUrl: string;
+  fundingAmountFlip?: string;
+  engineReadyTimeoutSeconds?: number;
+};
 
-const BASE_RPC_PORT = 9944;
-const BASE_ENGINE_HEALTH_PORT = 5555;
-const KEYS_DIR = path.join(import.meta.dirname, '..', '..', 'localnet', 'init', 'keys');
-
-// Matches the genesis authority's funding, so that joining doesn't lower the bond.
-const FUNDING_AMOUNT_FLIP = '5000';
+// Matches the funding of a localnet's genesis authority, so that joining doesn't lower the bond.
+const DEFAULT_FUNDING_AMOUNT_FLIP = '5000';
 // The engine submits its first heartbeat a minute after its account gets the Validator role.
-const ENGINE_READY_TIMEOUT_SECONDS = 240;
-
-/** The nodes of a localnet of `nodeCount` nodes that aren't genesis authorities. */
-export function nodesToJoin(nodeCount: number): LocalnetNode[] {
-  return LOCALNET_NODES.slice(1, nodeCount);
-}
-
-export function isLocalnetNode(name: string): name is LocalnetNode {
-  return (LOCALNET_NODES as readonly string[]).includes(name);
-}
+const DEFAULT_ENGINE_READY_TIMEOUT_SECONDS = 240;
 
 /** Generates session keys in the node's own keystore, with a proof that `owner` holds them. */
-async function generateSessionKeys(rpcPort: number, owner: Uint8Array) {
-  const response = await fetch(`http://localhost:${rpcPort}`, {
+async function generateSessionKeys(nodeRpcUrl: string, owner: Uint8Array) {
+  const response = await fetch(nodeRpcUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -63,9 +56,9 @@ async function generateSessionKeys(rpcPort: number, owner: Uint8Array) {
   };
 }
 
-async function engineIsRunning(healthPort: number): Promise<boolean> {
+async function engineIsRunning(engineHealthUrl: string): Promise<boolean> {
   try {
-    const response = await fetch(`http://localhost:${healthPort}/health`);
+    const response = await fetch(engineHealthUrl);
     return (await response.text()).trim() === 'RUNNING';
   } catch {
     return false;
@@ -73,29 +66,35 @@ async function engineIsRunning(healthPort: number): Promise<boolean> {
 }
 
 /**
- * Takes a running localnet node and engine that are not part of the network yet, and makes the
- * node's account a validator that qualifies for the next auction.
+ * Takes a running node and engine that are not part of the network yet, and makes the node's
+ * account a validator that qualifies for the next auction.
  *
  * Everything the auction checks is in place when this returns: funds, the Validator role, session
  * keys, and (submitted by the node's engine) a peer id, a CFE version and a heartbeat.
  * Steps that are already done are skipped, so it can be re-run.
  */
-export async function joinNode<A = []>(parentCf: ChainflipIO<A>, node: LocalnetNode) {
-  const index = LOCALNET_NODES.indexOf(node);
-  const rpcPort = BASE_RPC_PORT + index;
-  const healthPort = BASE_ENGINE_HEALTH_PORT + index;
+export async function joinNode<A = []>(parentCf: ChainflipIO<A>, options: JoinNodeOptions) {
+  const {
+    name,
+    signingKeyFile,
+    nodeRpcUrl,
+    engineHealthUrl,
+    fundingAmountFlip = DEFAULT_FUNDING_AMOUNT_FLIP,
+    engineReadyTimeoutSeconds = DEFAULT_ENGINE_READY_TIMEOUT_SECONDS,
+  } = options;
 
-  const seed = readFileSync(path.join(KEYS_DIR, node, 'signing_key_file'), 'utf8').trim();
+  const seed = readFileSync(signingKeyFile, 'utf8').trim();
   const keypair = createStateChainKeypair(`0x${seed}`);
   const { address } = keypair;
-  const cf = parentCf.withChildLogger(node).with({ account: { name: node, keypair } });
+  const cf = parentCf.withChildLogger(name).with({ account: { name, keypair } });
 
-  await waitForNodeHealthy(cf.logger, true, 'http://localhost', rpcPort);
+  const rpc = new URL(nodeRpcUrl);
+  await waitForNodeHealthy(cf.logger, true, `${rpc.protocol}//${rpc.hostname}`, Number(rpc.port));
   await using chainflip = await getChainflipApi();
 
   if ((await chainflip.query.flip.account(address)).balance === 0n) {
-    cf.info(`Funding ${address} with ${FUNDING_AMOUNT_FLIP} FLIP`);
-    await fundFlip(cf, address, FUNDING_AMOUNT_FLIP);
+    cf.info(`Funding ${address} with ${fundingAmountFlip} FLIP`);
+    await fundFlip(cf, address, fundingAmountFlip);
   }
 
   const role = await chainflip.query.accountRoles.accountRoles(address);
@@ -113,7 +112,7 @@ export async function joinNode<A = []>(parentCf: ChainflipIO<A>, node: LocalnetN
 
   if ((await chainflip.query.session.nextKeys(address)) === undefined) {
     cf.info('Setting session keys');
-    const { keys, proof } = await generateSessionKeys(rpcPort, keypair.publicKey);
+    const { keys, proof } = await generateSessionKeys(nodeRpcUrl, keypair.publicKey);
     await cf.submitExtrinsic({ extrinsic: (api) => api.tx.validator.setKeys(keys, proof) });
   }
 
@@ -125,16 +124,16 @@ export async function joinNode<A = []>(parentCf: ChainflipIO<A>, node: LocalnetN
       chainflip.query.reputation.lastHeartbeat(address),
     ]);
     return (
-      (await engineIsRunning(healthPort)) &&
+      (await engineIsRunning(engineHealthUrl)) &&
       peerId !== undefined &&
       cfeVersion.major + cfeVersion.minor + cfeVersion.patch > 0 &&
       lastHeartbeat !== undefined
     );
   };
   for (let waited = 0; !(await engineIsReady()); waited += 3) {
-    if (waited >= ENGINE_READY_TIMEOUT_SECONDS) {
+    if (waited >= engineReadyTimeoutSeconds) {
       throw new Error(
-        `${node}'s engine was not ready after ${ENGINE_READY_TIMEOUT_SECONDS}s. Check /tmp/chainflip/${node}/chainflip-engine.*log`,
+        `${name}'s engine (${engineHealthUrl}) was not ready after ${engineReadyTimeoutSeconds}s. Check its log.`,
       );
     }
     await sleep(3000);
@@ -148,5 +147,5 @@ export async function joinNode<A = []>(parentCf: ChainflipIO<A>, node: LocalnetN
     });
   }
 
-  cf.info(`${node} (${address}) is ready for the next auction`);
+  cf.info(`${name} (${address}) is ready for the next auction`);
 }

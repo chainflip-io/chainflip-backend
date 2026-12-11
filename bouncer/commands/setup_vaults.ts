@@ -51,7 +51,8 @@ import { validatorRotationAbortedEvent } from 'generated/events/validator/rotati
 import { environmentBitcoinBlockNumberSetForVaultEvent } from 'generated/events/environment/bitcoinBlockNumberSetForVault';
 import { environmentSolanaInitializedEvent } from 'generated/events/environment/solanaInitialized';
 import { submitHubExtrinsic } from 'shared/send_hubasset';
-import { joinNode, nodesToJoin } from 'shared/join_node';
+import { joinNode } from 'shared/join_node';
+import { localnetJoinOptions, nodesToJoin } from 'shared/localnet_nodes';
 
 async function rotateAndFund(api: DisposableApiPromise, vault: AddressOrPair, key: AddressOrPair) {
   const { promise, resolve } = deferredPromise<void>();
@@ -150,7 +151,7 @@ async function main(): Promise<void> {
     initializeTronChain(cf.logger),
     initializeAssethubChain(cf.logger),
     initializeBscChain(cf.logger),
-    cf.all(joiningNodes.map((node) => (subcf) => joinNode(subcf, node))),
+    cf.all(joiningNodes.map((node) => (subcf) => joinNode(subcf, localnetJoinOptions(node)))),
   ]);
 
   // Step 2
