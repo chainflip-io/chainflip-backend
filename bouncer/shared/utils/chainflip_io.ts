@@ -381,6 +381,11 @@ export class ChainflipIO<Requirements> {
   async all<T extends readonly ((cf: ChainflipIO<Requirements>) => unknown)[] | []>(
     values: T,
   ): Promise<{ -readonly [P in keyof T]: Awaited<ReturnType<T[P]>> }> {
+    // With no tasks there is no block height to take over from them.
+    if (values.length === 0) {
+      return [] as { -readonly [P in keyof T]: Awaited<ReturnType<T[P]>> };
+    }
+
     return this.runExclusively('all', async () => {
       this.info(`Starting tasks ${values.map((_, index) => index)}`);
 
