@@ -198,6 +198,7 @@ mod tests {
 			"https://mainnet.infura.io/v3/<YOUR_API_KEY>".into(),
 			1u64,
 			"Ethereum",
+			crate::constants::ETH_SENT_TRANSACTION_CHECK_INTERVAL,
 		)
 		.unwrap()
 		.await;
@@ -207,6 +208,7 @@ mod tests {
 			"https://arbitrum-mainnet.infura.io/v3/<YOUR_API_KEY>".into(),
 			42161u64,
 			"Arbitrum",
+			crate::constants::ARB_SENT_TRANSACTION_CHECK_INTERVAL,
 		)
 		.unwrap()
 		.await;
@@ -248,6 +250,7 @@ mod tests {
 			"https://sepolia.infura.io/v3/<YOUR_API_KEY>".into(),
 			11155111u64,
 			"Ethereum",
+			crate::constants::ETH_SENT_TRANSACTION_CHECK_INTERVAL,
 		)
 		.unwrap()
 		.await;
@@ -279,6 +282,7 @@ mod tests {
 			// "http://127.0.0.1:8545".into(), // Hardhat node ("npx hardhat node")
 			// 31337u64,                       // Hardhat node ("npx hardhat node")
 			"Ethereum",
+			crate::constants::ETH_SENT_TRANSACTION_CHECK_INTERVAL,
 		)
 		.unwrap()
 		.await;
@@ -308,6 +312,7 @@ mod tests {
 			"http://localhost:8547".into(),
 			412346u64,
 			"Arbitrum",
+			crate::constants::ARB_SENT_TRANSACTION_CHECK_INTERVAL,
 		)
 		.unwrap()
 		.await;

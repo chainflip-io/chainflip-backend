@@ -275,6 +275,7 @@ async fn run_main(
 						"eth_rpc",
 						"Ethereum",
 						cf_chains::Ethereum::WITNESS_PERIOD,
+						constants::ETH_SENT_TRANSACTION_CHECK_INTERVAL,
 					)?,
 				)
 			};
@@ -297,6 +298,7 @@ async fn run_main(
 						"arb_rpc",
 						"Arbitrum",
 						cf_chains::Arbitrum::WITNESS_PERIOD,
+						constants::ARB_SENT_TRANSACTION_CHECK_INTERVAL,
 					)?,
 				)
 			};
@@ -389,6 +391,7 @@ async fn run_main(
 						"bsc_rpc",
 						"Bsc",
 						cf_chains::Bsc::WITNESS_PERIOD,
+						constants::BSC_SENT_TRANSACTION_CHECK_INTERVAL,
 					)?,
 				)
 			};

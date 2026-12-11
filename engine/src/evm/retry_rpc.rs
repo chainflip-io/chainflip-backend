@@ -124,12 +124,14 @@ impl EvmRetryRpcClient<EvmRpcSigningClient> {
 		evm_rpc_client_name: &'static str,
 		chain_name: &'static str,
 		witness_period: u64,
+		sent_transaction_check_interval: Duration,
 	) -> Result<Self> {
 		let rpc_client = EvmRpcSigningClient::new(
 			private_key_file.clone(),
 			nodes.primary.http_endpoint.clone(),
 			expected_chain_id.as_u64(),
 			chain_name,
+			sent_transaction_check_interval,
 		)?;
 
 		let backup_rpc_client = nodes
@@ -141,6 +143,7 @@ impl EvmRetryRpcClient<EvmRpcSigningClient> {
 					ep.http_endpoint.clone(),
 					expected_chain_id.as_u64(),
 					chain_name,
+					sent_transaction_check_interval,
 				)
 			})
 			.transpose()?;
@@ -531,47 +534,30 @@ impl<Rpc: EvmSigningRpcApi> EvmRetrySigningRpcApi for EvmRetryRpcClient<Rpc> {
 							.context("Failed to estimate gas")?;
 
 						let gas = match tx.gas_limit {
-								Some(gas_limit) =>
-									if estimated_gas > gas_limit {
-										return Err(anyhow::anyhow!(
-											"Estimated gas ({}) is greater than the gas limit ({})",
-											estimated_gas,
-											gas_limit
-										))
-									} else {
+							Some(gas_limit) =>
+								if estimated_gas > gas_limit {
+									return Err(anyhow::anyhow!(
+										"Estimated gas ({}) is greater than the gas limit ({})",
+										estimated_gas,
 										gas_limit
-									},
-								None => {
-									// increase the estimate by 33% for normal transactions
-									estimated_gas.saturating_mul(U256::from(4u64)) / 3u64
+									))
+								} else {
+									gas_limit
 								},
-							};
+							None => {
+								// increase the estimate by 33% for normal transactions
+								estimated_gas.saturating_mul(U256::from(4u64)) / 3u64
+							},
+						};
 						transaction_request.gas = Some(
 							gas.try_into()
 								.map_err(|_| anyhow::anyhow!("Gas limit {gas} overflows u64"))?,
 						);
 
-						let tx_hash = client
+						client
 							.send_transaction(transaction_request)
 							.await
-							.context(format!("Failed to send {} transaction", s))?;
-
-						let confirmation_client = client.clone();
-						let chain = s.clone();
-						tokio::spawn(async move {
-							for i in 1..=3 {
-								// 12s ethereum block time
-								tokio::time::sleep(Duration::from_millis(12_000)).await;
-								if let Err(err) = confirmation_client.get_transaction(tx_hash).await {
-									tracing::warn!(
-										"Sent {chain} transaction {tx_hash:#x} but could not verify it in the mempool/chain after 12s (attempt {i}/3): {err:?}"
-									);
-									break;
-								}
-							}
-						});
-
-						Ok(tx_hash)
+							.context(format!("Failed to send {} transaction", s))
 					})
 				}),
 				MAX_BROADCAST_RETRIES,
@@ -723,6 +709,7 @@ mod tests {
 					"eth_rpc",
 					"Ethereum",
 					Ethereum::WITNESS_PERIOD,
+					crate::constants::ETH_SENT_TRANSACTION_CHECK_INTERVAL,
 				)
 				.unwrap();
 
