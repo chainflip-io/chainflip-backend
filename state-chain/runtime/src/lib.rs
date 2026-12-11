@@ -559,13 +559,8 @@ pub type MigrationsForV2_3 = (
 	ScheduleRejectionsByBlock,
 	migrations::assethub_elections::AssethubElectionsInit,
 	migrations::assethub_elections::ResetAssethubElections,
-	migrations::bsc_integration::BscElectionsInit,
-	migrations::bsc_integration::BscIngressEgressInit,
-	migrations::bsc_integration::BscChainstate,
-	migrations::bsc_integration::BscBroadcasterInit,
 	migrations::broker_withdrawal_addresses_to_asset_balances::Migration,
 	migrations::refund_addresses_to_asset_balances::Migration,
-	migrations::bsc_witness_safety_margin::BscWitnessSafetyMargin,
 );
 
 #[cfg(test)]
