@@ -2073,6 +2073,40 @@ fn should_expire_all_previous_epochs() {
 	});
 }
 
+#[test]
+fn postponed_epoch_expiry_does_not_skip_epochs() {
+	new_test_ext().execute_with(|| {
+		const BOND: u128 = 100;
+		let initial_last_expired = LastExpiredEpoch::<Test>::get();
+		ValidatorPallet::transition_to_next_epoch(vec![1, 2, 3, 4], BOND);
+		let larger_epoch = ValidatorPallet::current_epoch();
+		ValidatorPallet::transition_to_next_epoch(vec![1], BOND);
+		let smaller_epoch = ValidatorPallet::current_epoch();
+		ValidatorPallet::transition_to_next_epoch(vec![1], BOND);
+
+		// Enough weight for the smaller epoch, but not for the larger one before it.
+		let weight = <() as WeightInfo>::expire_epoch(1);
+		assert!(!weight.all_gte(<() as WeightInfo>::expire_epoch(4)));
+		ValidatorPallet::expire_epochs_up_to(smaller_epoch, weight);
+
+		assert_eq!(LastExpiredEpoch::<Test>::get(), initial_last_expired);
+		assert!(HistoricalAuthorities::<Test>::contains_key(larger_epoch));
+		assert!(HistoricalAuthorities::<Test>::contains_key(smaller_epoch));
+	});
+}
+
+#[test]
+#[should_panic(expected = "Attempted to expire epoch")]
+fn expiring_the_current_epoch_is_refused() {
+	new_test_ext().execute_with(|| {
+		ValidatorPallet::transition_to_next_epoch(vec![1], 100);
+		ValidatorPallet::expire_epochs_up_to(
+			ValidatorPallet::current_epoch(),
+			Weight::from_all(u64::MAX),
+		);
+	});
+}
+
 #[cfg(test)]
 mod operator {
 	use cf_test_utilities::assert_has_event;
