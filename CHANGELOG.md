@@ -4,9 +4,16 @@ All notable changes included in each Chainflip release will be documented in thi
 
 ## [2.3.10] - 2026-11-25
 
+### Features
+
+- Admit only current and incoming authorities to the engine's p2p network, and connect to peers only when needed. Engines wait one block before sending their first keygen or handover message, so other engines have admitted the rotation candidates by then
+
 ### Fixes
 
 - Ignore a ZMTP PING without the mandatory TTL in the engine's bundled libzmq
+- Handle the carry when rounding up an all-ones mantissa in limit order calculations, which overflowed
+- Update the Perseverance bootnodes after the validator migration
+- Cargo audit: bump yamux, serde_json, snow and url, and build curve25519-dalek with its serial backend on x86_64
 
 ### Chores
 
