@@ -14,13 +14,19 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-use super::{monitor::MonitorEvent, ConnectionState, P2PContext, PeerInfo, PeerUpdate};
-use crate::{
-	core::{ACTIVITY_CHECK_INTERVAL, MAX_INACTIVITY_THRESHOLD},
-	fair_channel::{fair_channel, FairReceiver},
-	OutgoingMultisigStageMessages, P2PKey,
+use super::{
+	monitor::MonitorEvent, ConnectionState, P2PContext, PeerChange, PeerInfo, ZmqPeerInfo,
+	ACTIVITY_CHECK_INTERVAL, MAX_INACTIVITY_THRESHOLD,
 };
-use cf_primitives::AccountId;
+use crate::{
+	fair_channel::{
+		fair_channel,
+		testing::{expect_recv_with_timeout, recv_with_custom_timeout},
+		FairReceiver,
+	},
+	message::AccountId,
+	OutgoingMessage, P2PKey, INCOMING_MESSAGE_PER_PEER_LIMIT,
+};
 use cf_utilities::Port;
 use sp_core::ed25519::Public;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
@@ -30,7 +36,7 @@ fn create_node_info(id: AccountId, node_key: &ed25519_dalek::SigningKey, port: P
 	use std::net::Ipv4Addr;
 	let ip = "0.0.0.0".parse::<Ipv4Addr>().unwrap().to_ipv6_mapped();
 	let pubkey = Public::from(node_key.verifying_key().to_bytes());
-	PeerInfo::new(id, pubkey, ip, port)
+	PeerInfo::new(id, pubkey, ip, port).unwrap()
 }
 
 use std::time::Duration;
@@ -42,17 +48,9 @@ const MAX_CONNECTION_DELAY: Duration = Duration::from_millis(1000);
 
 struct Node {
 	account_id: AccountId,
-	msg_sender: UnboundedSender<OutgoingMultisigStageMessages>,
-	peer_update_sender: UnboundedSender<PeerUpdate>,
+	msg_sender: UnboundedSender<OutgoingMessage>,
+	peer_change_sender: UnboundedSender<PeerChange>,
 	msg_receiver: FairReceiver<AccountId, Vec<u8>>,
-}
-
-/// Receive the next message from a node's incoming channel, or `None` on timeout.
-async fn recv_from_node(
-	receiver: &mut FairReceiver<AccountId, Vec<u8>>,
-	timeout: Duration,
-) -> Option<(AccountId, Vec<u8>)> {
-	tokio::time::timeout(timeout, receiver.recv()).await.ok().flatten()
 }
 
 fn spawn_node(
@@ -64,22 +62,25 @@ fn spawn_node(
 	let account_id = AccountId::new([idx as u8 + 1; 32]);
 
 	let (incoming_message_sender, incoming_message_receiver) =
-		fair_channel(super::INCOMING_MESSAGE_PER_PEER_LIMIT);
+		fair_channel(INCOMING_MESSAGE_PER_PEER_LIMIT);
 
 	let (outgoing_message_sender, outgoing_message_receiver) =
 		tokio::sync::mpsc::unbounded_channel();
 
-	let (peer_update_sender, peer_update_receiver) = tokio::sync::mpsc::unbounded_channel();
+	let (peer_change_sender, peer_change_receiver) = tokio::sync::mpsc::unbounded_channel();
 
 	tokio::spawn({
 		super::start(
 			P2PKey::new(key.as_bytes()),
 			our_peer_info.port,
-			peer_infos.to_vec(),
-			account_id.clone(),
+			peer_infos
+				.iter()
+				.filter(|peer_info| peer_info.account_id != our_peer_info.account_id)
+				.cloned()
+				.collect(),
 			incoming_message_sender,
 			outgoing_message_receiver,
-			peer_update_receiver,
+			peer_change_receiver,
 		)
 		.instrument(info_span!("node", idx = idx))
 	});
@@ -87,7 +88,7 @@ fn spawn_node(
 	Node {
 		account_id,
 		msg_sender: outgoing_message_sender,
-		peer_update_sender,
+		peer_change_sender,
 		msg_receiver: incoming_message_receiver,
 	}
 }
@@ -112,31 +113,31 @@ async fn connect_two_nodes() {
 
 	// Node 1 knows about node 2 from the startup
 	let node1 = spawn_node(&node_key1, 0, pi1.clone(), &[pi1.clone(), pi2.clone()]);
-	// ----------------------------------------------------------------
-	// At this point node 1 may already attempt to connect to node 2,
-	// but fail due to node 2 possibly being offline. The reconnection
-	// in this case will be automatically handled by ZMQ and we are not
-	// testing it explicitly here.
-	// ----------------------------------------------------------------
 
 	// Node 2 only knows about itself from the startup
 	let mut node2 = spawn_node(&node_key2, 1, pi2.clone(), std::slice::from_ref(&pi2));
 
 	// ----------------------------------------------------------------
-	// Node 2 should start around this time, and receive a connection
-	// request from node 1, which it will reject due to node 1 not being
-	// on its allow list. ZMQ won't automatically reconnect node 1 in this
-	// case, but we have custom logic to handle this case as this test
-	// demonstrates.
+	// Node 1 connects to node 2 when it first has a message for it. Node
+	// 2 rejects the connection due to node 1 not being on its allow list.
+	// ZMQ won't automatically reconnect node 1 in this case, but we have
+	// custom logic to handle this case as this test demonstrates.
 	// ----------------------------------------------------------------
+	tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+	node1
+		.msg_sender
+		.send(OutgoingMessage::Private {
+			messages: vec![(pi2.account_id.clone(), b"rejected".to_vec())],
+		})
+		.unwrap();
 
-	let peer_sender = node2.peer_update_sender.clone();
+	let peer_sender = node2.peer_change_sender.clone();
 
 	// After some delay, node 2 receives info about node 1 and will
 	// then allow connection from that node.
 	// TODO: make this test more robust by not relying on `sleep`
-	tokio::time::sleep(std::time::Duration::from_secs(2)).await;
-	peer_sender.send(PeerUpdate::Registered(pi1.clone())).unwrap();
+	tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+	peer_sender.send(PeerChange::Admit(pi1.clone())).unwrap();
 
 	// Normally ZMQ allows sending messages before the connection
 	// is established, but this isn't the case if we handle reconnection
@@ -148,26 +149,22 @@ async fn connect_two_nodes() {
 	tokio::time::sleep(std::time::Duration::from_secs(2)).await;
 	node1
 		.msg_sender
-		.send(OutgoingMultisigStageMessages::Private(vec![(
-			pi2.account_id.clone(),
-			b"test".to_vec(),
-		)]))
+		.send(OutgoingMessage::Private {
+			messages: vec![(pi2.account_id.clone(), b"test".to_vec())],
+		})
 		.unwrap();
 
-	recv_from_node(&mut node2.msg_receiver, MAX_CONNECTION_DELAY)
-		.await
-		.expect("timed out waiting for message");
+	let _ = expect_recv_with_timeout(&mut node2.msg_receiver).await;
 }
 
 async fn send_and_receive_message(from: &Node, to: &mut Node) -> Option<(AccountId, Vec<u8>)> {
 	from.msg_sender
-		.send(OutgoingMultisigStageMessages::Private(vec![(
-			to.account_id.clone(),
-			b"test".to_vec(),
-		)]))
+		.send(OutgoingMessage::Private {
+			messages: vec![(to.account_id.clone(), b"test".to_vec())],
+		})
 		.unwrap();
 
-	recv_from_node(&mut to.msg_receiver, MAX_CONNECTION_DELAY).await
+	recv_with_custom_timeout(&mut to.msg_receiver, MAX_CONNECTION_DELAY).await
 }
 
 #[tokio::test]
@@ -201,7 +198,7 @@ async fn can_connect_after_pubkey_change() {
 	let mut node2b = spawn_node(&node_key2b, 1, pi2.clone(), &[pi1.clone(), pi2.clone()]);
 
 	// Node 1 learn about Node 2's new key:
-	node1.peer_update_sender.send(PeerUpdate::Registered(pi2.clone())).unwrap();
+	node1.peer_change_sender.send(PeerChange::Admit(pi2.clone())).unwrap();
 
 	// Wait for Node 1 to connect (this shouldn't take long since
 	// Node 2 is already up and we should succeed on first try)
@@ -237,18 +234,42 @@ async fn stale_connections() {
 	send_and_receive_message(&node2, &mut node1).await.unwrap();
 }
 
+/// A deregistered peer is cut off straight away: libzmq keeps its inbound pipe open, but its
+/// messages are dropped.
+#[tokio::test]
+async fn deregistered_peer_is_cut_off() {
+	let node_key1 = create_keypair();
+	let node_key2 = create_keypair();
+
+	let pi1 = create_node_info(AccountId::new([1; 32]), &node_key1, 8098);
+	let pi2 = create_node_info(AccountId::new([2; 32]), &node_key2, 8099);
+
+	let mut node1 = spawn_node(&node_key1, 0, pi1.clone(), &[pi1.clone(), pi2.clone()]);
+	let mut node2 = spawn_node(&node_key2, 1, pi2.clone(), &[pi1.clone(), pi2.clone()]);
+
+	tokio::time::sleep(Duration::from_millis(500)).await;
+	send_and_receive_message(&node2, &mut node1).await.unwrap();
+	send_and_receive_message(&node1, &mut node2).await.unwrap();
+
+	node1
+		.peer_change_sender
+		.send(PeerChange::Evict(pi2.account_id.clone()))
+		.unwrap();
+	tokio::time::sleep(Duration::from_millis(100)).await;
+
+	assert!(send_and_receive_message(&node2, &mut node1).await.is_none());
+	assert!(send_and_receive_message(&node1, &mut node2).await.is_none());
+}
+
 /// Build a context without running the control loop, so that the control-loop
 /// event handlers can be driven deterministically. The receivers are returned
 /// only so that the caller can keep them alive for the duration of the test.
-fn create_context(
-	our_account_id: AccountId,
-) -> (P2PContext, UnboundedReceiver<MonitorEvent>, UnboundedReceiver<AccountId>) {
+fn create_context() -> (P2PContext, UnboundedReceiver<MonitorEvent>, UnboundedReceiver<AccountId>) {
 	let (incoming_message_sender, _incoming_message_receiver) =
-		fair_channel(super::INCOMING_MESSAGE_PER_PEER_LIMIT);
+		fair_channel(INCOMING_MESSAGE_PER_PEER_LIMIT);
 
 	P2PContext::spawn(
 		P2PKey::new(create_keypair().as_bytes()).encryption_key,
-		our_account_id,
 		incoming_message_sender,
 	)
 }
@@ -260,23 +281,47 @@ fn connection_state<'a>(
 	context.active_connections.get(account_id).map(|peer| &peer.state)
 }
 
-/// A reconnect timer that fires after the peer has been re-registered (and thus
-/// freshly connected) must not remove the peer from `active_connections`.
+/// Admitted peers are only dialled once we have a message for them, and updating a peer's info
+/// drops the existing connection until the next message.
 #[tokio::test]
-async fn reconnect_timer_keeps_reconnected_peer() {
-	let (mut context, _monitor_events, _reconnects) = create_context(AccountId::new([1; 32]));
-	let peer = create_node_info(AccountId::new([2; 32]), &create_keypair(), 8096);
+async fn peers_are_dialled_on_first_message() {
+	let (mut context, _monitor_events, _reconnects) = create_context();
+	let peer =
+		ZmqPeerInfo::from(create_node_info(AccountId::new([2; 32]), &create_keypair(), 8100));
 	let peer_id = peer.account_id.clone();
 
-	context.add_or_update_peer(peer.clone());
+	context.admit_peer(peer.clone());
+	assert!(matches!(connection_state(&context, &peer_id), Some(ConnectionState::Stale)));
+
+	context.send_message(peer_id.clone(), b"test".to_vec());
+	assert!(matches!(connection_state(&context, &peer_id), Some(ConnectionState::Connected(_))));
+
+	// A connected peer whose info is updated has already admitted us, so it is redialled
+	// straight away:
+	context.admit_peer(peer);
+	assert!(matches!(connection_state(&context, &peer_id), Some(ConnectionState::Connected(_))));
+}
+
+/// A reconnect timer that fires after the peer's info has been updated (and thus
+/// possibly connected again) must not remove the peer from `active_connections`.
+#[tokio::test]
+async fn reconnect_timer_keeps_reconnected_peer() {
+	let (mut context, _monitor_events, _reconnects) = create_context();
+	let peer =
+		ZmqPeerInfo::from(create_node_info(AccountId::new([2; 32]), &create_keypair(), 8096));
+	let peer_id = peer.account_id.clone();
+
+	context.admit_peer(peer.clone());
 	context.handle_monitor_event(MonitorEvent::ConnectionFailure(peer_id.clone()));
 	assert!(matches!(
 		connection_state(&context, &peer_id),
 		Some(ConnectionState::ReconnectionScheduled)
 	));
 
-	// Peer info update arrives while the reconnect timer is pending:
-	context.add_or_update_peer(peer);
+	// Peer info update arrives while the reconnect timer is pending, and a message for the peer
+	// connects to it again:
+	context.admit_peer(peer);
+	context.send_message(peer_id.clone(), b"test".to_vec());
 	assert!(matches!(connection_state(&context, &peer_id), Some(ConnectionState::Connected(_))));
 
 	// The (now redundant) timer fires:
@@ -288,11 +333,12 @@ async fn reconnect_timer_keeps_reconnected_peer() {
 /// remove the peer from `active_connections`.
 #[tokio::test(start_paused = true)]
 async fn reconnect_timer_keeps_stale_peer() {
-	let (mut context, _monitor_events, _reconnects) = create_context(AccountId::new([1; 32]));
-	let peer = create_node_info(AccountId::new([2; 32]), &create_keypair(), 8097);
+	let (mut context, _monitor_events, _reconnects) = create_context();
+	let peer =
+		ZmqPeerInfo::from(create_node_info(AccountId::new([2; 32]), &create_keypair(), 8097));
 	let peer_id = peer.account_id.clone();
 
-	context.add_or_update_peer(peer);
+	context.admit_peer(peer);
 	context.handle_monitor_event(MonitorEvent::ConnectionFailure(peer_id.clone()));
 
 	// Connection becomes stale while the reconnect timer is pending:

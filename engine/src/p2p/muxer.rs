@@ -14,19 +14,55 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-use anyhow::{anyhow, Result};
-use cf_chains::{btc::BitcoinCrypto, dot::PolkadotCrypto, evm::EvmCrypto, sol::SolanaCrypto};
-use cf_primitives::AccountId;
-use futures::Future;
-use tokio::sync::mpsc::{Sender, UnboundedReceiver, UnboundedSender};
+//! Routes multisig ceremony messages between each chain's ceremony manager and the transport,
+//! which carries opaque bytes. Every message on the wire starts with multisig's protocol version
+//! and the chain's tag.
 
-use crate::fair_channel::{fair_channel, FairReceiver, FairSender};
+use std::marker::PhantomData;
+
+use anyhow::{anyhow, Result};
+use cf_chains::{
+	btc::BitcoinCrypto, dot::PolkadotCrypto, evm::EvmCrypto, sol::SolanaCrypto, ChainCrypto,
+};
+use cf_primitives::AccountId;
+use engine_p2p::{
+	fair_channel::{fair_channel, FairReceiver, FairSender, Weight},
+	OutgoingMessage,
+};
+use futures::Future;
+use tokio::sync::mpsc::{Receiver, Sender, UnboundedReceiver, UnboundedSender};
 use tracing::{info_span, trace, Instrument};
 
-use crate::{MultisigMessageReceiver, MultisigMessageSender, OutgoingMultisigStageMessages};
 use cf_utilities::metrics::P2P_BAD_MSG;
-pub use multisig::p2p::{ProtocolVersion, VersionedCeremonyMessage, CURRENT_PROTOCOL_VERSION};
-use multisig::ChainTag;
+use multisig::{
+	p2p::{
+		OutgoingMultisigStageMessages, ProtocolVersion, VersionedCeremonyMessage,
+		CURRENT_PROTOCOL_VERSION,
+	},
+	ChainTag,
+};
+
+pub struct MultisigMessageSender<C: ChainCrypto>(
+	pub UnboundedSender<OutgoingMultisigStageMessages>,
+	PhantomData<C>,
+);
+
+impl<C: ChainCrypto> MultisigMessageSender<C> {
+	pub fn new(sender: UnboundedSender<OutgoingMultisigStageMessages>) -> Self {
+		MultisigMessageSender(sender, PhantomData)
+	}
+}
+
+pub struct MultisigMessageReceiver<C: ChainCrypto>(
+	pub Receiver<(AccountId, VersionedCeremonyMessage)>,
+	PhantomData<C>,
+);
+
+impl<C: ChainCrypto> MultisigMessageReceiver<C> {
+	pub fn new(receiver: Receiver<(AccountId, VersionedCeremonyMessage)>) -> Self {
+		MultisigMessageReceiver(receiver, PhantomData)
+	}
+}
 
 /// Per-peer in-flight limit for ceremony messages awaiting processing by a
 /// ceremony manager. This is the receive-path stage with the slowest consumer,
@@ -50,14 +86,14 @@ const FORWARDER_BUFFER_SIZE: usize = 4;
 
 pub struct P2PMuxer {
 	all_incoming_receiver: FairReceiver<AccountId, Vec<u8>>,
-	all_outgoing_sender: UnboundedSender<OutgoingMultisigStageMessages>,
-	eth_incoming_sender: FairSender<AccountId, VersionedCeremonyMessage>,
+	all_outgoing_sender: UnboundedSender<OutgoingMessage>,
+	eth_incoming_sender: FairSender<AccountId, QueuedMessage>,
 	eth_outgoing_receiver: UnboundedReceiver<OutgoingMultisigStageMessages>,
-	dot_incoming_sender: FairSender<AccountId, VersionedCeremonyMessage>,
+	dot_incoming_sender: FairSender<AccountId, QueuedMessage>,
 	dot_outgoing_receiver: UnboundedReceiver<OutgoingMultisigStageMessages>,
-	btc_incoming_sender: FairSender<AccountId, VersionedCeremonyMessage>,
+	btc_incoming_sender: FairSender<AccountId, QueuedMessage>,
 	btc_outgoing_receiver: UnboundedReceiver<OutgoingMultisigStageMessages>,
-	sol_incoming_sender: FairSender<AccountId, VersionedCeremonyMessage>,
+	sol_incoming_sender: FairSender<AccountId, QueuedMessage>,
 	sol_outgoing_receiver: UnboundedReceiver<OutgoingMultisigStageMessages>,
 }
 
@@ -122,16 +158,26 @@ fn add_tag_and_current_version(data: &[u8], tag: ChainTag) -> Vec<u8> {
 	VersionedMessage { version: CURRENT_PROTOCOL_VERSION, payload: &with_tag }.serialize()
 }
 
+/// A ceremony message waiting in a per-peer fair channel, which counts its payload against the
+/// sender's byte allowance.
+struct QueuedMessage(VersionedCeremonyMessage);
+
+impl Weight for QueuedMessage {
+	fn weight(&self) -> usize {
+		self.0.payload.len()
+	}
+}
+
 /// Drain a per-peer fair channel into the bounded channel that feeds a
 /// ceremony manager. Awaiting the bounded `send` applies backpressure: while
 /// the ceremony manager is busy, messages accumulate in the fair channel,
 /// where they are bounded per sender. Returns when either channel is closed.
 async fn forward(
-	mut fair_receiver: FairReceiver<AccountId, VersionedCeremonyMessage>,
+	mut fair_receiver: FairReceiver<AccountId, QueuedMessage>,
 	out_sender: Sender<(AccountId, VersionedCeremonyMessage)>,
 ) {
-	while let Some(message) = fair_receiver.recv().await {
-		if out_sender.send(message).await.is_err() {
+	while let Some((sender, QueuedMessage(message))) = fair_receiver.recv().await {
+		if out_sender.send((sender, message)).await.is_err() {
 			// The ceremony manager has gone away.
 			break;
 		}
@@ -142,7 +188,7 @@ impl P2PMuxer {
 	#[expect(clippy::type_complexity)]
 	pub fn start(
 		all_incoming_receiver: FairReceiver<AccountId, Vec<u8>>,
-		all_outgoing_sender: UnboundedSender<OutgoingMultisigStageMessages>,
+		all_outgoing_sender: UnboundedSender<OutgoingMessage>,
 	) -> (
 		MultisigMessageSender<EvmCrypto>,
 		MultisigMessageReceiver<EvmCrypto>,
@@ -228,8 +274,10 @@ impl P2PMuxer {
 			if version == CURRENT_PROTOCOL_VERSION {
 				match TagPlusMessage::deserialize(payload) {
 					Ok(TagPlusMessage { tag, payload }) => {
-						let message =
-							VersionedCeremonyMessage { version, payload: payload.to_vec() };
+						let message = QueuedMessage(VersionedCeremonyMessage {
+							version,
+							payload: payload.to_vec(),
+						});
 						let sender = match tag {
 							ChainTag::Ethereum => &self.eth_incoming_sender,
 							ChainTag::Polkadot => &self.dot_incoming_sender,
@@ -258,22 +306,24 @@ impl P2PMuxer {
 		}
 	}
 
-	async fn process_outgoing(
-		&mut self,
-		tag: ChainTag,
-		mut messages: OutgoingMultisigStageMessages,
-	) {
-		match &mut messages {
-			OutgoingMultisigStageMessages::Broadcast(_, data) => {
-				*data = add_tag_and_current_version(data, tag);
-			},
-			OutgoingMultisigStageMessages::Private(messages) =>
-				for (_, data) in messages {
-					*data = add_tag_and_current_version(data, tag);
+	fn process_outgoing(&self, tag: ChainTag, messages: OutgoingMultisigStageMessages) {
+		let message = match messages {
+			OutgoingMultisigStageMessages::Broadcast(recipients, data) =>
+				OutgoingMessage::Broadcast {
+					recipients,
+					payload: add_tag_and_current_version(&data, tag),
 				},
+			OutgoingMultisigStageMessages::Private(messages) => OutgoingMessage::Private {
+				messages: messages
+					.into_iter()
+					.map(|(recipient, data)| (recipient, add_tag_and_current_version(&data, tag)))
+					.collect(),
+			},
 		};
 
-		self.all_outgoing_sender.send(messages).expect("receiver dropped")
+		if self.all_outgoing_sender.send(message).is_err() {
+			trace!("The transport has stopped; discarding an outgoing message");
+		}
 	}
 
 	pub async fn run(mut self) {
@@ -283,17 +333,19 @@ impl P2PMuxer {
 					self.process_incoming(account_id, data);
 				}
 				Some(data) = self.eth_outgoing_receiver.recv() => {
-					self.process_outgoing(ChainTag::Ethereum, data).await;
+					self.process_outgoing(ChainTag::Ethereum, data);
 				}
 				Some(data) = self.dot_outgoing_receiver.recv() => {
-					self.process_outgoing(ChainTag::Polkadot, data).await;
+					self.process_outgoing(ChainTag::Polkadot, data);
 				}
 				Some(data) = self.btc_outgoing_receiver.recv() => {
-					self.process_outgoing(ChainTag::Bitcoin, data).await;
+					self.process_outgoing(ChainTag::Bitcoin, data);
 				}
 				Some(data) = self.sol_outgoing_receiver.recv() => {
-					self.process_outgoing(ChainTag::Solana, data).await;
+					self.process_outgoing(ChainTag::Solana, data);
 				}
+				// Every channel has closed: the engine is shutting down.
+				else => break,
 			}
 		}
 	}
@@ -306,10 +358,7 @@ mod tests {
 
 	use super::*;
 
-	use crate::{
-		core::INCOMING_MESSAGE_PER_PEER_LIMIT, fair_channel::fair_channel,
-		OutgoingMultisigStageMessages,
-	};
+	use engine_p2p::INCOMING_MESSAGE_PER_PEER_LIMIT;
 
 	const ACC_1: AccountId = AccountId::new([b'A'; 32]);
 	const ACC_2: AccountId = AccountId::new([b'B'; 32]);
@@ -338,10 +387,9 @@ mod tests {
 
 		let received = expect_recv_with_timeout(&mut p2p_outgoing_receiver).await;
 
-		let expected = {
-			let expected_data = [VERSION_PREFIX, ETH_TAG_PREFIX, DATA_1].concat();
-
-			OutgoingMultisigStageMessages::Broadcast(vec![ACC_1, ACC_2], expected_data)
+		let expected = OutgoingMessage::Broadcast {
+			recipients: vec![ACC_1, ACC_2],
+			payload: [VERSION_PREFIX, ETH_TAG_PREFIX, DATA_1].concat(),
 		};
 
 		assert_eq!(expected, received);
@@ -364,10 +412,12 @@ mod tests {
 			(ACC_2.clone(), DATA_2.to_vec()),
 		]);
 
-		let expected = OutgoingMultisigStageMessages::Private(vec![
-			(ACC_1, [VERSION_PREFIX, ETH_TAG_PREFIX, DATA_1].concat()),
-			(ACC_2, [VERSION_PREFIX, ETH_TAG_PREFIX, DATA_2].concat()),
-		]);
+		let expected = OutgoingMessage::Private {
+			messages: vec![
+				(ACC_1, [VERSION_PREFIX, ETH_TAG_PREFIX, DATA_1].concat()),
+				(ACC_2, [VERSION_PREFIX, ETH_TAG_PREFIX, DATA_2].concat()),
+			],
+		};
 
 		eth_outgoing_sender.0.send(message).unwrap();
 
@@ -411,5 +461,77 @@ mod tests {
 
 		assert_eq!(received.0, ACC_1);
 		assert_eq!(received.1.payload, DATA_1.to_vec());
+	}
+
+	/// The muxer keeps routing incoming messages after the transport stops taking outgoing ones.
+	#[tokio::test]
+	async fn keeps_routing_after_the_transport_stops() {
+		let (p2p_outgoing_sender, p2p_outgoing_receiver) = tokio::sync::mpsc::unbounded_channel();
+		let (p2p_incoming_sender, p2p_incoming_receiver) =
+			fair_channel(INCOMING_MESSAGE_PER_PEER_LIMIT);
+
+		let (eth_outgoing_sender, mut eth_incoming_receiver, .., muxer_future) =
+			P2PMuxer::start(p2p_incoming_receiver, p2p_outgoing_sender);
+		let muxer = tokio::spawn(muxer_future);
+
+		drop(p2p_outgoing_receiver);
+		eth_outgoing_sender
+			.0
+			.send(OutgoingMultisigStageMessages::Broadcast(vec![ACC_1], DATA_1.to_vec()))
+			.unwrap();
+
+		p2p_incoming_sender
+			.try_send(ACC_1, [VERSION_PREFIX, ETH_TAG_PREFIX, DATA_1].concat())
+			.unwrap();
+		let (sender, message) =
+			tokio::time::timeout(std::time::Duration::from_secs(1), eth_incoming_receiver.0.recv())
+				.await
+				.expect("timed out waiting for message")
+				.expect("channel closed");
+		assert_eq!(sender, ACC_1);
+		assert_eq!(message.payload, DATA_1.to_vec());
+		assert!(!muxer.is_finished());
+	}
+
+	/// Messages that can't be routed are dropped and counted, without disturbing the muxer.
+	#[tokio::test]
+	async fn drops_and_counts_messages_it_cannot_route() {
+		let (p2p_outgoing_sender, _p2p_outgoing_receiver) = tokio::sync::mpsc::unbounded_channel();
+		let (p2p_incoming_sender, p2p_incoming_receiver) =
+			fair_channel(INCOMING_MESSAGE_PER_PEER_LIMIT);
+		let (_eth_outgoing_sender, mut eth_incoming_receiver, .., muxer_future) =
+			P2PMuxer::start(p2p_incoming_receiver, p2p_outgoing_sender);
+		tokio::spawn(muxer_future);
+
+		let bad_msg_count =
+			|reason: &str| P2P_BAD_MSG.prom_metric.with_label_values(&[reason]).get();
+		let unknown_tag = [0xff, 0xff];
+		let next_version = (CURRENT_PROTOCOL_VERSION + 1).to_be_bytes();
+		for (reason, bytes) in [
+			("deserialization_versioned_msg", vec![0]),
+			("unexpected_version", [&next_version[..], ETH_TAG_PREFIX, DATA_1].concat()),
+			("deserialization_tagged_msg", [VERSION_PREFIX, &unknown_tag[..], DATA_1].concat()),
+		] {
+			let before = bad_msg_count(reason);
+			p2p_incoming_sender.try_send(ACC_1, bytes).unwrap();
+			tokio::time::timeout(std::time::Duration::from_secs(1), async {
+				while bad_msg_count(reason) == before {
+					tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+				}
+			})
+			.await
+			.unwrap_or_else(|_| panic!("{reason} was not counted"));
+		}
+
+		// A well-formed message still gets through, and none of the others did.
+		p2p_incoming_sender
+			.try_send(ACC_1, [VERSION_PREFIX, ETH_TAG_PREFIX, DATA_2].concat())
+			.unwrap();
+		let (_, message) =
+			tokio::time::timeout(std::time::Duration::from_secs(1), eth_incoming_receiver.0.recv())
+				.await
+				.expect("timed out waiting for message")
+				.expect("channel closed");
+		assert_eq!(message.payload, DATA_2.to_vec());
 	}
 }
