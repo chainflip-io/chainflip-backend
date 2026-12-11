@@ -93,7 +93,11 @@ impl evm::EvmWitnessingConfig for ArbitrumChain {
 }
 
 pub const ARBITRUM_WITNESS_FINALIZED_BLOCKS: bool = false;
-pub const ARBITRUM_MAINNET_SAFETY_BUFFER: u32 = 8;
+/// The block witnessers step over `BlockWitnessRange`s, so this is a number of ranges.
+pub const ARBITRUM_MAINNET_SAFETY_BUFFER_RANGES: u32 = 8;
+/// [`ARBITRUM_MAINNET_SAFETY_BUFFER_RANGES`] converted to blocks.
+pub const ARBITRUM_MAINNET_SAFETY_BUFFER_BLOCKS: u64 =
+	ARBITRUM_MAINNET_SAFETY_BUFFER_RANGES as u64 * <Arbitrum as Chain>::WITNESS_PERIOD;
 pub const ARBITRUM_MAX_SUBMIT_HEADERS_IN_BHW_VOTER: u32 = 8;
 
 #[derive(Clone, Eq, PartialEq, Encode, Decode, DecodeWithMemTracking, Debug, TypeInfo)]
@@ -183,11 +187,14 @@ impl BlockWitnesserInstance for ArbitrumDepositChannelWitnessing {
 		block_heights
 			.iter()
 			.map(|height| {
-				let height = height.root();
+				// Look ahead by the safety buffer so deposits reorged into blocks before a
+				// channel's `opened_at` are still witnessed (see `bitcoin_elections.rs`).
 				ArbitrumIngressEgress::filter_active_deposit_channels(
 					&channels,
-					height.saturating_forward(ARBITRUM_MAINNET_SAFETY_BUFFER as usize),
-					*height,
+					*height
+						.saturating_forward(ARBITRUM_MAINNET_SAFETY_BUFFER_RANGES as usize)
+						.root(),
+					*height.root(),
 				)
 				.into_iter()
 				.map(|deposit_channel_details| deposit_channel_details.deposit_channel)
@@ -197,10 +204,10 @@ impl BlockWitnesserInstance for ArbitrumDepositChannelWitnessing {
 	}
 
 	fn processed_up_to(up_to: ChainBlockNumberOf<Self::Chain>) {
-		// we go back SAFETY_BUFFER, such that we only actually expire once this amount of blocks
-		// have been additionally processed.
+		// we go back SAFETY_BUFFER, such that we only actually expire once this many witness
+		// ranges have been additionally processed.
 		ProcessedUpTo::<Runtime, ArbitrumInstance>::set(
-			up_to.root().saturating_backward(ARBITRUM_MAINNET_SAFETY_BUFFER as usize),
+			*up_to.saturating_backward(ARBITRUM_MAINNET_SAFETY_BUFFER_RANGES as usize).root(),
 		);
 	}
 }
@@ -424,7 +431,7 @@ impl
 					.block_height
 					// We subtract the safety buffer so we don't ask for liveness for blocks that
 					// could be reorged out.
-					.saturating_sub(ARBITRUM_MAINNET_SAFETY_BUFFER.into()),
+					.saturating_sub(ARBITRUM_MAINNET_SAFETY_BUFFER_BLOCKS),
 				crate::Validator::current_epoch(),
 			),
 		)?;
@@ -444,24 +451,24 @@ pub fn initial_state() -> InitialStateOf<Runtime, ArbitrumInstance> {
 			Default::default(),
 		),
 		unsynchronised_settings: (
-			BlockHeightWitnesserSettings { safety_buffer: ARBITRUM_MAINNET_SAFETY_BUFFER },
+			BlockHeightWitnesserSettings { safety_buffer: ARBITRUM_MAINNET_SAFETY_BUFFER_RANGES },
 			BlockWitnesserSettings {
 				max_ongoing_elections: 15,
 				max_optimistic_elections: 1,
 				safety_margin: 1,
-				safety_buffer: ARBITRUM_MAINNET_SAFETY_BUFFER,
+				safety_buffer: ARBITRUM_MAINNET_SAFETY_BUFFER_RANGES,
 			},
 			BlockWitnesserSettings {
 				max_ongoing_elections: 15,
 				max_optimistic_elections: 1,
 				safety_margin: 1,
-				safety_buffer: ARBITRUM_MAINNET_SAFETY_BUFFER,
+				safety_buffer: ARBITRUM_MAINNET_SAFETY_BUFFER_RANGES,
 			},
 			BlockWitnesserSettings {
 				max_ongoing_elections: 15,
 				max_optimistic_elections: 1,
 				safety_margin: 1,
-				safety_buffer: ARBITRUM_MAINNET_SAFETY_BUFFER,
+				safety_buffer: ARBITRUM_MAINNET_SAFETY_BUFFER_RANGES,
 			},
 			Default::default(),
 			(),
@@ -551,5 +558,56 @@ impl pallet_cf_elections::ElectoralSystemConfiguration for ElectoralSystemConfig
 					log::error!("{e:?}: Failed to create key manager witnessing governance election with properties for block {block_height:?}");
 				},
 		}
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+	use crate::AccountId;
+	use cf_chains::{assets::arb, evm::DeploymentStatus};
+	use pallet_cf_ingress_egress::{
+		BoostStatus, ChannelAction, DepositChannelDetails, DepositChannelLookup,
+	};
+
+	const PERIOD: u64 = <Arbitrum as Chain>::WITNESS_PERIOD;
+
+	fn range(root: u64) -> BlockWitnessRange<Arbitrum> {
+		BlockWitnessRange::try_new(root).unwrap()
+	}
+
+	#[test]
+	fn election_properties_look_ahead_is_measured_in_witness_ranges() {
+		sp_io::TestExternalities::new_empty().execute_with(|| {
+			let buffer = ARBITRUM_MAINNET_SAFETY_BUFFER_RANGES as u64;
+			let opened_at = 100 * PERIOD;
+			let address = Default::default();
+			DepositChannelLookup::<Runtime, ArbitrumInstance>::insert(
+				address,
+				DepositChannelDetails {
+					owner: AccountId::new([0; 32]),
+					deposit_channel: DepositChannel {
+						channel_id: 1,
+						address,
+						asset: arb::Asset::ArbEth,
+						state: DeploymentStatus::default(),
+					},
+					opened_at,
+					expires_at: opened_at + 1000 * PERIOD,
+					action: ChannelAction::Unrefundable,
+					boost_fee: 0,
+					boost_status: BoostStatus::NotBoosted,
+					is_marked_for_rejection: false,
+				},
+			);
+
+			let properties = ArbitrumDepositChannelWitnessing::election_properties(&[
+				range(opened_at - (buffer + 1) * PERIOD),
+				range(opened_at - buffer * PERIOD),
+				range(opened_at),
+			]);
+
+			assert_eq!(properties.iter().map(Vec::len).collect::<Vec<_>>(), vec![0, 1, 1]);
+		});
 	}
 }
