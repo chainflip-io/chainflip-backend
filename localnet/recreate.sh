@@ -22,7 +22,7 @@ load_settings
 if [ -z "$NODE_COUNT" ] || [ -z "$BINARY_ROOT_PATH" ]; then
   if [ "$USE_DEFAULTS" = true ]; then
     export BINARY_ROOT_PATH="./target/debug"
-    export NODE_COUNT="1-node"
+    export NODE_COUNT="1"
     echo "No settings file found. Using default values:"
     echo "BINARY_ROOT_PATH: $BINARY_ROOT_PATH"
     echo "NODE_COUNT: $NODE_COUNT"

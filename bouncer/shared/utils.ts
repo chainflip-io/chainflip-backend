@@ -1514,7 +1514,7 @@ export async function tryUntilSuccess(
 
 export async function getNodesInfo(numberOfNodes: 1 | 3) {
   const SELECTED_NODES = numberOfNodes === 1 ? 'bashful' : 'bashful doc dopey';
-  const nodeCount = numberOfNodes + '-node';
+  const nodeCount = String(numberOfNodes);
   return { SELECTED_NODES, nodeCount };
 }
 

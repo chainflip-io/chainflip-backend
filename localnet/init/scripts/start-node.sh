@@ -4,7 +4,7 @@ BINARY_ROOT_PATH=$1
 NODE_NAME=$2
 PORT=$3
 RPC_PORT=$4
-NODE_COUNT=$5
+PROMETHEUS_PORT=$5
 
 echo "start-node CHAIN: $CHAIN"
 echo "start-node KEYS_DIR: $KEYS_DIR"
@@ -12,7 +12,7 @@ echo "start-node LOCALNET_INIT_DIR: $LOCALNET_INIT_DIR"
 echo "start-node NODE_NAME: $NODE_NAME"
 echo "start-node PORT: $PORT"
 echo "start-node RPC_PORT: $RPC_PORT"
-echo "start-node NODE_COUNT: $NODE_COUNT"
+echo "start-node PROMETHEUS_PORT: $PROMETHEUS_PORT"
 
 DATETIME=$(date '+%Y-%m-%d_%H-%M-%S')
 source $LOCALNET_INIT_DIR/env/eth.env
@@ -20,8 +20,9 @@ source $LOCALNET_INIT_DIR/env/arb.env
 source $LOCALNET_INIT_DIR/env/tron.env
 source $LOCALNET_INIT_DIR/env/bsc.env
 source $LOCALNET_INIT_DIR/env/node.env
-source $LOCALNET_INIT_DIR/env/$NODE_COUNT/eth-aggkey.env
-source $LOCALNET_INIT_DIR/env/$NODE_COUNT/dot-aggkey.env
+# Genesis always has a single authority, whatever the node count: see `GENESIS_NODE`.
+source $LOCALNET_INIT_DIR/env/1-node/eth-aggkey.env
+source $LOCALNET_INIT_DIR/env/1-node/dot-aggkey.env
 
 $BINARY_ROOT_PATH/chainflip-node key insert --chain=$CHAIN --base-path=/tmp/chainflip/$NODE_NAME/chaindata --suri=0x$(cat $KEYS_DIR/LP_API) --key-type=lqpr --scheme=sr25519
 $BINARY_ROOT_PATH/chainflip-node key insert --chain=$CHAIN --base-path=/tmp/chainflip/$NODE_NAME/chaindata --suri=0x$(cat $KEYS_DIR/BROKER_API) --key-type=brok --scheme=sr25519
@@ -39,6 +40,7 @@ RUST_LOG=runtime=debug $BINARY_ROOT_PATH/chainflip-node --chain=$CHAIN \
   --name=$NODE_NAME \
   --port=$PORT \
   --rpc-port=$RPC_PORT \
+  --prometheus-port=$PROMETHEUS_PORT \
   --rpc-max-connections=500 \
   --rpc-max-request-size 1000 \
   --rpc-max-response-size 1000 \

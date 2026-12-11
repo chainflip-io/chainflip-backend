@@ -10,9 +10,13 @@ INIT_RUN=${INIT_RUN:-true}
 ENGINE_P2P_PORT=3100
 LOG_PORT=30687
 for NODE in $SELECTED_NODES; do
-    if $INIT_RUN; then
+    # Only the genesis authority has a keyshare for the genesis keys. The other engines start
+    # with an empty db and get their keyshares from the keygen of the rotation they join in.
+    GENESIS_KEYSHARE_DB="$LOCALNET_INIT_DIR/keyshare/1-node/$NODE.db"
+    mkdir -p "/tmp/chainflip/$NODE"
+    if $INIT_RUN && [[ -e "$GENESIS_KEYSHARE_DB" ]]; then
         echo "Copying db to tmp for $NODE"
-        cp -R "$LOCALNET_INIT_DIR/keyshare/$NODE_COUNT/$NODE.db" "/tmp/chainflip/$NODE"
+        cp -R "$GENESIS_KEYSHARE_DB" "/tmp/chainflip/$NODE"
     else
         echo "Not copying db to tmp for $NODE"
     fi
