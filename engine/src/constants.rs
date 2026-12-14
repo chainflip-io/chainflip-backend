@@ -16,15 +16,6 @@
 
 use std::time::Duration;
 
-// ======= Eth Rpc Client =======
-
-/// Average time it takes to mine a block on Ethereum.
-pub const ETH_AVERAGE_BLOCK_TIME: Duration = Duration::from_secs(14);
-
-// ======= Dot Rpc Client =======
-
-pub const DOT_AVERAGE_BLOCK_TIME: Duration = Duration::from_secs(6);
-
 // ======= Rpc Clients =======
 
 pub const RPC_RETRY_CONNECTION_INTERVAL: Duration = Duration::from_secs(10);
