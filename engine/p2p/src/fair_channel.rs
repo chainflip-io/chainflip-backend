@@ -18,9 +18,10 @@
 //! in-flight messages *per sender identity* rather than globally.
 //!
 //! Each message is attributed to the identity (`K`) of the peer it came from.
-//! A peer may have at most `per_peer_capacity` messages in flight (sent but
-//! not yet received) at once; once it reaches that limit, further messages
-//! from *that peer* are dropped while other peers are unaffected. This stops a
+//! A peer may have at most `per_peer_capacity` messages, and at most
+//! [`PER_PEER_BYTE_LIMIT`] bytes of them, in flight (sent but not yet
+//! received) at once; once it reaches either limit, further messages from
+//! *that peer* are dropped while other peers are unaffected. This stops a
 //! single flooding peer from crowding honest peers out of a shared queue.
 
 use std::{
@@ -31,14 +32,35 @@ use std::{
 
 use tokio::sync::mpsc;
 
-/// Per-peer count of messages currently in flight (sent but not yet received),
-/// shared between the sender and the receiver.
-type InFlightCounts<K> = Arc<Mutex<HashMap<K, usize>>>;
+/// How many bytes of messages a peer may have in flight in one channel.
+pub const PER_PEER_BYTE_LIMIT: usize = 32 * 1024 * 1024;
+
+/// The size a message counts for against its sender's byte limit.
+pub trait Weight {
+	fn weight(&self) -> usize;
+}
+
+impl Weight for Vec<u8> {
+	fn weight(&self) -> usize {
+		self.len()
+	}
+}
+
+/// What one peer has in flight (sent but not yet received).
+#[derive(Default)]
+struct InFlight {
+	messages: usize,
+	bytes: usize,
+}
+
+/// Per-peer messages currently in flight, shared between the sender and the receiver.
+type InFlightCounts<K> = Arc<Mutex<HashMap<K, InFlight>>>;
 
 /// Reason a message was not accepted by [`FairSender::try_send`].
 #[derive(Debug, PartialEq, Eq)]
 pub enum FairSendError {
-	/// The sending peer already has `per_peer_capacity` messages in flight.
+	/// The sending peer already has `per_peer_capacity` messages, or
+	/// [`PER_PEER_BYTE_LIMIT`] bytes, in flight.
 	PeerQuotaExceeded,
 	/// The receiving end has been dropped.
 	Closed,
@@ -66,11 +88,29 @@ pub struct FairSender<K, T> {
 	per_peer_capacity: usize,
 }
 
-impl<K: Eq + Hash + Clone, T> FairSender<K, T> {
+// Not derived, as that would require `K: Clone` and `T: Clone`.
+impl<K, T> Clone for FairSender<K, T> {
+	fn clone(&self) -> Self {
+		FairSender {
+			sender: self.sender.clone(),
+			counts: self.counts.clone(),
+			per_peer_capacity: self.per_peer_capacity,
+		}
+	}
+}
+
+impl<K, T> FairSender<K, T> {
+	/// Whether the receiving end has been dropped.
+	pub fn is_closed(&self) -> bool {
+		self.sender.is_closed()
+	}
+}
+
+impl<K: Eq + Hash + Clone, T: Weight> FairSender<K, T> {
 	/// Send a message attributed to peer `key`, or drop it (returning an error)
-	/// if that peer already has `per_peer_capacity` messages in flight. Never
-	/// blocks.
+	/// if that peer is at its in-flight limit. Never blocks.
 	pub fn try_send(&self, key: K, value: T) -> Result<(), FairSendError> {
+		let weight = value.weight();
 		{
 			let mut counts = self.counts.lock().unwrap();
 			// Check the quota without cloning the key, so the over-limit drop
@@ -79,15 +119,18 @@ impl<K: Eq + Hash + Clone, T> FairSender<K, T> {
 			// clone) a key.
 			match counts.get_mut(&key) {
 				Some(in_flight) => {
-					if *in_flight >= self.per_peer_capacity {
+					if in_flight.messages >= self.per_peer_capacity ||
+						in_flight.bytes.saturating_add(weight) > PER_PEER_BYTE_LIMIT
+					{
 						return Err(FairSendError::PeerQuotaExceeded);
 					}
-					*in_flight += 1;
+					in_flight.messages += 1;
+					in_flight.bytes += weight;
 				},
-				// `per_peer_capacity` is always >= 1, so a peer's first
-				// in-flight message is always within quota.
+				// A peer's first in-flight message is always within quota, however
+				// large, since `per_peer_capacity` is always >= 1.
 				None => {
-					counts.insert(key.clone(), 1);
+					counts.insert(key.clone(), InFlight { messages: 1, bytes: weight });
 				},
 			}
 		}
@@ -112,8 +155,8 @@ pub struct FairReceiver<K, T> {
 	counts: InFlightCounts<K>,
 }
 
-impl<K: Eq + Hash, T> FairReceiver<K, T> {
-	/// Receive the next message, freeing up one in-flight slot for its sender.
+impl<K: Eq + Hash, T: Weight> FairReceiver<K, T> {
+	/// Receive the next message, freeing up its in-flight allowance for its sender.
 	///
 	/// Cancel-safe: if the returned future is dropped before it completes, no
 	/// message is consumed and no count is changed.
@@ -122,8 +165,9 @@ impl<K: Eq + Hash, T> FairReceiver<K, T> {
 		{
 			let mut counts = self.counts.lock().unwrap();
 			if let Some(in_flight) = counts.get_mut(&key) {
-				*in_flight = in_flight.saturating_sub(1);
-				if *in_flight == 0 {
+				in_flight.messages = in_flight.messages.saturating_sub(1);
+				in_flight.bytes = in_flight.bytes.saturating_sub(value.weight());
+				if in_flight.messages == 0 {
 					counts.remove(&key);
 				}
 			}
@@ -133,8 +177,60 @@ impl<K: Eq + Hash, T> FairReceiver<K, T> {
 }
 
 #[cfg(test)]
+pub(crate) mod testing {
+	use super::*;
+
+	pub async fn recv_with_custom_timeout<K: Eq + Hash, T: Weight>(
+		receiver: &mut FairReceiver<K, T>,
+		timeout: std::time::Duration,
+	) -> Option<(K, T)> {
+		tokio::time::timeout(timeout, receiver.recv()).await.ok()?
+	}
+
+	pub async fn expect_recv_with_timeout<K: Eq + Hash, T: Weight>(
+		receiver: &mut FairReceiver<K, T>,
+	) -> (K, T) {
+		recv_with_custom_timeout(receiver, std::time::Duration::from_secs(10))
+			.await
+			.expect("Timeout waiting for message")
+	}
+}
+
+#[cfg(test)]
 mod tests {
 	use super::*;
+
+	impl Weight for u32 {
+		fn weight(&self) -> usize {
+			0
+		}
+	}
+
+	#[tokio::test]
+	async fn drops_messages_once_peer_is_over_its_byte_limit() {
+		let (sender, mut receiver) = fair_channel::<&str, Vec<u8>>(100);
+		let half = vec![0u8; PER_PEER_BYTE_LIMIT / 2];
+
+		assert_eq!(sender.try_send("alice", half.clone()), Ok(()));
+		assert_eq!(sender.try_send("alice", half.clone()), Ok(()));
+		assert_eq!(sender.try_send("alice", vec![0u8]), Err(FairSendError::PeerQuotaExceeded));
+
+		// A different peer is unaffected.
+		assert_eq!(sender.try_send("bob", half.clone()), Ok(()));
+
+		// Receiving releases exactly what the message was charged.
+		assert_eq!(receiver.recv().await.map(|(peer, _)| peer), Some("alice"));
+		assert_eq!(sender.try_send("alice", half), Ok(()));
+		assert_eq!(sender.try_send("alice", vec![0u8]), Err(FairSendError::PeerQuotaExceeded));
+	}
+
+	#[tokio::test]
+	async fn a_peers_first_message_is_admitted_whatever_its_size() {
+		let (sender, _receiver) = fair_channel::<&str, Vec<u8>>(100);
+
+		assert_eq!(sender.try_send("alice", vec![0u8; PER_PEER_BYTE_LIMIT + 1]), Ok(()));
+		assert_eq!(sender.try_send("alice", vec![0u8]), Err(FairSendError::PeerQuotaExceeded));
+	}
 
 	#[tokio::test]
 	async fn drops_messages_once_peer_is_over_quota() {
