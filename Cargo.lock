@@ -1609,6 +1609,8 @@ name = "cf-core-statechain-signer-protocol"
 version = "2.3.8"
 dependencies = [
  "cf-core-definitions",
+ "parity-scale-codec",
+ "scale-info",
 ]
 
 [[package]]

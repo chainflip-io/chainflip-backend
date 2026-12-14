@@ -5,13 +5,15 @@ pub type Timestamp = u64;
 pub type Version = (u8, u8, u8);
 pub type BlockHeight = u32;
 
-mod statechain_signer_protocol_v1 {
+pub mod statechain_signer_protocol_v1 {
 
 	use crate::{AccountId, BlockHeight, Timestamp, Version};
-	use chainflip_core_definitions::{
+	use cf_core_definitions::{
 		protocol::{Protocol, Wire, WireDataOf, WireIdentityOf},
 		AbstractState, AbstractStateWith, LikeBTreeMap, LikeSingle, Storage,
 	};
+	use codec::{Decode, DecodeWithMemTracking, Encode};
+	use scale_info::TypeInfo;
 
 	// ------------------------------------- //
 	// top level protocol
@@ -19,6 +21,7 @@ mod statechain_signer_protocol_v1 {
 
 	struct StatechainSignerProtocolV1;
 
+	#[derive(Clone, Debug, PartialEq, Encode, Decode, DecodeWithMemTracking, TypeInfo)]
 	pub enum ToStatechain {
 		UpdateSignerPublicKeys(KeysetUpdateEnvelope),
 		HeartBeat(),
@@ -222,7 +225,7 @@ mod statechain_signer_protocol_v1 {
 			identity: &WireIdentityOf<Self::ToServer>,
 			shared: &AbstractStateWith<Self::SharedState, S>,
 			client: &AbstractStateWith<Self::ClientState, S>,
-		) -> Option<chainflip_core_definitions::protocol::WireDataOf<Self::ToServer>> {
+		) -> Option<cf_core_definitions::protocol::WireDataOf<Self::ToServer>> {
 			// ----- we only continue if there is no pending message -----
 			if shared.current_request.get().is_some() {
 				return None;
@@ -262,20 +265,21 @@ mod statechain_signer_protocol_v1 {
 	pub type AuthPublicKey = [u8; 32];
 	pub type AuthSignature = [u8; 32];
 
-	#[derive(Clone, PartialEq)]
+	#[derive(Clone, Debug, PartialEq, Encode, Decode, DecodeWithMemTracking, TypeInfo)]
 	pub struct Keyset {
 		keyset_id: u32,
 		encryption_public_key: EncryptionPublicKey,
 		auth_public_key: AuthPublicKey,
 	}
 
-	#[derive(Clone)]
+	#[derive(Clone, Debug, PartialEq, Encode, Decode, DecodeWithMemTracking, TypeInfo)]
 	pub struct KeysetUpdateMessage {
 		validator_id: AccountId,
 		new_keyset: Keyset,
 		recent_block_height: BlockHeight,
 	}
 
+	#[derive(Clone, Debug, PartialEq, Encode, Decode, DecodeWithMemTracking, TypeInfo)]
 	pub struct KeysetUpdateEnvelope {
 		message: KeysetUpdateMessage,
 		current_signer_signature: Option<AuthSignature>,

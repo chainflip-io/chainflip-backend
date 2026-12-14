@@ -182,6 +182,7 @@ impl_pallet_safe_mode!(PalletSafeMode; authority_rotation_enabled, start_bidding
 #[frame_support::pallet]
 pub mod pallet {
 	use super::*;
+	use cf_core_statechain_signer_protocol::statechain_signer_protocol_v1;
 	use cf_traits::{
 		AccountRoleRegistry, GetMinimumFunding, KeyRotationStatusOuter, RotationBroadcastsPending,
 	};
@@ -1537,7 +1538,10 @@ pub mod pallet {
 
 		#[pallet::call_index(24)]
 		#[pallet::weight(Weight::zero())]
-		pub fn submit_statechain_signer_message_v1(origin: OriginFor<T>) -> DispatchResult {
+		pub fn submit_statechain_signer_message_v1(
+			origin: OriginFor<T>,
+			message: statechain_signer_protocol_v1::ToStatechain,
+		) -> DispatchResult {
 			Ok(())
 		}
 	}
