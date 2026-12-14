@@ -22,7 +22,7 @@ use crate::{
 	Event, KeyHandoverResolutionPendingSince, KeyRotationStatus, KeygenFailureVoters,
 	KeygenOutcomeFor, KeygenResolutionPendingSince, KeygenResponseTimeout, KeygenSlashAmount,
 	KeygenSuccessVoters, PalletConfigUpdate, PalletOffence, PendingKeyRotation, RequestContext,
-	RequestId, ThresholdSignatureResponseTimeout,
+	RequestId, ThresholdCeremonyType, ThresholdSignatureResponseTimeout,
 };
 
 use cf_chains::mocks::{MockAggKey, MockEthereumChainCrypto};
@@ -299,9 +299,10 @@ fn keygen_verification_ceremony_calls_callback_on_failure() {
 			assert!(!MockCallback::has_executed(request_id));
 			assert_eq!(MockCallback::times_called(), 0);
 
+			// Someone must be blamed: a blameless verification failure is retried instead.
 			let cfes = NOMINEES
 				.iter()
-				.map(|id| MockCfe { id: *id, behaviour: CfeBehaviour::ReportFailure(vec![]) })
+				.map(|id| MockCfe { id: *id, behaviour: CfeBehaviour::ReportFailure(vec![1]) })
 				.collect::<Vec<_>>();
 			run_cfes_on_sc_events(&cfes);
 
@@ -552,31 +553,42 @@ mod unsigned_validation {
 
 	#[test]
 	fn start_custom_signing_ceremony() {
-		new_test_ext().execute_with_consistency_checks(|| {
-			const CUSTOM_AGG_KEY: <MockEthereumChainCrypto as ChainCrypto>::AggKey =
-				MockAggKey(*b"AKEY");
+		new_test_ext()
+			.with_authorities([1, 2, 3, 4, 5, 6])
+			.execute_with_consistency_checks(|| {
+				const CUSTOM_AGG_KEY: <MockEthereumChainCrypto as ChainCrypto>::AggKey =
+					MockAggKey(*b"AKEY");
 
-			let participants: BTreeSet<u64> = BTreeSet::from_iter([1, 2, 3, 4, 5, 6]);
-			EvmThresholdSigner::trigger_key_verification(
-				CUSTOM_AGG_KEY,
-				participants,
-				false,
-				0,
-				MockCallback::new,
-				KeyRotationStatus::<Test, _>::AwaitingKeygenVerification {
-					new_public_key: CUSTOM_AGG_KEY,
-				},
-			);
-			let ceremony_id = current_ceremony_id();
+				let participants: BTreeSet<u64> = BTreeSet::from_iter([1, 2, 3, 4, 5, 6]);
+				EvmThresholdSigner::trigger_key_verification(
+					CUSTOM_AGG_KEY,
+					participants,
+					false,
+					0,
+					MockCallback::new,
+					KeyRotationStatus::<Test, _>::AwaitingKeygenVerification {
+						new_public_key: CUSTOM_AGG_KEY,
+					},
+				);
+				let ceremony_id = current_ceremony_id();
 
-			let retry_block = frame_system::Pallet::<Test>::current_block_number() +
-				EvmThresholdSigner::threshold_signature_response_timeout();
+				// Node 6 stays silent and is blamed: a blameless verification failure is retried.
+				for id in 1..=5 {
+					assert_ok!(EvmThresholdSigner::report_signature_failed(
+						RuntimeOrigin::signed(id),
+						ceremony_id,
+						BTreeSet::new(),
+					));
+				}
 
-			// Process retries.
-			<EvmThresholdSigner as Hooks<BlockNumberFor<Test>>>::on_initialize(retry_block);
-			assert!(CeremonyRetryQueues::<Test, Instance1>::take(retry_block).is_empty());
-			assert!(PendingCeremonies::<Test, Instance1>::take(ceremony_id).is_none());
-		});
+				let retry_block = frame_system::Pallet::<Test>::current_block_number() +
+					EvmThresholdSigner::threshold_signature_response_timeout();
+
+				// Process retries.
+				<EvmThresholdSigner as Hooks<BlockNumberFor<Test>>>::on_initialize(retry_block);
+				assert!(CeremonyRetryQueues::<Test, Instance1>::take(retry_block).is_empty());
+				assert!(PendingCeremonies::<Test, Instance1>::take(ceremony_id).is_none());
+			});
 	}
 
 	#[test]
@@ -1036,6 +1048,97 @@ fn keygen_verification_failure() {
 				EvmThresholdSigner::status(),
 				AsyncResult::Ready(KeyRotationStatusOuter::Failed(blamed.into_iter().collect()))
 			)
+		});
+}
+
+#[test]
+fn keygen_verification_is_retried_when_nobody_can_be_blamed() {
+	new_test_ext()
+		.with_authorities((5u64..16).collect::<BTreeSet<_>>())
+		.execute_with(|| {
+			let participants = (5u64..15).collect::<BTreeSet<_>>();
+
+			let request_id = EvmThresholdSigner::trigger_keygen_verification(
+				12,
+				NEW_AGG_PUB_KEY_PRE_HANDOVER,
+				participants.clone(),
+				<Test as Chainflip>::EpochInfo::epoch_index() + 1,
+			);
+			let first_ceremony_id = current_ceremony_id();
+
+			// Nobody responds: more than half the signers would be reported, so none are.
+			let unresponsive = participants
+				.iter()
+				.map(|id| MockCfe { id: *id, behaviour: CfeBehaviour::Timeout })
+				.collect::<Vec<_>>();
+			run_cfes_on_sc_events(&unresponsive);
+
+			<EvmThresholdSigner as Hooks<BlockNumberFor<Test>>>::on_initialize(
+				frame_system::Pallet::<Test>::current_block_number() +
+					EvmThresholdSigner::threshold_signature_response_timeout(),
+			);
+
+			assert_last_events!(
+				Event::RetryRequested { .. },
+				Event::ThresholdSignatureRequest { .. }
+			);
+			assert_ne!(current_ceremony_id(), first_ceremony_id);
+			let retry_context = get_ceremony_context(current_ceremony_id(), request_id, 1);
+			assert_eq!(
+				retry_context.threshold_ceremony_type,
+				ThresholdCeremonyType::KeygenVerification
+			);
+			assert_eq!(retry_context.candidates, participants);
+			assert_eq!(EvmThresholdSigner::status(), AsyncResult::Pending);
+
+			run_cfes_on_sc_events(&[MockCfe { id: 5, behaviour: CfeBehaviour::Success }]);
+			assert_eq!(
+				EvmThresholdSigner::status(),
+				AsyncResult::Ready(KeyRotationStatusOuter::KeygenComplete)
+			);
+		});
+}
+
+#[test]
+fn keygen_verification_fails_once_blameless_retries_run_out() {
+	new_test_ext()
+		.with_authorities((5u64..16).collect::<BTreeSet<_>>())
+		.execute_with(|| {
+			let request_id = EvmThresholdSigner::trigger_keygen_verification(
+				12,
+				NEW_AGG_PUB_KEY_PRE_HANDOVER,
+				(5u64..15).collect(),
+				<Test as Chainflip>::EpochInfo::epoch_index() + 1,
+			);
+
+			// Nobody ever responds.
+			let time_out_current_attempt = || {
+				let block = System::current_block_number() +
+					EvmThresholdSigner::threshold_signature_response_timeout();
+				System::set_block_number(block);
+				<EvmThresholdSigner as Hooks<BlockNumberFor<Test>>>::on_initialize(block);
+			};
+
+			for attempt in 1..=crate::MAX_BLAMELESS_KEY_VERIFICATION_RETRIES {
+				time_out_current_attempt();
+				assert_last_events!(
+					Event::RetryRequested { .. },
+					Event::ThresholdSignatureRequest { .. }
+				);
+				get_ceremony_context(current_ceremony_id(), request_id, attempt);
+				assert_eq!(EvmThresholdSigner::status(), AsyncResult::Pending);
+			}
+
+			time_out_current_attempt();
+			assert_last_events!(
+				Event::ThresholdSignatureFailed { .. },
+				Event::ThresholdDispatchComplete { .. },
+				Event::KeygenVerificationFailure { .. }
+			);
+			assert_eq!(
+				EvmThresholdSigner::status(),
+				AsyncResult::Ready(KeyRotationStatusOuter::Failed(Default::default()))
+			);
 		});
 }
 
@@ -1754,6 +1857,45 @@ mod key_rotation {
 			// Can restart the key rotation and succeed.
 			do_full_key_rotation();
 		});
+	}
+
+	#[test]
+	fn key_handover_verification_is_retried_when_nobody_can_be_blamed() {
+		let ext = setup(Ok(NEW_AGG_PUB_KEY_POST_HANDOVER)).execute_with(|| {
+			let unresponsive = CANDIDATES
+				.iter()
+				.map(|id| MockCfe { id: *id, behaviour: CfeBehaviour::Timeout })
+				.collect::<Vec<_>>();
+			run_cfes_on_sc_events(&unresponsive);
+
+			<EvmThresholdSigner as Hooks<BlockNumberFor<Test>>>::on_initialize(
+				frame_system::Pallet::<Test>::current_block_number() +
+					EvmThresholdSigner::threshold_signature_response_timeout(),
+			);
+
+			assert_last_events!(
+				Event::RetryRequested { .. },
+				Event::ThresholdSignatureRequest { .. }
+			);
+			assert_matches!(
+				PendingKeyRotation::<Test, _>::get(),
+				Some(KeyRotationStatus::AwaitingKeyHandoverVerification { .. })
+			);
+
+			run_cfes_on_sc_events(&[MockCfe {
+				id: CANDIDATES[0],
+				behaviour: CfeBehaviour::Success,
+			}]);
+			assert_matches!(
+				PendingKeyRotation::<Test, _>::get(),
+				Some(KeyRotationStatus::KeyHandoverComplete { .. })
+			);
+
+			EvmThresholdSigner::activate_keys();
+			EvmThresholdSigner::status();
+		});
+
+		final_checks(ext);
 	}
 
 	#[test]
