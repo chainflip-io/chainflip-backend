@@ -1601,6 +1601,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "cf-core-definitions"
+version = "2.3.8"
+
+[[package]]
+name = "cf-core-statechain-signer-protocol"
+version = "2.3.8"
+dependencies = [
+ "cf-core-definitions",
+]
+
+[[package]]
 name = "cf-engine-dylib"
 version = "2.3.8"
 dependencies = [
@@ -1718,6 +1729,7 @@ dependencies = [
 name = "cf-primitives"
 version = "0.1.0"
 dependencies = [
+ "cf-core-definitions",
  "cf-proc-macros",
  "derive-where",
  "duplicate",
@@ -2045,6 +2057,10 @@ dependencies = [
  "tokio",
  "utilities",
 ]
+
+[[package]]
+name = "chainflip-core-engine-signer-protocol"
+version = "2.3.8"
 
 [[package]]
 name = "chainflip-elections-tracker"
@@ -9232,6 +9248,7 @@ dependencies = [
 name = "pallet-cf-validator"
 version = "0.1.0"
 dependencies = [
+ "cf-core-statechain-signer-protocol",
  "cf-primitives",
  "cf-runtime-utilities",
  "cf-test-utilities",

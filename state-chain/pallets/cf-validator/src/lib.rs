@@ -1534,6 +1534,12 @@ pub mod pallet {
 
 			T::GrandpaDelegation::remove_vote_delegation(caller_grandpa_key)
 		}
+
+		#[pallet::call_index(24)]
+		#[pallet::weight(Weight::zero())]
+		pub fn submit_statechain_signer_message_v1(origin: OriginFor<T>) -> DispatchResult {
+			Ok(())
+		}
 	}
 
 	#[pallet::genesis_config]

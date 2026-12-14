@@ -24,6 +24,7 @@ sp-std = { workspace = true }
 codec = { workspace = true, features = ["derive"] }
 scale-info = { workspace = true, features = ["derive"] }
 
+cf-core-definitions = { workspace = true }
 cf-utilities = { workspace = true }
 cf-proc-macros = { workspace = true }
 

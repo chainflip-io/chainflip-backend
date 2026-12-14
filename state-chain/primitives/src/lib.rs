@@ -44,6 +44,7 @@ use sp_std::{
 
 pub mod basis_points;
 pub mod chains;
+pub mod storage;
 
 #[macro_export]
 macro_rules! define_wrapper_type {

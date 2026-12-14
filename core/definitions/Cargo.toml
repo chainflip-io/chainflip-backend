@@ -1,0 +1,11 @@
+[package]
+authors = ["Chainflip team <https://github.com/chainflip-io>"]
+edition = "2021"
+name = "cf-core-definitions"
+version = "2.3.8"
+license = "Apache-2.0"
+
+[lints]
+workspace = true
+
+[dependencies]

@@ -12,9 +12,13 @@ members = [
 	"api/cf-rpc-types",
 	"api/cf-node-client",
 	"api/lib",
+	"core/definitions",
+	"core/engine-signer-protocol",
+	"core/statechain-signer-protocol",
 	"engine",
 	"engine-proc-macros",
 	"engine-runner-bin",
+	"engine-signer-bin",
 	"engine-upgrade-utils",
 	"engine/generate-genesis-keys",
 	"engine/multisig",
@@ -63,7 +67,7 @@ members = [
 	"utilities",
 	"utilities/proc-macros",
 	"utilities/scale-json",
-	"utilities/scale-json-event-logger", "engine-signer-bin",
+	"utilities/scale-json-event-logger",
 ]
 exclude = [
 	"state-chain/runtime-tests",
@@ -313,6 +317,11 @@ cf-traits = { path = "state-chain/traits", default-features = false }
 chainflip-node = { path = "state-chain/node", default-features = false }
 custom-rpc = { path = "state-chain/custom-rpc", default-features = false }
 state-chain-runtime = { path = "state-chain/runtime", default-features = false }
+
+# Chainflip Core
+cf-core-definitions = { path = "core/definitions" }
+engine-signer-protocol = { path = "core/engine-signer-protocol" }
+cf-core-statechain-signer-protocol = { path = "core/statechain-signer-protocol" }
 
 # Chainflip Engine + Api
 cf-engine-dylib = { path = "engine-dylib" }
