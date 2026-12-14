@@ -141,11 +141,10 @@ async function main(): Promise<void> {
   }
   const joiningNodes = nodesToJoin(expectedAuthorities);
 
-  // The vault doesn't depend on the rotation, only its proxy does.
-  const assetHubVaultCreateHandle = createAssetHubVault(cf.logger);
-
   // Step 1
-  await Promise.all([
+  const [hubVaultAddress] = await Promise.all([
+    // The vault doesn't depend on the rotation, only its proxy does.
+    createAssetHubVault(cf.logger),
     initializeArbitrumChain(cf.logger),
     initializeSolanaChain(cf.logger),
     initializeTronChain(cf.logger),
@@ -192,9 +191,6 @@ async function main(): Promise<void> {
   cf.info('Setting up external chains (Arbitrum, Solana, Assethub, Tron, Bsc) with new keys');
 
   const createAssethubProxy = async () => {
-    // Wait for the assethub vault Promise to resolve
-    const hubVaultAddress = await assetHubVaultCreateHandle;
-
     cf.info('Rotating Proxy and Funding Accounts on Assethub');
     const hubProxyAdded = observeEvent(cf.logger, 'proxy:ProxyAdded', {
       chain: 'assethub',
@@ -207,7 +203,7 @@ async function main(): Promise<void> {
 
     cf.debug(`Assethub Vault Proxy rotated and funded`);
 
-    return { hubVaultAddress, hubVaultEvent };
+    return hubVaultEvent;
   };
 
   const insertArbitrumKey = async () => {
@@ -234,7 +230,7 @@ async function main(): Promise<void> {
     cf.debug('Tron key inserted');
   };
 
-  const [{ hubVaultAddress, hubVaultEvent }] = await Promise.all([
+  const [hubVaultEvent] = await Promise.all([
     createAssethubProxy(),
     insertArbitrumKey(),
     insertSolanaKey(),

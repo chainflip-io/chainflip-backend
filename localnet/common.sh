@@ -112,21 +112,33 @@ function step() {
 }
 
 # Runs a start-up step concurrently with whatever follows. `wait_for_background_steps` joins them.
-BACKGROUND_STEPS=()
+BACKGROUND_PIDS=()
+BACKGROUND_NAMES=()
 function run_in_background() {
   "$@" &
-  BACKGROUND_STEPS+=($!)
+  BACKGROUND_PIDS+=($!)
+  BACKGROUND_NAMES+=("$1")
 }
 
-function wait_for_background_steps() {
+# Steps that are still running when the build exits early would otherwise be orphaned.
+function kill_background_steps() {
   local pid
-  for pid in "${BACKGROUND_STEPS[@]}"; do
-    if ! wait $pid; then
-      echo "❌ A start-up step failed. Check $DEBUG_OUTPUT_DESTINATION"
-      exit 1
-    fi
+  for pid in "${BACKGROUND_PIDS[@]}"; do kill "$pid" 2>/dev/null || true; done
+}
+trap kill_background_steps EXIT
+
+# Waits for every step before reporting, so that a failure doesn't orphan the others.
+function wait_for_background_steps() {
+  local i failed=()
+  for i in "${!BACKGROUND_PIDS[@]}"; do
+    wait "${BACKGROUND_PIDS[$i]}" || failed+=("${BACKGROUND_NAMES[$i]}")
   done
-  BACKGROUND_STEPS=()
+  BACKGROUND_PIDS=()
+  BACKGROUND_NAMES=()
+  if ((${#failed[@]})); then
+    echo "❌ Start-up step(s) failed: ${failed[*]}. Check $DEBUG_OUTPUT_DESTINATION"
+    exit 1
+  fi
 }
 
 function start_deposit_monitor() {
@@ -148,9 +160,9 @@ function start_indexer() {
 
 function generate_bouncer_types() {
   step "📐 Updating event schemas ..."
-  (cd bouncer && ./commands/generate_event_schemas.ts)
+  (cd bouncer && ./commands/generate_event_schemas.ts) >>$DEBUG_OUTPUT_DESTINATION 2>&1
   step "📐 Updating chaintypes ..."
-  (cd bouncer && ./commands/generate_chaintypes.ts)
+  (cd bouncer && ./commands/generate_chaintypes.ts) >>$DEBUG_OUTPUT_DESTINATION 2>&1
   step "📐 Bouncer types updated"
 }
 
