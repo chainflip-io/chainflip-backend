@@ -120,10 +120,19 @@ function run_in_background() {
   BACKGROUND_NAMES+=("$1")
 }
 
+# Children are listed before their parent is killed: once it dies they are re-parented to init and
+# `pgrep -P` no longer finds them. Killing the parent first also stops it from starting new ones.
+function kill_process_tree() {
+  local children child
+  children=$(pgrep -P "$1" || true)
+  kill "$1" 2>/dev/null || true
+  for child in $children; do kill_process_tree "$child"; done
+}
+
 # Steps that are still running when the build exits early would otherwise be orphaned.
 function kill_background_steps() {
   local pid
-  for pid in "${BACKGROUND_PIDS[@]}"; do kill "$pid" 2>/dev/null || true; done
+  for pid in "${BACKGROUND_PIDS[@]}"; do kill_process_tree "$pid"; done
 }
 trap kill_background_steps EXIT
 
