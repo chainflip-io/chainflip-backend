@@ -37,7 +37,7 @@ on:
 env:
   FORCE_COLOR: 1
   SOLANA_VERSION: v2.1.13
-  NODE_COUNT: "${{ inputs.node-count }}-node"
+  NODE_COUNT: "${{ inputs.node-count }}"
   BROKER_ENDPOINT: "${{ inputs.broker-endpoint }}"
   LP_ENDPOINT: "${{ inputs.lp-endpoint }}"
   CHAIN: "${{ inputs.chain }}"

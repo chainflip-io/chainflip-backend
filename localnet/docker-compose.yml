@@ -1,6 +1,6 @@
 services:
   eth-init:
-    image: ghcr.io/chainflip-io/chainflip-eth-contracts/localnet-initial-state:v1.5.1-${NODE_COUNT}
+    image: ghcr.io/chainflip-io/chainflip-eth-contracts/localnet-initial-state:v1.5.1-1-node
     pull_policy: if_not_present
     container_name: init
     platform: linux/amd64
@@ -18,7 +18,7 @@ services:
     command: /bin/sh -c "cp -R /solana/solana-ledger.tar.gz /test-ledger"
 
   arb-init:
-    image: ghcr.io/chainflip-io/chainflip-eth-contracts/arbitrum-gizmo-shop:v1.5.1-${NODE_COUNT}
+    image: ghcr.io/chainflip-io/chainflip-eth-contracts/arbitrum-gizmo-shop:v1.5.1-1-node
     restart: always
     container_name: arb-init
     pull_policy: if_not_present
@@ -34,7 +34,7 @@ services:
       - "/tmp/chainflip/data/redis-data:/data"
 
   geth:
-    image: ghcr.io/chainflip-io/chainflip-eth-contracts/geth:v1.5.1-${NODE_COUNT}
+    image: ghcr.io/chainflip-io/chainflip-eth-contracts/geth:v1.5.1-1-node
     container_name: geth
     platform: linux/amd64
     ports:
@@ -48,7 +48,7 @@ services:
       - "/tmp/chainflip/data/config:/config"
 
   bsc:
-    image: ghcr.io/chainflip-io/chainflip-eth-contracts/bsc:v1.5.1-${NODE_COUNT}
+    image: ghcr.io/chainflip-io/chainflip-eth-contracts/bsc:v1.5.1-1-node
     container_name: bsc-node
     platform: linux/amd64
     ports:
@@ -232,7 +232,7 @@ services:
       start_period: 10s
 
   tron:
-    image: ghcr.io/chainflip-io/chainflip-eth-contracts/tron:tron-v1.1.0-${NODE_COUNT}
+    image: ghcr.io/chainflip-io/chainflip-eth-contracts/tron:tron-v1.1.0-1-node
     pull_policy: if_not_present
     container_name: tron
     restart: unless-stopped
@@ -268,7 +268,7 @@ services:
   # an active peer connection so that wallet/broadcasttransaction is unblocked
   # (java-tron returns NO_CONNECTION when activePeerCount < 1).
   tron-peer:
-    image: ghcr.io/chainflip-io/chainflip-eth-contracts/tron:tron-v1.1.0-${NODE_COUNT}
+    image: ghcr.io/chainflip-io/chainflip-eth-contracts/tron:tron-v1.1.0-1-node
     pull_policy: if_not_present
     container_name: tron-peer
     restart: unless-stopped

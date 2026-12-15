@@ -23,6 +23,8 @@ on:
 env:
   FORCE_COLOR: 1
   SOLANA_VERSION: v2.1.13
+  # Keeps the "-node" suffix because the previous release's localnet scripts, which this
+  # workflow also runs, require it.
   NODE_COUNT: "1-node"
   CHAIN: "dev"
 
