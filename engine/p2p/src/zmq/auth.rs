@@ -102,6 +102,11 @@ impl Authenticator {
 		}
 	}
 
+	#[cfg(test)]
+	pub fn allowed_pubkeys(&self) -> HashMap<XPublicKey, AccountId> {
+		self.allowed_pubkeys.read().unwrap().map.clone()
+	}
+
 	/// This implements the core of the ZAP protocol: parses an
 	/// authentication request and provides a response
 	fn process_authentication_request(&self, socket: &zmq::Socket) {

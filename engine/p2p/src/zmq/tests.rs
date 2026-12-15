@@ -350,3 +350,136 @@ async fn reconnect_timer_keeps_stale_peer() {
 	context.reconnect_to_peer(&peer_id);
 	assert!(matches!(connection_state(&context, &peer_id), Some(ConnectionState::Stale)));
 }
+
+/// Whatever the order of admissions, evictions and connection events, each admitted peer's three
+/// records stay in step: its connection entry, the key → account mapping that attributes incoming
+/// messages, and the authenticator's allowed keys. A key that is no longer current must not be
+/// accepted. The sequences this is meant to reach include:
+/// - a key change while the peer is stale, connected, or awaiting reconnection;
+/// - eviction from each of those states;
+/// - a key change or eviction of one peer, which must leave the others untouched;
+/// - re-admission after eviction, and re-admission with unchanged info;
+/// - a reconnect timer firing after a key change or eviction;
+/// - a connection going stale from inactivity before a key change or eviction.
+mod peer_records {
+	use std::collections::{BTreeMap, HashMap};
+
+	use proptest::prelude::*;
+
+	use super::*;
+	use crate::XPublicKey;
+
+	const PEERS: u8 = 3;
+	const KEYS_PER_PEER: u8 = 2;
+
+	#[derive(Debug, Clone)]
+	enum Step {
+		Admit {
+			peer: u8,
+			key: u8,
+		},
+		Evict {
+			peer: u8,
+		},
+		Send {
+			peer: u8,
+		},
+		ConnectionFailure {
+			peer: u8,
+		},
+		ReconnectTimer {
+			peer: u8,
+		},
+		/// Every connection idles past `MAX_INACTIVITY_THRESHOLD`, then the activity check runs.
+		GoIdle,
+	}
+
+	fn step() -> impl Strategy<Value = Step> {
+		prop_oneof![
+			(0..PEERS, 0..KEYS_PER_PEER).prop_map(|(peer, key)| Step::Admit { peer, key }),
+			(0..PEERS).prop_map(|peer| Step::Evict { peer }),
+			(0..PEERS).prop_map(|peer| Step::Send { peer }),
+			(0..PEERS).prop_map(|peer| Step::ConnectionFailure { peer }),
+			(0..PEERS).prop_map(|peer| Step::ReconnectTimer { peer }),
+			Just(Step::GoIdle),
+		]
+	}
+
+	fn account(peer: u8) -> AccountId {
+		AccountId::new([peer; 32])
+	}
+
+	/// Distinct for every (peer, key), as the State Chain never registers one key for two accounts.
+	fn peer_info(peer: u8, key: u8) -> PeerInfo {
+		let mut seed = [0; 32];
+		seed[..2].copy_from_slice(&[peer, key]);
+		create_node_info(account(peer), &ed25519_dalek::SigningKey::from_bytes(&seed), 8100)
+	}
+
+	fn check_records(
+		context: &P2PContext,
+		admitted: &BTreeMap<AccountId, XPublicKey>,
+	) -> Result<(), TestCaseError> {
+		let connections: BTreeMap<_, _> = context
+			.active_connections
+			.map
+			.iter()
+			.map(|(account_id, connection)| (account_id.clone(), connection.info.pubkey))
+			.collect();
+		prop_assert_eq!(&connections, admitted);
+
+		let accounts_by_key: HashMap<_, _> =
+			admitted.iter().map(|(account_id, key)| (*key, account_id.clone())).collect();
+		prop_assert_eq!(&context.x25519_to_account_id, &accounts_by_key);
+		prop_assert_eq!(&context.authenticator.allowed_pubkeys(), &accounts_by_key);
+		Ok(())
+	}
+
+	proptest! {
+		// Each case starts its own ZMQ threads.
+		#![proptest_config(ProptestConfig::with_cases(64))]
+
+		#[test]
+		fn stay_in_step(steps in proptest::collection::vec(step(), 0..30)) {
+			// Paused, so that `GoIdle` can move the clock.
+			let runtime = tokio::runtime::Builder::new_current_thread()
+				.enable_time()
+				.start_paused(true)
+				.build()
+				.unwrap();
+			runtime.block_on(async {
+				let (mut context, _monitor_events, _reconnects) = create_context();
+				let mut admitted = BTreeMap::new();
+
+				for step in steps {
+					match step {
+						Step::Admit { peer, key } => {
+							let peer_info = peer_info(peer, key);
+							admitted.insert(
+								peer_info.account_id.clone(),
+								ZmqPeerInfo::from(peer_info.clone()).pubkey,
+							);
+							context.on_peer_admission(PeerAdmission::Admit(peer_info));
+						},
+						// Only admitted peers are evicted, as `PeerSet` guarantees.
+						Step::Evict { peer } =>
+							if admitted.remove(&account(peer)).is_some() {
+								context.on_peer_admission(PeerAdmission::Evict(account(peer)));
+							},
+						Step::Send { peer } => context.send_message(account(peer), b"test".to_vec()),
+						Step::ConnectionFailure { peer } => context
+							.handle_monitor_event(MonitorEvent::ConnectionFailure(account(peer))),
+						Step::ReconnectTimer { peer } => context.reconnect_to_peer(&account(peer)),
+						Step::GoIdle => {
+							tokio::time::advance(MAX_INACTIVITY_THRESHOLD + Duration::from_secs(1))
+								.await;
+							context.check_activity();
+						},
+					}
+					check_records(&context, &admitted)?;
+				}
+				Ok::<_, TestCaseError>(())
+			})?;
+		}
+	}
+}
