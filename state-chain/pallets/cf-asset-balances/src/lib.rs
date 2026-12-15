@@ -304,6 +304,11 @@ pub mod pallet {
 		ValueQuery,
 	>;
 
+	/// Balances of the affected assets recorded after the November 2026 incident.
+	/// Each balance is in the asset's atomic units and increases as funds are added.
+	#[pallet::storage]
+	pub type RecoveryFund<T: Config> = StorageMap<_, Twox64Concat, Asset, AssetAmount, ValueQuery>;
+
 	#[pallet::storage]
 	pub type RefundFeeMultiple<T> =
 		StorageMap<_, Twox64Concat, ForeignChain, u32, ValueQuery, ConstU32<100>>;

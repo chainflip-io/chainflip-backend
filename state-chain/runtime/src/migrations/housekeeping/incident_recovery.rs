@@ -22,23 +22,22 @@
 //!
 //! All or nothing, it closes every pool order and trading strategy, closes out every loan account
 //! at the fixed prices in [prices], closes every lending and boost position, then sweeps free
-//! balances in [AFFECTED_ASSETS] into recovery balances.
+//! balances in [AFFECTED_ASSETS] into recovery balances. The vault snapshot supplies the initial
+//! balances of [RecoveryFund].
 
 pub mod prices;
 
 use crate::{AssetBalances, LendingPools, LiquidityPools, Runtime, TradingStrategy};
-use cf_primitives::Asset;
+use cf_primitives::{Asset, AssetAmount};
 use cf_runtime_utilities::{genesis_hashes, log_or_panic};
 use cf_traits::PoolOrdersManager;
 use frame_support::{storage::with_storage_layer, traits::OnRuntimeUpgrade, weights::Weight};
-use pallet_cf_asset_balances::RecoveryBalances;
+use pallet_cf_asset_balances::{RecoveryBalances, RecoveryFund, WithheldAssets};
 use sp_runtime::{DispatchError, DispatchResult};
 use sp_std::{collections::btree_set::BTreeSet, vec::Vec};
 
 #[cfg(feature = "try-runtime")]
 use crate::RuntimeEvent;
-#[cfg(feature = "try-runtime")]
-use cf_primitives::AssetAmount;
 #[cfg(feature = "try-runtime")]
 use codec::{Decode, Encode};
 #[cfg(feature = "try-runtime")]
@@ -56,6 +55,15 @@ use sp_std::collections::btree_map::BTreeMap;
 
 /// The assets whose vault funds were stolen.
 pub const AFFECTED_ASSETS: [Asset; 4] = [Asset::Eth, Asset::Usdc, Asset::Usdt, Asset::Btc];
+
+/// Active vaults at Ethereum block 26,635,181 and Bitcoin block 980,269.
+/// See recovery/vault-balances-2026-12-15.json for block hashes and verification details.
+const VAULT_SNAPSHOT: [(Asset, AssetAmount); 4] = [
+	(Asset::Eth, 8_664_313_431_846_417_642),
+	(Asset::Usdc, 4_342_791_273),
+	(Asset::Usdt, 10_816_044_841),
+	(Asset::Btc, 747_625_314),
+];
 
 /// Only this migration records recovery balances, so any existing means it has already run.
 fn should_run() -> bool {
@@ -134,6 +142,14 @@ impl OnRuntimeUpgrade for IncidentRecovery {
 			AssetBalances::sweep_free_balances_into_recovery_balances(&BTreeSet::from(
 				AFFECTED_ASSETS,
 			));
+
+			for (asset, amount) in VAULT_SNAPSHOT {
+				RecoveryFund::<Runtime>::insert(asset, amount);
+			}
+			// The full ETH vault balance is recorded in the recovery fund. BTC reconciliation only
+			// tracks the difference between estimated and actual mining fees.
+			let withheld = WithheldAssets::<Runtime>::take(Asset::Eth);
+			log::info!("🩹 Reset withheld ETH fees of {withheld} wei");
 			Ok(())
 		}) {
 			log_or_panic!(
@@ -141,7 +157,8 @@ impl OnRuntimeUpgrade for IncidentRecovery {
 			);
 		}
 
-		Weight::zero()
+		<Runtime as frame_system::Config>::DbWeight::get()
+			.reads_writes(1, (VAULT_SNAPSHOT.len() as u64).saturating_add(1))
 	}
 
 	#[cfg(feature = "try-runtime")]
@@ -179,6 +196,12 @@ impl OnRuntimeUpgrade for IncidentRecovery {
 			RecoveryBalances::<Runtime>::iter_keys().next().is_some(),
 			"no recovery balances recorded"
 		);
+		ensure!(
+			RecoveryFund::<Runtime>::iter().collect::<BTreeMap<_, _>>() ==
+				BTreeMap::from(VAULT_SNAPSHOT),
+			"recovery fund differs from the vault snapshot"
+		);
+		ensure!(WithheldAssets::<Runtime>::get(Asset::Eth) == 0, "ETH fees still withheld");
 
 		check_everything_closed()?;
 		check_close_outs(state.events_before as usize)?;
@@ -368,4 +391,68 @@ fn log_recovery_balances() {
 		let _ = writeln!(csv, "{asset:?},{total}");
 	}
 	log::info!("🩹 Recovery balances:\n{csv}");
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+	use pallet_cf_asset_balances::FreeBalances;
+	use sp_core::H256;
+
+	#[test]
+	fn records_vault_snapshot_once_without_offsetting_claims() {
+		sp_io::TestExternalities::default().execute_with(|| {
+			frame_system::BlockHash::<Runtime>::insert(0, H256::from(genesis_hashes::BERGHAIN));
+			let account = crate::AccountId::new([1; 32]);
+			FreeBalances::<Runtime>::insert(&account, Asset::Btc, 100);
+
+			#[cfg(feature = "try-runtime")]
+			IncidentRecovery::try_on_runtime_upgrade(true).unwrap();
+			#[cfg(not(feature = "try-runtime"))]
+			IncidentRecovery::on_runtime_upgrade();
+
+			assert_eq!(RecoveryBalances::<Runtime>::get(&account, Asset::Btc), 100);
+			assert_eq!(
+				RecoveryFund::<Runtime>::iter_keys().collect::<BTreeSet<_>>(),
+				BTreeSet::from(AFFECTED_ASSETS)
+			);
+			for (asset, amount) in VAULT_SNAPSHOT {
+				assert_eq!(RecoveryFund::<Runtime>::get(asset), amount);
+			}
+
+			RecoveryFund::<Runtime>::insert(Asset::Btc, 1);
+			IncidentRecovery::on_runtime_upgrade();
+			assert_eq!(RecoveryFund::<Runtime>::get(Asset::Btc), 1);
+		});
+	}
+
+	#[test]
+	fn resets_only_withheld_eth_once() {
+		sp_io::TestExternalities::default().execute_with(|| {
+			frame_system::BlockHash::<Runtime>::insert(0, H256::from(genesis_hashes::BERGHAIN));
+			FreeBalances::<Runtime>::insert(crate::AccountId::new([1; 32]), Asset::Eth, 100);
+			WithheldAssets::<Runtime>::insert(Asset::Eth, 50);
+			WithheldAssets::<Runtime>::insert(Asset::Btc, 40);
+			WithheldAssets::<Runtime>::insert(Asset::ArbEth, 30);
+
+			IncidentRecovery::on_runtime_upgrade();
+			assert_eq!(WithheldAssets::<Runtime>::get(Asset::Eth), 0);
+			assert_eq!(WithheldAssets::<Runtime>::get(Asset::Btc), 40);
+			assert_eq!(WithheldAssets::<Runtime>::get(Asset::ArbEth), 30);
+
+			WithheldAssets::<Runtime>::insert(Asset::Eth, 10);
+			IncidentRecovery::on_runtime_upgrade();
+			assert_eq!(WithheldAssets::<Runtime>::get(Asset::Eth), 10);
+		});
+	}
+
+	#[test]
+	fn skips_vault_snapshot_on_other_networks() {
+		sp_io::TestExternalities::default().execute_with(|| {
+			WithheldAssets::<Runtime>::insert(Asset::Eth, 50);
+			IncidentRecovery::on_runtime_upgrade();
+			assert!(RecoveryFund::<Runtime>::iter_keys().next().is_none());
+			assert_eq!(WithheldAssets::<Runtime>::get(Asset::Eth), 50);
+		});
+	}
 }

@@ -6058,6 +6058,18 @@ export interface ChainStorage extends GenericChainStorage {
     >;
 
     /**
+     * Balances of the affected assets recorded after the November 2026 incident.
+     * Each balance is in the asset's atomic units and increases as funds are added.
+     *
+     * @param {CfPrimitivesChainsAssetsAnyAsset} arg
+     * @param {Callback<bigint> =} callback
+     **/
+    recoveryFund: GenericStorageQuery<
+      (arg: CfPrimitivesChainsAssetsAnyAsset) => bigint,
+      CfPrimitivesChainsAssetsAnyAsset
+    >;
+
+    /**
      *
      * @param {CfPrimitivesChainsForeignChain} arg
      * @param {Callback<number> =} callback

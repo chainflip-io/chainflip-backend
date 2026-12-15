@@ -1,0 +1,85 @@
+{
+  "snapshot_date_utc": "2026-12-15",
+  "scope": "Confirmed mainnet holdings of the four affected assets at the active vault addresses. Each chain has its own block reference. Excludes separate deposit channels and broker addresses, and is not netted against any recorded balances. No reconciliation or allocation applied.",
+  "vault_identification": {
+    "network": "Chainflip Berghain",
+    "rpc": "https://mainnet-rpc.chainflip.io",
+    "genesis_hash": "0x8b8c140b0af9db70686583e3f6bf2a59052bfe9584b97d20c45068281e976eb9",
+    "finalized_block": 16136031,
+    "block_hash": "0xad3be24c5c9bc9cdcf7d0c8145b5e2df30478713c1e5665488dbc20e9784630e",
+    "timestamp_utc": "2026-12-15T10:57:12.000Z",
+    "epoch": 610,
+    "methods": [
+      "cf_get_vault_addresses",
+      "cf_current_epoch"
+    ],
+    "contracts": "https://docs.chainflip.io/protocol/supported-chains-assets/mainnet-addresses"
+  },
+  "ethereum": {
+    "chain_id": 1,
+    "vault": "0xf5e10380213880111522dd0efd3dbb45b9f62bcc",
+    "finalized_block": 26635181,
+    "block_hash": "0x90aae4c07e054fa259fc9e2e29f3fe8b2e8780ad6d4698a85dbcf822d7cdddca",
+    "timestamp_utc": "2026-12-15T10:43:35Z",
+    "balances": {
+      "ETH": {
+        "balance": "8.664313431846417642",
+        "atomic_units": "8664313431846417642",
+        "decimals": 18
+      },
+      "USDC": {
+        "balance": "4342.791273",
+        "atomic_units": "4342791273",
+        "decimals": 6,
+        "contract": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
+      },
+      "USDT": {
+        "balance": "10816.044841",
+        "atomic_units": "10816044841",
+        "decimals": 6,
+        "contract": "0xdac17f958d2ee523a2206206994597c13d831ec7"
+      }
+    },
+    "verification": {
+      "providers": [
+        "https://ethereum-rpc.publicnode.com",
+        "https://eth.drpc.org"
+      ],
+      "method": "Both providers returned the same mainnet block hash, eth_getBalance(vault) and eth_call balanceOf(vault) for each token at the recorded block number."
+    }
+  },
+  "bitcoin": {
+    "vault": "bc1pydnzsdth62vzdmp5dzzue624lp6jr70a0xlw43tmusvz58v0gttsgd54n3",
+    "tip_height": 980269,
+    "tip_hash": "00000000000000000001f08b66cacb11658c5657ba15daa284a7121529dc32f3",
+    "tip_timestamp_utc": "2026-12-15T10:34:20Z",
+    "balances": {
+      "BTC": {
+        "balance": "7.47625314",
+        "atomic_units": "747625314",
+        "decimals": 8
+      }
+    },
+    "utxos": [
+      {
+        "txid": "a39d6eabf53b8ed812d9818d75a8c746037f7a470e2d51e1758d76d839473478",
+        "vout": 0,
+        "satoshis": 747625314,
+        "block_height": 980254,
+        "block_hash": "0000000000000000000000e567000c00228d4056df0fba59722502fd3f1cf503",
+        "confirmations": 16
+      }
+    ],
+    "verification": {
+      "providers": [
+        "https://blockstream.info/api",
+        "https://mempool.space/api"
+      ],
+      "method": "Both providers agreed on the tip block hash and confirmed /address/{vault}/utxo output. Blockstream returned the same tip hash after the reads. The funding transaction output matches the vault address and amount.",
+      "cf_monitoring_btc_utxos": {
+        "total_balance": 747625314,
+        "count": 1
+      }
+    }
+  }
+}
