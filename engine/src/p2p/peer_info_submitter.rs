@@ -133,7 +133,7 @@ mod tests {
 		mocks::MockStateChainClient,
 	};
 	use mockall::predicate::eq;
-	use sp_core::{ed25519, H256};
+	use sp_core::ed25519;
 	use state_chain_runtime::{AccountId, Runtime};
 
 	const PORT: Port = 8078;
@@ -229,41 +229,5 @@ mod tests {
 		)
 		.await
 		.unwrap();
-	}
-
-	/// Registrations whose key isn't a valid Ed25519 point are left out.
-	#[tokio::test]
-	async fn reads_the_registered_peers_with_valid_keys() {
-		let block_hash = H256::from_low_u64_le(1);
-		let valid = AccountId::new([1; 32]);
-		let invalid = AccountId::new([2; 32]);
-		let valid_key = pubkey(&P2PKey::new(&[7; 32]));
-		let invalid_key = (0..=u8::MAX)
-			.map(|byte| ed25519::Public::from([byte; 32]))
-			.find(|key| ed25519_dalek::VerifyingKey::from_bytes(&key.0).is_err())
-			.unwrap();
-
-		let mut state_chain_client = MockStateChainClient::new();
-		state_chain_client
-			.expect_storage_map::<pallet_cf_validator::AccountPeerMapping<Runtime>, Vec<_>>()
-			.with(eq(block_hash))
-			.once()
-			.return_once({
-				let (valid, invalid) = (valid.clone(), invalid.clone());
-				move |_| {
-					Ok(vec![
-						(valid, (valid_key, PORT, ip().into())),
-						(invalid, (invalid_key, PORT, ip().into())),
-					])
-				}
-			});
-
-		assert_eq!(
-			crate::p2p::get_peer_infos(&state_chain_client, block_hash).await.unwrap(),
-			std::collections::BTreeMap::from([(
-				valid.clone(),
-				PeerInfo::new(valid, valid_key, ip(), PORT).unwrap()
-			)])
-		);
 	}
 }

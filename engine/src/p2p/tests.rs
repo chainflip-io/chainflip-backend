@@ -159,6 +159,36 @@ fn expect_allowed_set(
 		.return_once(move |_| Ok(rotation_phase));
 }
 
+/// Registrations whose key isn't a valid Ed25519 point are left out.
+#[tokio::test]
+async fn reads_the_registered_peers_with_valid_keys() {
+	let block_hash = H256::from_low_u64_le(1);
+	let invalid_key = (0..=u8::MAX)
+		.map(|byte| Ed25519PublicKey::from_raw([byte; 32]))
+		.find(|key| ed25519_dalek::VerifyingKey::from_bytes(&key.0).is_err())
+		.unwrap();
+
+	let mut client = MockStateChainClient::new();
+	client
+		.expect_storage_map::<AccountPeerMapping<Runtime>, Vec<_>>()
+		.with(eq(block_hash))
+		.once()
+		.return_once(move |_| {
+			Ok(vec![
+				(account(1), (pubkey(1), PORT, Ipv6Addr::LOCALHOST.into())),
+				(account(2), (invalid_key, PORT, Ipv6Addr::LOCALHOST.into())),
+			])
+		});
+
+	assert_eq!(
+		get_peer_infos(&client, block_hash).await.unwrap(),
+		BTreeMap::from([(
+			account(1),
+			PeerInfo::new(account(1), pubkey(1), Ipv6Addr::LOCALHOST, PORT).unwrap()
+		)])
+	);
+}
+
 #[tokio::test]
 async fn monitor_peers_forwards_registrations_and_the_allowed_set() {
 	let mut client = MockStateChainClient::new();
