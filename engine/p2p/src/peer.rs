@@ -27,7 +27,7 @@ use std::{
 
 use cf_utilities::Port;
 
-use crate::{message::AccountId, EdPublicKey};
+use crate::message::AccountId;
 
 /// Information about a peer, shared across all transports.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -42,7 +42,7 @@ pub struct PeerInfo {
 impl PeerInfo {
 	pub fn new(
 		account_id: AccountId,
-		ed_public_key: EdPublicKey,
+		registered_key: sp_core::ed25519::Public,
 		ip: Ipv6Addr,
 		port: Port,
 	) -> Result<Self, ed25519_dalek::SignatureError> {
@@ -50,7 +50,7 @@ impl PeerInfo {
 		// it keeps an unusable key from ever reaching a transport.
 		Ok(PeerInfo {
 			account_id,
-			ed_pubkey: ed25519_dalek::VerifyingKey::from_bytes(&ed_public_key.0)?,
+			ed_pubkey: ed25519_dalek::VerifyingKey::from_bytes(&registered_key.0)?,
 			ip,
 			port,
 		})

@@ -23,8 +23,6 @@
 //!
 //! Payloads are opaque: framing and routing them for multisig is the engine's job.
 
-use sp_core::ed25519;
-
 // Transport modules
 pub mod zmq;
 
@@ -49,7 +47,6 @@ pub use peer::{PeerInfo, PeerUpdate};
 /// blocking.
 pub const INCOMING_MESSAGE_PER_PEER_LIMIT: usize = 100;
 
-pub type EdPublicKey = ed25519::Public;
 pub type XPublicKey = x25519_dalek::PublicKey;
 
 pub fn pk_to_string(pk: &XPublicKey) -> String {

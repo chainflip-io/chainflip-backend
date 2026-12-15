@@ -122,7 +122,6 @@ mod tests {
 	use proptest::prelude::*;
 
 	use super::*;
-	use crate::EdPublicKey;
 
 	const US: u8 = 0;
 
@@ -138,7 +137,7 @@ mod tests {
 	fn peer_info(id: u8, variant: u8) -> PeerInfo {
 		PeerInfo::new(
 			account(id),
-			EdPublicKey::from_raw(
+			sp_core::ed25519::Public::from_raw(
 				ed25519_dalek::SigningKey::from_bytes(&[id; 32]).verifying_key().to_bytes(),
 			),
 			Ipv6Addr::LOCALHOST,
