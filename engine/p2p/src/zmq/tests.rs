@@ -98,6 +98,12 @@ fn create_keypair() -> ed25519_dalek::SigningKey {
 	ed25519_dalek::SigningKey::generate(&mut rand::thread_rng())
 }
 
+/// A port nothing is listening on, for a node to bind. Another process could take it before the
+/// node does, which is unlikely enough for a test.
+fn free_port() -> Port {
+	std::net::TcpListener::bind("0.0.0.0:0").unwrap().local_addr().unwrap().port()
+}
+
 /// Ensure that a node can (eventually) receive messages from a peer
 /// even if the latter initially fails the authentication check
 // TODO: consider breaking this into more granular tests
@@ -106,10 +112,8 @@ async fn connect_two_nodes() {
 	let node_key1 = create_keypair();
 	let node_key2 = create_keypair();
 
-	// TODO: automatically select ports to avoid any potential conflicts
-	// with other tests
-	let pi1 = create_node_info(AccountId::new([1; 32]), &node_key1, 8087);
-	let pi2 = create_node_info(AccountId::new([2; 32]), &node_key2, 8088);
+	let pi1 = create_node_info(AccountId::new([1; 32]), &node_key1, free_port());
+	let pi2 = create_node_info(AccountId::new([2; 32]), &node_key2, free_port());
 
 	// Node 1 knows about node 2 from the startup
 	let node1 = spawn_node(&node_key1, 0, pi1.clone(), &[pi1.clone(), pi2.clone()]);
@@ -172,10 +176,8 @@ async fn can_connect_after_pubkey_change() {
 	let node_key1 = create_keypair();
 	let node_key2 = create_keypair();
 
-	// TODO: automatically select ports to avoid any potential conflicts
-	// with other tests
-	let pi1 = create_node_info(AccountId::new([1; 32]), &node_key1, 8091);
-	let pi2 = create_node_info(AccountId::new([2; 32]), &node_key2, 8092);
+	let pi1 = create_node_info(AccountId::new([1; 32]), &node_key1, free_port());
+	let pi2 = create_node_info(AccountId::new([2; 32]), &node_key2, free_port());
 
 	let mut node1 = spawn_node(&node_key1, 0, pi1.clone(), &[pi1.clone(), pi2.clone()]);
 	let mut node2 = spawn_node(&node_key2, 1, pi2.clone(), &[pi1.clone(), pi2.clone()]);
@@ -194,7 +196,7 @@ async fn can_connect_after_pubkey_change() {
 
 	// Node 2 connects with a different key:
 	let node_key2b = create_keypair();
-	let pi2 = create_node_info(AccountId::new([2; 32]), &node_key2b, 8093);
+	let pi2 = create_node_info(AccountId::new([2; 32]), &node_key2b, free_port());
 	let mut node2b = spawn_node(&node_key2b, 1, pi2.clone(), &[pi1.clone(), pi2.clone()]);
 
 	// Node 1 learn about Node 2's new key:
@@ -214,8 +216,8 @@ async fn stale_connections() {
 	let node_key1 = create_keypair();
 	let node_key2 = create_keypair();
 
-	let pi1 = create_node_info(AccountId::new([1; 32]), &node_key1, 8094);
-	let pi2 = create_node_info(AccountId::new([2; 32]), &node_key2, 8095);
+	let pi1 = create_node_info(AccountId::new([1; 32]), &node_key1, free_port());
+	let pi2 = create_node_info(AccountId::new([2; 32]), &node_key2, free_port());
 
 	let mut node1 = spawn_node(&node_key1, 0, pi1.clone(), &[pi1.clone(), pi2.clone()]);
 	let mut node2 = spawn_node(&node_key2, 1, pi2.clone(), &[pi1.clone(), pi2.clone()]);
@@ -241,8 +243,8 @@ async fn deregistered_peer_is_cut_off() {
 	let node_key1 = create_keypair();
 	let node_key2 = create_keypair();
 
-	let pi1 = create_node_info(AccountId::new([1; 32]), &node_key1, 8098);
-	let pi2 = create_node_info(AccountId::new([2; 32]), &node_key2, 8099);
+	let pi1 = create_node_info(AccountId::new([1; 32]), &node_key1, free_port());
+	let pi2 = create_node_info(AccountId::new([2; 32]), &node_key2, free_port());
 
 	let mut node1 = spawn_node(&node_key1, 0, pi1.clone(), &[pi1.clone(), pi2.clone()]);
 	let mut node2 = spawn_node(&node_key2, 1, pi2.clone(), &[pi1.clone(), pi2.clone()]);
