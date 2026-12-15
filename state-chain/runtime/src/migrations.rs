@@ -22,7 +22,7 @@ pub mod broker_withdrawal_addresses_to_asset_balances;
 pub mod failed_broadcast_chain;
 pub mod fee_swap_cleanup;
 pub mod housekeeping;
-pub mod recovery;
 pub mod network_lockdown;
+pub mod recovery;
 pub mod refund_addresses_to_asset_balances;
 pub mod safe_mode;

@@ -458,7 +458,11 @@ impl OnRuntimeUpgrade for Migration {
 			log::info!(target: LOG_TARGET, "Recovery not required");
 			return <Runtime as frame_system::Config>::DbWeight::get().reads(2)
 		}
-		if let Err(error) = migrate() {
+		// The fetches' signing requests must reach the engines, but `on_initialize` clears CFE
+		// events emitted before it.
+		if let Err(error) =
+			pallet_cf_cfe_interface::Pallet::<Runtime>::preserve_upgrade_events(migrate)
+		{
 			log::error!(target: LOG_TARGET, "Recovery cleanup rolled back: {error:?}");
 		}
 		// Temporary budget: leave headroom for the other runtime-upgrade hooks.

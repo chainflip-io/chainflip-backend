@@ -108,6 +108,35 @@ fn fetches_remaining_usdt_from_deployed_ethereum_channel() {
 }
 
 #[test]
+fn fetch_signing_requests_reach_the_engines() {
+	use frame_support::traits::Hooks;
+	use pallet_cf_cfe_interface::{CfeEvent, CfeEvents};
+
+	sp_io::TestExternalities::default().execute_with(|| {
+		setup();
+		// A signer for the key's epoch, so the requests are sent to the engines.
+		pallet_cf_validator::HistoricalAuthorities::<Runtime>::insert(
+			1,
+			vec![AccountId::new([1; 32])],
+		);
+		run_migration();
+		<pallet_cf_cfe_interface::Pallet<Runtime> as Hooks<_>>::on_initialize(2);
+
+		// One for the Ethereum fetch and one for the batched Tron fetches.
+		assert_eq!(
+			CfeEvents::<Runtime>::get()
+				.into_iter()
+				.filter(|event| matches!(
+					event,
+					CfeEvent::<Runtime>::EvmThresholdSignatureRequest(_)
+				))
+				.count(),
+			2
+		);
+	});
+}
+
+#[test]
 fn unsupported_ethereum_recovery_asset_rolls_back_cleanup_and_signing() {
 	sp_io::TestExternalities::default().execute_with(|| {
 		setup();
