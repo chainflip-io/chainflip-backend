@@ -20,7 +20,8 @@ use crate::{
 	client::{
 		self,
 		ceremony_manager::{
-			CeremonyHandle, CeremonyManager, CeremonyRequestState, SigningCeremony,
+			CeremonyHandle, CeremonyManager, CeremonyRequestState, CeremonyTrait, KeygenCeremony,
+			SigningCeremony,
 		},
 		ceremony_runner::CeremonyRunner,
 		common::{BroadcastFailureReason, SigningFailureReason, SigningStageName},
@@ -423,7 +424,7 @@ async fn should_cleanup_unauthorised_ceremony_if_not_participating() {
 
 // Test that the ceremony manager will take an incoming p2p message and give it to the ceremony
 // runner. Also checks that the ceremony runner processes incoming messages.
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn should_route_p2p_message() {
 	let our_account_id = ACCOUNT_IDS[0].clone();
 	let sender_account_id = ACCOUNT_IDS[1].clone();
@@ -448,6 +449,9 @@ async fn should_route_p2p_message() {
 	};
 
 	let _result = ceremony_request_sender.send(request);
+
+	// Let the ceremony start
+	tokio::time::sleep(KeygenCeremony::<EvmCryptoScheme>::START_DELAY).await;
 
 	// Receive the stage 1 broadcast
 	let _stage_1_broadcast = tokio::time::timeout(PROCESSING_TIMEOUT, outgoing_p2p_receiver.recv())
