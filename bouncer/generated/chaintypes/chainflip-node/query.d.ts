@@ -4476,6 +4476,16 @@ export interface ChainStorage extends GenericChainStorage {
     cfeEvents: GenericStorageQuery<() => Array<CfeEventsCfeEvent>>;
 
     /**
+     * Events emitted by runtime-upgrade migrations. Migrations run before `on_initialize` in the
+     * same block, so events they append to [`CfeEvents`] would be cleared before the engines
+     * see them. Migrations park them here instead (see [`Pallet::preserve_upgrade_events`]) and
+     * `on_initialize` publishes them.
+     *
+     * @param {Callback<Array<CfeEventsCfeEvent>> =} callback
+     **/
+    runtimeUpgradeEvents: GenericStorageQuery<() => Array<CfeEventsCfeEvent>>;
+
+    /**
      * Generic pallet storage query
      **/
     [storage: string]: GenericStorageQuery;

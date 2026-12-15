@@ -561,6 +561,7 @@ pub type MigrationsForV2_3 = (
 	migrations::assethub_elections::ResetAssethubElections,
 	migrations::broker_withdrawal_addresses_to_asset_balances::Migration,
 	migrations::refund_addresses_to_asset_balances::Migration,
+	migrations::network_lockdown::Migration,
 );
 
 #[cfg(test)]

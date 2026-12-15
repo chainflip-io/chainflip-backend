@@ -32,7 +32,7 @@ use chainflip_node::{
 use pallet_cf_elections::{
 	electoral_systems::blockchain::delta_based_ingress::BackoffSettings, InitialState,
 };
-use pallet_cf_validator::SetSizeParameters;
+use pallet_cf_validator::{DelegationAcceptance, OperatorSettings, SetSizeParameters};
 use sp_consensus_aura::sr25519::AuthorityId as AuraId;
 use sp_consensus_grandpa::AuthorityId as GrandpaId;
 use sp_core::H160;
@@ -103,6 +103,7 @@ pub struct ExtBuilder {
 	epoch_duration: BlockNumber,
 	max_authorities: AuthorityCount,
 	min_authorities: AuthorityCount,
+	genesis_operators: Vec<(AccountId, Vec<(AccountId, FlipBalance)>)>,
 }
 
 impl Default for ExtBuilder {
@@ -113,6 +114,7 @@ impl Default for ExtBuilder {
 			genesis_accounts: Default::default(),
 			root: Default::default(),
 			epoch_duration: Default::default(),
+			genesis_operators: Default::default(),
 		}
 	}
 }
@@ -128,6 +130,18 @@ impl ExtBuilder {
 		accounts: &[(AccountId, AccountRole, FlipBalance)],
 	) -> Self {
 		self.genesis_accounts.extend_from_slice(accounts);
+		self
+	}
+
+	/// Registers `operator` at genesis, managing `validators` (with their genesis balances) as
+	/// genesis authorities. A single validator with no delegators bids and earns as if it were
+	/// independent.
+	pub fn with_operator(
+		mut self,
+		operator: AccountId,
+		validators: impl IntoIterator<Item = (AccountId, FlipBalance)>,
+	) -> Self {
+		self.genesis_operators.push((operator, validators.into_iter().collect()));
 		self
 	}
 
@@ -153,6 +167,23 @@ impl ExtBuilder {
 
 	/// Default ext configuration with BlockNumber 1
 	pub fn build(&self) -> TestRunner<()> {
+		assert!(
+			self.genesis_accounts.iter().all(|(_, role, _)| *role != AccountRole::Validator),
+			"Genesis validators must be added through `with_operator`."
+		);
+		let genesis_accounts: Vec<(AccountId, AccountRole, FlipBalance)> = self
+			.genesis_accounts
+			.iter()
+			.cloned()
+			.chain(self.genesis_operators.iter().flat_map(|(operator, validators)| {
+				std::iter::once((operator.clone(), AccountRole::Operator, MIN_FUNDING)).chain(
+					validators.iter().map(|(validator, balance)| {
+						(validator.clone(), AccountRole::Validator, *balance)
+					}),
+				)
+			}))
+			.collect();
+
 		let key_components = EthKeyComponents::generate(GENESIS_KEY_SEED, GENESIS_EPOCH);
 		let ethereum_vault_key = key_components.agg_key();
 
@@ -162,8 +193,7 @@ impl ExtBuilder {
 			// These are set indirectly via the session pallet.
 			grandpa: Default::default(),
 			session: SessionConfig {
-				keys: self
-					.genesis_accounts
+				keys: genesis_accounts
 					.iter()
 					.map(|x| {
 						(
@@ -185,8 +215,7 @@ impl ExtBuilder {
 				daily_slashing_rate: Permill::from_perthousand(1),
 			},
 			funding: FundingConfig {
-				genesis_accounts: self
-					.genesis_accounts
+				genesis_accounts: genesis_accounts
 					.iter()
 					.map(|(id, _role, amount)| (id.clone(), *amount))
 					.collect::<Vec<_>>(),
@@ -197,8 +226,7 @@ impl ExtBuilder {
 			reputation: ReputationConfig {
 				accrual_ratio: ACCRUAL_RATIO,
 				penalties: PENALTIES.to_vec(),
-				genesis_validators: self
-					.genesis_accounts
+				genesis_validators: genesis_accounts
 					.iter()
 					.filter_map(|(id, role, ..)| {
 						matches!(role, AccountRole::Validator).then_some(id.clone())
@@ -210,16 +238,22 @@ impl ExtBuilder {
 				expiry_span: EXPIRY_SPAN_IN_SECONDS,
 			},
 			validator: ValidatorConfig {
-				genesis_authorities: self
-					.genesis_accounts
+				genesis_authority_operators: self
+					.genesis_operators
 					.iter()
-					.filter_map(|(id, role, ..)| {
-						matches!(role, AccountRole::Validator).then_some(id.clone())
+					.map(|(operator, validators)| {
+						(
+							operator.clone(),
+							OperatorSettings {
+								fee_bps: pallet_cf_validator::DEFAULT_MIN_OPERATOR_FEE,
+								delegation_acceptance: DelegationAcceptance::Allow,
+							},
+							validators.iter().map(|(validator, _)| validator.clone()).collect(),
+						)
 					})
 					.collect(),
 				epoch_duration: self.epoch_duration,
-				bond: self
-					.genesis_accounts
+				bond: genesis_accounts
 					.iter()
 					.filter_map(|(.., role, amount)| {
 						matches!(role, AccountRole::Validator).then_some(*amount)
@@ -248,9 +282,10 @@ impl ExtBuilder {
 				..Default::default()
 			},
 			account_roles: AccountRolesConfig {
-				initial_account_roles: self
-					.genesis_accounts
+				// Genesis validators are registered by accepting their operator's claim.
+				initial_account_roles: genesis_accounts
 					.iter()
+					.filter(|(_, role, _)| *role != AccountRole::Validator)
 					.map(|(id, role, _)| (id.clone(), *role))
 					.collect(),
 				genesis_vanity_names: Default::default(),

@@ -43,7 +43,10 @@ fn account_deletion_removes_relevant_storage_items() {
 			.fund_account(backup_node.clone(), min_funding);
 		testnet.move_forward_blocks(1);
 
-		network::Cli::register_as_validator(&backup_node);
+		network::Cli::register_as_validator(
+			&backup_node,
+			&network::register_operator_for(&backup_node),
+		);
 
 		network::setup_peer_mapping(&backup_node);
 		let (peer_id, _, _) = AccountPeerMapping::<Runtime>::get(&backup_node).unwrap();

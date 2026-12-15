@@ -18,7 +18,7 @@
 
 use super::*;
 use crate as pallet_cf_validator;
-use crate::PalletSafeMode;
+use crate::{DelegationAcceptance, OperatorSettings, PalletSafeMode, DEFAULT_MIN_OPERATOR_FEE};
 use cf_primitives::FlipBalance;
 use cf_traits::{
 	impl_mock_chainflip, impl_mock_runtime_safe_mode,
@@ -243,6 +243,8 @@ impl Config for Test {
 
 /// Session pallet requires a set of validators at genesis.
 pub const GENESIS_AUTHORITIES: [u64; 3] = [u64::MAX, u64::MAX - 1, u64::MAX - 2];
+/// One operator per genesis authority, at the same index.
+pub const GENESIS_AUTHORITY_OPERATORS: [u64; 3] = [u64::MAX - 10, u64::MAX - 11, u64::MAX - 12];
 pub const REDEMPTION_PERCENTAGE_AT_GENESIS: Percent = Percent::from_percent(50);
 pub const GENESIS_BOND: Amount = 100;
 pub const EPOCH_DURATION: u64 = 10;
@@ -282,7 +284,20 @@ cf_test_utilities::impl_test_helpers! {
 				.collect(),
 		},
 		validator_pallet: ValidatorPalletConfig {
-			genesis_authorities: BTreeSet::from(GENESIS_AUTHORITIES),
+			genesis_authority_operators: GENESIS_AUTHORITY_OPERATORS
+				.into_iter()
+				.zip(GENESIS_AUTHORITIES)
+				.map(|(operator, validator)| {
+					(
+						operator,
+						OperatorSettings {
+							fee_bps: DEFAULT_MIN_OPERATOR_FEE,
+							delegation_acceptance: DelegationAcceptance::Deny,
+						},
+						BTreeSet::from([validator]),
+					)
+				})
+				.collect(),
 			epoch_duration: EPOCH_DURATION,
 			bond: GENESIS_BOND,
 			redemption_period_as_percentage: REDEMPTION_PERCENTAGE_AT_GENESIS,
@@ -296,7 +311,8 @@ cf_test_utilities::impl_test_helpers! {
 		},
 	},
 	||{
-		for account_id in all_validators()
+		// Genesis authorities were registered by accepting their operator's claim at genesis.
+		for account_id in all_validators().into_iter().filter(|id| !GENESIS_AUTHORITIES.contains(id))
 		{
 			frame_system::Provider::<Test>::created(&account_id).unwrap();
 			<<Test as Chainflip>::AccountRoleRegistry as AccountRoleRegistry<Test>>::register_as_validator(&account_id).unwrap();
@@ -361,12 +377,8 @@ macro_rules! assert_invariants {
 				snapshot,
 				System::block_number()
 			);
-			assert!(
-				CurrentAuthorities::<Test>::get().contains(&managed_validator),
-				"Managed validator {:?} in snapshot but not in current authorities at block {:?}",
-				managed_validator,
-				System::block_number()
-			);
+			// Snapshots are registered for every bidding operator, so validators that lost the
+			// auction can appear here without being authorities. They aren't bonded as validators.
 		}
 		for authority in ValidatorPallet::current_authorities() {
 			// Check if authority is managed by an operator

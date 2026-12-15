@@ -185,9 +185,18 @@ impl Cli {
 		));
 	}
 
+	/// Registers `account` as a validator managed by `operator`: the operator claims the account
+	/// and the account accepts.
 	#[track_caller]
-	pub fn register_as_validator(account: &NodeId) {
-		assert_ok!(Validator::register_as_validator(OriginTrait::signed(account.clone()),));
+	pub fn register_as_validator(account: &NodeId, operator: &NodeId) {
+		assert_ok!(Validator::claim_validator(
+			RuntimeOrigin::signed(operator.clone()),
+			account.clone()
+		));
+		assert_ok!(Validator::accept_operator(
+			RuntimeOrigin::signed(account.clone()),
+			operator.clone()
+		));
 	}
 
 	#[track_caller]
@@ -925,7 +934,7 @@ pub fn fund_authorities_and_join_auction(
 	testnet.move_forward_blocks(2);
 
 	for node in &init_backup_nodes {
-		network::Cli::register_as_validator(node);
+		network::Cli::register_as_validator(node, &network::register_operator_for(node));
 		network::setup_account_and_peer_mapping(node);
 		network::Cli::start_bidding(node);
 	}
@@ -933,6 +942,33 @@ pub fn fund_authorities_and_join_auction(
 	testnet.submit_heartbeat_all_engines(true);
 
 	(testnet, genesis_authorities, init_backup_nodes)
+}
+
+/// The account of the operator dedicated to `validator`.
+pub fn operator_account_for(validator: &NodeId) -> NodeId {
+	NodeId::from(sp_core::blake2_256(&(b"operator", validator).encode()))
+}
+
+/// Funds and registers, through governance, an operator dedicated to `validator`. With a single
+/// validator and no delegators, the validator bids and earns as if it were independent.
+#[track_caller]
+pub fn register_operator_for(validator: &NodeId) -> NodeId {
+	let operator = operator_account_for(validator);
+	Funding::fund_account(
+		operator.clone(),
+		MinimumFunding::<Runtime>::get(),
+		FundingSource::EthTransaction { tx_hash: Default::default(), funder: Default::default() },
+	);
+	assert_ok!(Validator::register_operator(
+		pallet_cf_governance::RawOrigin::GovernanceApproval.into(),
+		operator.clone(),
+		pallet_cf_validator::OperatorSettings {
+			fee_bps: pallet_cf_validator::MinimumOperatorFee::<Runtime>::get(),
+			delegation_acceptance: pallet_cf_validator::DelegationAcceptance::Deny,
+		},
+		b"Operator".to_vec().try_into().unwrap(),
+	));
+	operator
 }
 
 pub fn new_account(account_id: &AccountId, role: AccountRole) {

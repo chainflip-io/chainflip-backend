@@ -16,17 +16,20 @@
 
 //! Tests for FLIP 2.1 fee-reward distribution at epoch transitions.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use crate::{
 	delegation::setup_delegation, genesis::GENESIS_BALANCE, network, AccountId, AuthorityCount,
 	VAULT_ROTATION_BLOCKS,
 };
-use cf_primitives::{FlipBalance, FLIPPERINOS_PER_FLIP};
+use cf_primitives::{EpochIndex, FlipBalance, FLIPPERINOS_PER_FLIP};
 use cf_traits::{AccountInfo, EpochInfo, FeePayment, FundAccount, FundingSource};
 use frame_support::assert_ok;
 use pallet_cf_flip::PalletConfigUpdate;
-use pallet_cf_validator::{DelegationAmount, DelegationSnapshots, HistoricalBonds};
+use pallet_cf_validator::{
+	DelegationAmount, DelegationSnapshots, HistoricalAuthorities, HistoricalBonds,
+	ValidatorToOperator,
+};
 use state_chain_runtime::{Flip, Funding, Runtime, RuntimeEvent, RuntimeOrigin, System, Validator};
 
 /// Steps through the rotation one block at a time and returns the events of the block in which
@@ -41,6 +44,45 @@ fn move_through_epoch_transition(testnet: &mut network::Network) -> Vec<RuntimeE
 		}
 	}
 	panic!("Epoch did not rotate");
+}
+
+/// The non-zero amounts of the `FlipDistributed` event among `events`.
+fn distributed_rewards(events: &[RuntimeEvent]) -> BTreeMap<AccountId, FlipBalance> {
+	events
+		.iter()
+		.find_map(|event| match event {
+			RuntimeEvent::Flip(pallet_cf_flip::Event::FlipDistributed { amounts }) =>
+				Some(amounts.iter().filter(|(_, amount)| *amount > 0).cloned().collect()),
+			_ => None,
+		})
+		.expect("rewards should be distributed at the epoch transition")
+}
+
+/// The fee payout expected for `epoch`: an even share per authority seat. Each operator's shares,
+/// one per seat it holds, are split according to its delegation snapshot and the epoch's bond.
+fn expected_distribution(
+	epoch: EpochIndex,
+	per_authority_reward: FlipBalance,
+) -> BTreeMap<AccountId, FlipBalance> {
+	let mut seats_per_operator: BTreeMap<AccountId, FlipBalance> = BTreeMap::new();
+	for authority in HistoricalAuthorities::<Runtime>::get(epoch) {
+		let operator = ValidatorToOperator::<Runtime>::get(epoch, &authority)
+			.expect("every authority is managed by an operator");
+		*seats_per_operator.entry(operator).or_default() += 1;
+	}
+	let mut expected = BTreeMap::new();
+	let bond = HistoricalBonds::<Runtime>::get(epoch);
+	for (operator, seats) in seats_per_operator {
+		for (account, amount) in DelegationSnapshots::<Runtime>::get(epoch, &operator)
+			.expect("managed authorities have a delegation snapshot")
+			.distribute(per_authority_reward * seats, bond)
+		{
+			if amount > 0 {
+				*expected.entry(account.clone()).or_default() += amount;
+			}
+		}
+	}
+	expected
 }
 
 #[test]
@@ -123,31 +165,20 @@ fn fee_rewards_are_burned_before_activation_and_distributed_after() {
 			<Flip as FeePayment>::add_to_offchain_flip_to_be_distributed(OFFCHAIN_FEE as i128);
 			assert_eq!(Flip::pending_rewards(), (ONCHAIN_FEE + OFFCHAIN_FEE));
 
-			let authorities: BTreeSet<AccountId> =
-				Validator::current_authorities().into_iter().collect();
-			assert_eq!(authorities.len(), MAX_AUTHORITIES as usize);
-			let pre_rotation_balances: BTreeMap<AccountId, FlipBalance> = authorities
-				.iter()
+			assert_eq!(Validator::current_authorities().len(), MAX_AUTHORITIES as usize);
+
+			let expected = expected_distribution(Validator::epoch_index(), PER_AUTHORITY_REWARD);
+			let pre_rotation_balances: BTreeMap<AccountId, FlipBalance> = expected
+				.keys()
 				.map(|account_id| (account_id.clone(), Flip::balance(account_id)))
 				.collect();
 
 			// At the next epoch transition, the accrued fees are distributed evenly among the
-			// authorities of the epoch that just ended.
+			// authority seats of the epoch that just ended.
 			let events = move_through_epoch_transition(&mut testnet);
 
-			assert!(
-				events.contains(&RuntimeEvent::Flip(pallet_cf_flip::Event::FlipDistributed {
-					amounts: authorities
-						.iter()
-						.map(|account_id| (account_id.clone(), PER_AUTHORITY_REWARD))
-						.collect(),
-				})),
-				"Expected an even distribution to all authorities, got: {:#?}",
-				events
-					.iter()
-					.filter(|event| matches!(event, RuntimeEvent::Flip(..)))
-					.collect::<Vec<_>>(),
-			);
+			let distributed = distributed_rewards(&events);
+			assert_eq!(distributed, expected);
 			assert!(
 				!events.iter().any(|event| matches!(
 					event,
@@ -175,12 +206,12 @@ fn fee_rewards_are_burned_before_activation_and_distributed_after() {
 				"Expected FlipToDistribute to offset the residual gateway balance",
 			);
 
-			// Authorities' balances increased by at least the reward (block rewards accrue on
+			// Recipients' balances increased by at least their reward (block rewards accrue on
 			// top).
 			for (account_id, pre_rotation_balance) in &pre_rotation_balances {
 				assert!(
-					Flip::balance(account_id) >= pre_rotation_balance + PER_AUTHORITY_REWARD,
-					"Reward was not credited to authority {:?}",
+					Flip::balance(account_id) >= pre_rotation_balance + expected[account_id],
+					"Reward was not credited to {:?}",
 					account_id,
 				);
 			}
@@ -206,11 +237,10 @@ fn fee_rewards_are_split_according_to_the_snapshot_and_bond_of_the_epoch_in_whic
 	super::genesis::with_test_defaults()
 		.epoch_duration(EPOCH_DURATION_BLOCKS)
 		.max_authorities(MAX_AUTHORITIES)
-		.with_additional_accounts(&[(
-			managed_validator.clone(),
-			cf_primitives::AccountRole::Validator,
-			GENESIS_BALANCE / 5,
-		)])
+		.with_operator(
+			AccountId::from([0xe1; 32]),
+			[(managed_validator.clone(), GENESIS_BALANCE / 5)],
+		)
 		.build()
 		.execute_with(|| {
 			let (mut testnet, _, _) = network::fund_authorities_and_join_auction(MAX_AUTHORITIES);
@@ -269,7 +299,7 @@ fn fee_rewards_are_split_according_to_the_snapshot_and_bond_of_the_epoch_in_whic
 				DelegationAmount::Max,
 			));
 
-			// Also raise the solo authorities' bids so that the next auction resolves to a
+			// Also raise the other authorities' bids so that the next auction resolves to a
 			// different bond.
 			for authority in &fee_epoch_authorities {
 				if *authority != managed_validator {
@@ -309,14 +339,7 @@ fn fee_rewards_are_split_according_to_the_snapshot_and_bond_of_the_epoch_in_whic
 				"The bond should change at the transition for this test to be conclusive",
 			);
 
-			let distributed: std::collections::BTreeMap<AccountId, FlipBalance> = events
-				.iter()
-				.find_map(|event| match event {
-					RuntimeEvent::Flip(pallet_cf_flip::Event::FlipDistributed { amounts }) =>
-						Some(amounts.iter().cloned().collect()),
-					_ => None,
-				})
-				.expect("rewards should be distributed at the epoch transition");
+			let distributed = distributed_rewards(&events);
 
 			assert!(
 				distributed.get(&departing_delegator).copied().unwrap_or_default() > 0,
@@ -330,25 +353,11 @@ fn fee_rewards_are_split_according_to_the_snapshot_and_bond_of_the_epoch_in_whic
 				distributed,
 			);
 
-			// The exact payout must be the fee epoch's snapshot distributed against the fee
+			// The exact payout must be the fee epoch's snapshots distributed against the fee
 			// epoch's bond.
-			let per_authority_reward = ONCHAIN_FEE / MAX_AUTHORITIES as u128;
-			let mut expected = BTreeMap::new();
-			for authority in &fee_epoch_authorities {
-				if *authority == managed_validator {
-					for (account, amount) in
-						DelegationSnapshots::<Runtime>::get(fee_epoch, &operator)
-							.expect("snapshot should exist")
-							.distribute(per_authority_reward, fee_epoch_bond)
-					{
-						if amount > 0 {
-							*expected.entry(account.clone()).or_default() += amount;
-						}
-					}
-				} else {
-					expected.insert(authority.clone(), per_authority_reward);
-				}
-			}
-			assert_eq!(distributed, expected);
+			assert_eq!(
+				distributed,
+				expected_distribution(fee_epoch, ONCHAIN_FEE / MAX_AUTHORITIES as u128)
+			);
 		});
 }

@@ -159,6 +159,33 @@ fn fill_exceptions<T: Config>(operator: &T::AccountId) {
 	Exceptions::<T>::insert(operator, BoundedBTreeSet::try_from(exceptions).unwrap());
 }
 
+/// Onboards `validator` under `operator` with everything deregistration has to undo: a bid, session
+/// keys, a GRANDPA vote delegation and a peer id.
+fn onboard_validator<T: RuntimeConfig>(operator: &T::AccountId, validator: &T::AccountId) {
+	let origin: OriginFor<T> = RawOrigin::Signed(validator.clone()).into();
+	frame_system::Pallet::<T>::inc_providers(validator);
+	<T as frame_system::Config>::OnNewAccount::on_new_account(validator);
+	assert_ok!(<T as Chainflip>::AccountRoleRegistry::register_as_validator(validator));
+	OperatorChoice::<T>::insert(validator, operator);
+	ManagedValidators::<T>::mutate(operator, |validators| validators.insert(validator.clone()));
+	ActiveBidder::<T>::mutate(|bidders| bidders.insert(validator.clone()));
+
+	assert_ok!(T::GrandpaDelegation::add_vote_delegation(
+		register_grandpa_key::<T>(validator),
+		RuntimeAppPublic::generate_pair(None),
+	));
+
+	let peer_id: p2p_crypto::Public = RuntimeAppPublic::generate_pair(None);
+	let signature = peer_id.sign(&validator.encode()).unwrap();
+	assert_ok!(Pallet::<T>::register_peer_id(
+		origin,
+		peer_id.into(),
+		1337,
+		1u128,
+		signature.into()
+	));
+}
+
 const OPERATOR_SETTINGS: OperatorSettings =
 	OperatorSettings { fee_bps: 2500, delegation_acceptance: DelegationAcceptance::Allow };
 
@@ -388,25 +415,13 @@ mod benchmarks {
 	}
 
 	#[benchmark]
-	fn register_as_validator() {
-		let caller: T::AccountId = whitelisted_caller();
-		frame_system::Pallet::<T>::inc_providers(&caller);
-		<T as frame_system::Config>::OnNewAccount::on_new_account(&caller);
-
-		#[extrinsic_call]
-		register_as_validator(RawOrigin::Signed(caller.clone()));
-
-		assert_ok!(<T as Chainflip>::AccountRoleRegistry::ensure_validator(
-			RawOrigin::Signed(caller).into()
-		));
-	}
-
-	#[benchmark]
 	fn deregister_as_validator() {
-		let caller = <T as Chainflip>::AccountRoleRegistry::whitelisted_caller_with_role(
-			AccountRole::Validator,
+		let operator = <T as Chainflip>::AccountRoleRegistry::whitelisted_caller_with_role(
+			AccountRole::Operator,
 		)
 		.unwrap();
+		let caller = account::<T::AccountId>("validator", 0, 0);
+		onboard_validator::<T>(&operator, &caller);
 
 		#[extrinsic_call]
 		deregister_as_validator(RawOrigin::Signed(caller.clone()));
@@ -467,11 +482,17 @@ mod benchmarks {
 		)
 		.unwrap();
 
+		// Only unregistered accounts can be claimed. The operator's limit check reads its full
+		// list of managed validators.
 		let validator = frame_benchmarking::account::<T::AccountId>("whitelisted_caller", 1, 0);
 		frame_system::Pallet::<T>::inc_providers(&validator);
 		<T as frame_system::Config>::OnNewAccount::on_new_account(&validator);
-
-		assert_ok!(<T as Chainflip>::AccountRoleRegistry::register_as_validator(&validator));
+		ManagedValidators::<T>::insert(
+			&operator,
+			(1..delegation::MAX_VALIDATORS_PER_OPERATOR as u32)
+				.map(|i| account::<T::AccountId>("validator", i, 0))
+				.collect::<BTreeSet<_>>(),
+		);
 
 		#[extrinsic_call]
 		claim_validator(RawOrigin::Signed(operator.clone()), validator.clone());
@@ -481,39 +502,46 @@ mod benchmarks {
 
 	#[benchmark]
 	fn accept_operator() {
-		let accounts = <T as Chainflip>::AccountRoleRegistry::generate_whitelisted_callers(vec![
+		let operator = <T as Chainflip>::AccountRoleRegistry::whitelisted_caller_with_role(
 			AccountRole::Operator,
-			AccountRole::Validator,
-		])
+		)
 		.unwrap();
-		let (operator, validator) = (accounts[0].clone(), accounts[1].clone());
+
+		// An unregistered account is registered as a validator on acceptance, which is the
+		// heavier path.
+		let validator = frame_benchmarking::account::<T::AccountId>("whitelisted_caller", 1, 0);
+		frame_system::Pallet::<T>::inc_providers(&validator);
+		<T as frame_system::Config>::OnNewAccount::on_new_account(&validator);
+		fund_account::<T>(&validator, MinimumValidatorStake::<T>::get().unique_saturated_into());
 
 		ClaimedValidators::<T>::insert(validator.clone(), BTreeSet::from([operator.clone()]));
 
 		#[extrinsic_call]
 		accept_operator(RawOrigin::Signed(validator.clone()), operator.clone());
 
-		assert!(OperatorChoice::<T>::get(validator).is_some());
+		assert!(OperatorChoice::<T>::get(&validator).is_some());
+		assert_ok!(<T as Chainflip>::AccountRoleRegistry::ensure_validator(
+			RawOrigin::Signed(validator).into()
+		));
 	}
 
 	#[benchmark]
 	fn remove_validator() {
-		let validator = <T as Chainflip>::AccountRoleRegistry::whitelisted_caller_with_role(
-			AccountRole::Validator,
-		)
-		.unwrap();
-
 		let operator = <T as Chainflip>::AccountRoleRegistry::whitelisted_caller_with_role(
 			AccountRole::Operator,
 		)
 		.unwrap();
-
-		OperatorChoice::<T>::insert(validator.clone(), operator.clone());
+		let validator = account::<T::AccountId>("validator", 0, 0);
+		onboard_validator::<T>(&operator, &validator);
 
 		#[extrinsic_call]
 		remove_validator(RawOrigin::Signed(validator.clone()), validator.clone());
 
-		assert!(OperatorChoice::<T>::get(validator).is_none());
+		assert!(OperatorChoice::<T>::get(&validator).is_none());
+		assert!(<T as Chainflip>::AccountRoleRegistry::ensure_validator(
+			RawOrigin::Signed(validator).into()
+		)
+		.is_err());
 	}
 
 	#[benchmark]
@@ -587,17 +615,25 @@ mod benchmarks {
 	}
 
 	#[benchmark]
-	fn register_as_operator() {
-		let caller: T::AccountId = whitelisted_caller();
-		frame_system::Pallet::<T>::inc_providers(&caller);
-		<T as frame_system::Config>::OnNewAccount::on_new_account(&caller);
+	fn register_operator() {
+		let account_id: T::AccountId = whitelisted_caller();
+		frame_system::Pallet::<T>::inc_providers(&account_id);
+		<T as frame_system::Config>::OnNewAccount::on_new_account(&account_id);
+		let call = Call::<T>::register_operator {
+			account_id: account_id.clone(),
+			settings: OPERATOR_SETTINGS,
+			vanity_name: b"OP".to_vec().try_into().unwrap(),
+		};
+		let origin = T::EnsureGovernance::try_successful_origin().unwrap();
 
-		#[extrinsic_call]
-		register_as_operator(
-			RawOrigin::Signed(caller),
-			OPERATOR_SETTINGS,
-			b"OP".to_vec().try_into().unwrap(),
-		);
+		#[block]
+		{
+			assert_ok!(call.dispatch_bypass_filter(origin));
+		}
+
+		assert_ok!(<T as Chainflip>::AccountRoleRegistry::ensure_operator(
+			RawOrigin::Signed(account_id).into()
+		));
 	}
 
 	#[benchmark]
@@ -606,10 +642,15 @@ mod benchmarks {
 			AccountRole::Operator,
 		)
 		.unwrap();
+		// Every managed validator is deregistered along with the operator.
+		for i in 0..delegation::MAX_VALIDATORS_PER_OPERATOR as u32 {
+			onboard_validator::<T>(&operator, &account::<T::AccountId>("validator", i, 0));
+		}
 
 		#[extrinsic_call]
 		deregister_as_operator(RawOrigin::Signed(operator.clone()));
 
+		assert!(!OperatorChoice::<T>::contains_key(account::<T::AccountId>("validator", 0, 0)));
 		assert!(<T as Chainflip>::AccountRoleRegistry::ensure_operator(
 			RawOrigin::Signed(operator).into()
 		)

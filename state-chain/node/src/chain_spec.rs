@@ -36,6 +36,7 @@ use cf_primitives::{
 use common::SHARED_DATA_REFERENCE_LIFETIME;
 use pallet_cf_elections::generic_tools::{ArrayContainer, ArrayToVector};
 use pallet_cf_swapping::FeeRateAndMinimum;
+use pallet_cf_validator::{DelegationAcceptance, OperatorSettings, DEFAULT_MIN_OPERATOR_FEE};
 pub use sc_service::{ChainType, Properties};
 use sc_telemetry::serde_json::json;
 use sp_consensus_aura::sr25519::AuthorityId as AuraId;
@@ -361,38 +362,46 @@ pub fn get_environment_or_defaults(defaults: StateChainEnvironment) -> StateChai
 	}
 }
 
-/// Start a single node development chain - using bashful as genesis node
+/// Start a single node development chain - using bashful as the genesis node, managed by the
+/// localnet operator.
 pub fn cf_development_chain_spec() -> Result<ChainSpec, String> {
 	inner_cf_development_chain_spec(vec![(
-		parse_account(testnet::BASHFUL_ACCOUNT_ID),
-		testnet::BASHFUL_SR25519.unchecked_into(),
-		testnet::BASHFUL_ED25519.unchecked_into(),
-	)])
-}
-
-/// Start a three node development chain - using bashful, doc and dopey as genesis nodes
-pub fn cf_three_node_development_chain_spec() -> Result<ChainSpec, String> {
-	inner_cf_development_chain_spec(vec![
-		(
+		testnet::operator(),
+		vec![(
 			parse_account(testnet::BASHFUL_ACCOUNT_ID),
 			testnet::BASHFUL_SR25519.unchecked_into(),
 			testnet::BASHFUL_ED25519.unchecked_into(),
-		),
-		(
-			parse_account(testnet::DOC_ACCOUNT_ID),
-			testnet::DOC_SR25519.unchecked_into(),
-			testnet::DOC_ED25519.unchecked_into(),
-		),
-		(
-			parse_account(testnet::DOPEY_ACCOUNT_ID),
-			testnet::DOPEY_SR25519.unchecked_into(),
-			testnet::DOPEY_ED25519.unchecked_into(),
-		),
-	])
+		)],
+	)])
+}
+
+/// Start a three node development chain - using bashful, doc and dopey as genesis nodes, all
+/// managed by the localnet operator.
+pub fn cf_three_node_development_chain_spec() -> Result<ChainSpec, String> {
+	inner_cf_development_chain_spec(vec![(
+		testnet::operator(),
+		vec![
+			(
+				parse_account(testnet::BASHFUL_ACCOUNT_ID),
+				testnet::BASHFUL_SR25519.unchecked_into(),
+				testnet::BASHFUL_ED25519.unchecked_into(),
+			),
+			(
+				parse_account(testnet::DOC_ACCOUNT_ID),
+				testnet::DOC_SR25519.unchecked_into(),
+				testnet::DOC_ED25519.unchecked_into(),
+			),
+			(
+				parse_account(testnet::DOPEY_ACCOUNT_ID),
+				testnet::DOPEY_SR25519.unchecked_into(),
+				testnet::DOPEY_ED25519.unchecked_into(),
+			),
+		],
+	)])
 }
 
 pub fn inner_cf_development_chain_spec(
-	initial_authorities: Vec<(AccountId, AuraId, GrandpaId)>,
+	genesis_operators: Vec<(AccountId, Vec<GenesisAuthority>)>,
 ) -> Result<ChainSpec, String> {
 	let wasm_binary =
 		WASM_BINARY.ok_or_else(|| "Development wasm binary not available".to_string())?;
@@ -456,7 +465,7 @@ pub fn inner_cf_development_chain_spec(
 		.with_protocol_id("flip-dev")
 		.with_chain_type(ChainType::Development)
 		.with_genesis_config(testnet_genesis(
-			initial_authorities.clone(),
+			genesis_operators,
 			testnet::extra_accounts(),
 			// Governance account - Snow White
 			testnet::SNOW_WHITE_SR25519.into(),
@@ -674,8 +683,8 @@ macro_rules! network_spec {
 					.with_chain_type(CHAIN_TYPE)
 					.with_properties(chainflip_properties())
 					.with_genesis_config(testnet_genesis(
-						// Initial PoA authorities
-						vec![
+						// Initial PoA authorities, each with a placeholder operator.
+						[
 							(
 								parse_account(BASHFUL_ACCOUNT_ID),
 								BASHFUL_SR25519.unchecked_into(),
@@ -691,7 +700,12 @@ macro_rules! network_spec {
 								DOPEY_SR25519.unchecked_into(),
 								DOPEY_ED25519.unchecked_into(),
 							),
-						],
+						]
+						.into_iter()
+						.map(|authority: GenesisAuthority| {
+							(placeholder_operator_for(&authority.0), vec![authority])
+						})
+						.collect(),
 						// Extra accounts
 						$network::extra_accounts(),
 						// Governance account - Snow White
@@ -837,10 +851,26 @@ network_spec!(sisyphos);
 network_spec!(perseverance);
 network_spec!(berghain);
 
+/// A genesis authority's account, Aura and Grandpa ids.
+type GenesisAuthority = (AccountId, AuraId, GrandpaId);
+
+/// A placeholder operator for `validator`, so that the network specs below build: every validator
+/// must have an operator.
+///
+/// This is not a real operator. The account is a hash, not a key, so nobody can sign for it: it
+/// can't claim, remove or reconfigure validators. Real operators must be created from a seed, like
+/// the localnet operator. These specs are only built to relaunch a network, which isn't expected;
+/// a relaunch must replace these placeholders with real operator keys.
+fn placeholder_operator_for(validator: &AccountId) -> AccountId {
+	AccountId::from(sp_core::blake2_256(
+		&[b"chainflip/genesis-operator".as_slice(), validator.as_ref()].concat(),
+	))
+}
+
 /// Configure initial storage state for FRAME modules.
 /// 150 authority limit
 fn testnet_genesis(
-	initial_authorities: Vec<(AccountId, AuraId, GrandpaId)>, // initial validators
+	genesis_operators: Vec<(AccountId, Vec<GenesisAuthority>)>,
 	extra_accounts: Vec<(AccountId, AccountRole, u128, Option<Vec<u8>>)>,
 	root_key: AccountId,
 	min_authorities: AuthorityCount,
@@ -891,6 +921,11 @@ fn testnet_genesis(
 	bsc_elections: state_chain_runtime::BscElectionsConfig,
 	assethub_elections: state_chain_runtime::AssethubElectionsConfig,
 ) -> serde_json::Value {
+	let initial_authorities: Vec<GenesisAuthority> = genesis_operators
+		.iter()
+		.flat_map(|(_, authorities)| authorities.clone())
+		.collect();
+
 	// Sanity Checks
 	for (account_id, aura_id, grandpa_id) in initial_authorities.iter() {
 		assert_eq!(
@@ -909,6 +944,24 @@ fn testnet_genesis(
 
 	let authority_ids: BTreeSet<AccountId> =
 		initial_authorities.iter().map(|(id, ..)| id.clone()).collect();
+	assert_eq!(
+		authority_ids.len(),
+		initial_authorities.len(),
+		"Each genesis authority must be listed once, under a single operator."
+	);
+	for (operator, _) in &genesis_operators {
+		if let Some((_, role, ..)) = extra_accounts.iter().find(|(id, ..)| id == operator) {
+			assert!(
+				*role == AccountRole::Operator,
+				"Genesis operator {operator} has another role."
+			);
+		}
+	}
+	let unlisted_operators: Vec<AccountId> = genesis_operators
+		.iter()
+		.map(|(operator, _)| operator.clone())
+		.filter(|operator| !extra_accounts.iter().any(|(id, ..)| id == operator))
+		.collect();
 	let (extra_accounts, genesis_vanity_names): (Vec<_>, BTreeMap<_, _>) = extra_accounts
 		.into_iter()
 		.map(|(account, role, balance, vanity)| {
@@ -944,6 +997,11 @@ fn testnet_genesis(
 			}
 		})
 		.chain(extra_accounts.clone())
+		.chain(
+			unlisted_operators
+				.into_iter()
+				.map(|operator| (operator, AccountRole::Operator, minimum_funding)),
+		)
 		.collect();
 
 	assert!(
@@ -961,14 +1019,28 @@ fn testnet_genesis(
 
 	serde_json::to_value(state_chain_runtime::RuntimeGenesisConfig {
 		account_roles: state_chain_runtime::AccountRolesConfig {
+			// Genesis authorities are registered by accepting their operator's claim.
 			initial_account_roles: all_accounts
 				.iter()
+				.filter(|(_, role, _)| *role != AccountRole::Validator)
 				.map(|(id, role, ..)| (id.clone(), *role))
 				.collect::<Vec<_>>(),
 			genesis_vanity_names,
 		},
 		validator: state_chain_runtime::ValidatorConfig {
-			genesis_authorities: authority_ids.clone(),
+			genesis_authority_operators: genesis_operators
+				.into_iter()
+				.map(|(operator, authorities)| {
+					(
+						operator,
+						OperatorSettings {
+							fee_bps: DEFAULT_MIN_OPERATOR_FEE,
+							delegation_acceptance: DelegationAcceptance::Deny,
+						},
+						authorities.into_iter().map(|(id, ..)| id).collect(),
+					)
+				})
+				.collect(),
 			epoch_duration,
 			redemption_period_as_percentage,
 			bond: all_accounts

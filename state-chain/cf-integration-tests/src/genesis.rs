@@ -32,12 +32,17 @@ const EPOCH_DURATION: u32 = 1000;
 pub fn with_test_defaults() -> ExtBuilder {
 	ExtBuilder::default()
 		.accounts(vec![
-			(AccountId::from(ALICE), AccountRole::Validator, GENESIS_BALANCE),
-			(AccountId::from(BOB), AccountRole::Validator, GENESIS_BALANCE),
-			(AccountId::from(CHARLIE), AccountRole::Validator, GENESIS_BALANCE),
 			(AccountId::from(BROKER), AccountRole::Broker, GENESIS_BALANCE),
 			(AccountId::from(LIQUIDITY_PROVIDER), AccountRole::LiquidityProvider, GENESIS_BALANCE),
 		])
+		.with_operator(
+			AccountId::from(GENESIS_OPERATOR),
+			[(AccountId::from(ALICE), GENESIS_BALANCE), (AccountId::from(BOB), GENESIS_BALANCE)],
+		)
+		.with_operator(
+			AccountId::from(CHARLIE_OPERATOR),
+			[(AccountId::from(CHARLIE), GENESIS_BALANCE)],
+		)
 		.root(AccountId::from(ERIN))
 		.epoch_duration(EPOCH_DURATION)
 }

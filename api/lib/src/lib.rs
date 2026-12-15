@@ -229,10 +229,6 @@ impl DepositMonitorApi for StateChainClient {}
 
 #[async_trait]
 pub trait ValidatorApi: SimpleSubmissionApi {
-	async fn register_account(&self) -> Result<H256> {
-		self.simple_submission_with_dry_run(pallet_cf_validator::Call::register_as_validator {})
-			.await
-	}
 	async fn deregister_account(&self) -> Result<H256> {
 		self.simple_submission_with_dry_run(pallet_cf_validator::Call::deregister_as_validator {})
 			.await
@@ -332,14 +328,15 @@ pub trait OperatorApi:
 
 	async fn register_account_role(&self, role: AccountRole) -> Result<H256> {
 		let call = match role {
-			AccountRole::Validator =>
-				RuntimeCall::from(pallet_cf_validator::Call::register_as_validator {}),
+			AccountRole::Validator => bail!(
+				"Validators are registered by accepting an operator's claim (`validator accept-operator`)."
+			),
 			AccountRole::Broker =>
 				RuntimeCall::from(pallet_cf_swapping::Call::register_as_broker {}),
 			AccountRole::LiquidityProvider =>
 				RuntimeCall::from(pallet_cf_lp::Call::register_lp_account {}),
 			AccountRole::Unregistered => bail!("Cannot register account role {:?}", role),
-			AccountRole::Operator => bail!("Operator registration not supported via CLI."),
+			AccountRole::Operator => bail!("Operators are registered by governance."),
 		};
 
 		Ok(self

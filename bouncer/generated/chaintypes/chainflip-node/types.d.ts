@@ -2420,7 +2420,6 @@ export type PalletCfValidatorCall =
    * The dispatch origin of this function must be signed.
    **/
   | { name: 'CfeVersion'; params: { newVersion: CfPrimitivesSemVer } }
-  | { name: 'RegisterAsValidator' }
   | { name: 'DeregisterAsValidator' }
   /**
    * Signals a non-bidding node's intent to start bidding, and participate in the
@@ -2447,6 +2446,10 @@ export type PalletCfValidatorCall =
    * Executed by a operator to claim a validator. By calling this, the operator
    * signals his wish to manage the validator in his delegated staking pool. The validator
    * has to actively accept this invitation by calling the `accept_operator` extrinsic.
+   *
+   * Unregistered accounts can also be claimed; accepting the claim registers them as
+   * validators. This is the only way to register a new validator, so that every new node
+   * joining the engines' p2p network is from a known operator.
    **/
   | { name: 'ClaimValidator'; params: { validatorId: AccountId32 } }
   /**
@@ -2455,7 +2458,9 @@ export type PalletCfValidatorCall =
   | { name: 'AcceptOperator'; params: { operator: AccountId32 } }
   /**
    * Executed by an operator or a validator to remove the validator from the operator's
-   * delegation association.
+   * delegation association. Every validator must be managed by an operator, so this also
+   * deregisters the validator, subject to the usual checks: it must have stopped bidding,
+   * hold no keys and be unbonded.
    **/
   | { name: 'RemoveValidator'; params: { validator: AccountId32 } }
   /**
@@ -2487,11 +2492,16 @@ export type PalletCfValidatorCall =
    **/
   | { name: 'AllowDelegator'; params: { delegator: AccountId32 } }
   /**
-   * Executed by an account to register as an operator.
+   * Registers an account as an operator. Operators vouch for the validators they onboard, so
+   * only governance can create them.
    **/
   | {
-      name: 'RegisterAsOperator';
-      params: { settings: PalletCfValidatorDelegationOperatorSettings; vanityName: Bytes };
+      name: 'RegisterOperator';
+      params: {
+        accountId: AccountId32;
+        settings: PalletCfValidatorDelegationOperatorSettings;
+        vanityName: Bytes;
+      };
     }
   /**
    * Executed by an operator to deregister as an operator.
@@ -2565,7 +2575,6 @@ export type PalletCfValidatorCallLike =
    * The dispatch origin of this function must be signed.
    **/
   | { name: 'CfeVersion'; params: { newVersion: CfPrimitivesSemVer } }
-  | { name: 'RegisterAsValidator' }
   | { name: 'DeregisterAsValidator' }
   /**
    * Signals a non-bidding node's intent to start bidding, and participate in the
@@ -2592,6 +2601,10 @@ export type PalletCfValidatorCallLike =
    * Executed by a operator to claim a validator. By calling this, the operator
    * signals his wish to manage the validator in his delegated staking pool. The validator
    * has to actively accept this invitation by calling the `accept_operator` extrinsic.
+   *
+   * Unregistered accounts can also be claimed; accepting the claim registers them as
+   * validators. This is the only way to register a new validator, so that every new node
+   * joining the engines' p2p network is from a known operator.
    **/
   | { name: 'ClaimValidator'; params: { validatorId: AccountId32Like } }
   /**
@@ -2600,7 +2613,9 @@ export type PalletCfValidatorCallLike =
   | { name: 'AcceptOperator'; params: { operator: AccountId32Like } }
   /**
    * Executed by an operator or a validator to remove the validator from the operator's
-   * delegation association.
+   * delegation association. Every validator must be managed by an operator, so this also
+   * deregisters the validator, subject to the usual checks: it must have stopped bidding,
+   * hold no keys and be unbonded.
    **/
   | { name: 'RemoveValidator'; params: { validator: AccountId32Like } }
   /**
@@ -2632,11 +2647,16 @@ export type PalletCfValidatorCallLike =
    **/
   | { name: 'AllowDelegator'; params: { delegator: AccountId32Like } }
   /**
-   * Executed by an account to register as an operator.
+   * Registers an account as an operator. Operators vouch for the validators they onboard, so
+   * only governance can create them.
    **/
   | {
-      name: 'RegisterAsOperator';
-      params: { settings: PalletCfValidatorDelegationOperatorSettings; vanityName: BytesLike };
+      name: 'RegisterOperator';
+      params: {
+        accountId: AccountId32Like;
+        settings: PalletCfValidatorDelegationOperatorSettings;
+        vanityName: BytesLike;
+      };
     }
   /**
    * Executed by an operator to deregister as an operator.
@@ -18184,7 +18204,12 @@ export type PalletCfFundingError =
   /**
    * The sub-account ID derivation failed, should never happen.
    **/
-  | 'SubAccountIdDerivationFailed';
+  | 'SubAccountIdDerivationFailed'
+  /**
+   * The withdrawal would leave the account below the stake its role requires (e.g. the
+   * minimum validator stake). Deregister the account first to withdraw the rest.
+   **/
+  | 'BelowRequiredStake';
 
 /**
  * The `Error` enum of this pallet.
@@ -18348,7 +18373,7 @@ export type PalletCfValidatorError =
   /**
    * The provided account id has not the role validator.
    **/
-  | 'NotValidator'
+  | 'AlreadyHasAnotherRole'
   /**
    * The account is not delegating.
    **/
