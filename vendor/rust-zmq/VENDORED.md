@@ -28,7 +28,7 @@ Relative to the tag above:
 - `zmq-sys/build/vendored.rs`: `zeromq-src/vendor` is declared as a build input, so that a change
   to the libzmq source rebuilds it.
 
-Relative to the libzmq 4.3.4 tarball, four files carry a modification notice in their header:
+Local fixes relative to the libzmq 4.3.4 tarball:
 
 - `src/stream_engine_base.cpp`: the heartbeat interval timer is cancelled once the engine has
   recorded an I/O error with input stopped.
@@ -46,6 +46,23 @@ only).
 
 To review the libzmq changes, unpack the tarball and run
 `diff -ru zeromq-4.3.4 vendor/rust-zmq/zeromq-src/vendor`.
+
+The upstream UBSan fixes in [ca8e30ed48](https://github.com/zeromq/libzmq/commit/ca8e30ed486c460d39abd881d6934b5805a870c0)
+are also backported in `CMakeLists.txt`, `builds/cmake/platform.hpp.in`, `src/command.hpp`,
+`src/yqueue.hpp` and `src/epoll.cpp`. CMake detects `posix_memalign`, command alignment matches
+the queue allocator's support, and epoll event masks use unsigned integers. The upstream
+executable-bit change to `src/yqueue.hpp` is omitted.
+
+Two further upstream fixes are backported:
+
+- `src/pipe.cpp`: [acef50b8b2](https://github.com/zeromq/libzmq/commit/acef50b8b21bd0e18851f891453e085d993a30aa)
+  ([zeromq/libzmq#4853](https://github.com/zeromq/libzmq/pull/4853), fixing #4806), which stops
+  `process_pipe_term_ack` freeing the inbound queue twice when a pipe is torn down.
+- `CMakeLists.txt`: the cache-line size falls back to 64 when `getconf` prints `undefined`, as
+  it does under qemu-user. This is the end state of upstream
+  [48960c2293](https://github.com/zeromq/libzmq/commit/48960c229388980fafa4528f9e7511fca972ff3b) and
+  [51a5a9cbe3](https://github.com/zeromq/libzmq/commit/51a5a9cbe315ab149357afe063e9e2d41f4c99a8), which matters here because
+  the ca8e30ed48 backport aligns commands to that size.
 
 ## Licences
 
