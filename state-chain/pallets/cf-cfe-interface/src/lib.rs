@@ -32,7 +32,7 @@ use cf_traits::{CfeBroadcastRequest, CfeMultisigRequest, CfePeerRegistration, Ch
 use frame_support::{
 	pallet_prelude::Hooks,
 	storage::types::{StorageValue, ValueQuery},
-	traits::StorageVersion,
+	traits::{Get, StorageVersion},
 };
 use frame_system::pallet_prelude::*;
 pub use pallet::*;
@@ -74,13 +74,48 @@ pub mod pallet {
 	#[pallet::unbounded]
 	pub type CfeEvents<T: Config> = StorageValue<_, Vec<CfeEvent<T>>, ValueQuery>;
 
+	/// Events emitted by runtime-upgrade migrations. Migrations run before `on_initialize` in the
+	/// same block, so events they append to [`CfeEvents`] would be cleared before the engines
+	/// see them. Migrations park them here instead (see [`Pallet::preserve_upgrade_events`]) and
+	/// `on_initialize` publishes them.
+	#[pallet::storage]
+	#[pallet::unbounded]
+	pub type RuntimeUpgradeEvents<T: Config> = StorageValue<_, Vec<CfeEvent<T>>, ValueQuery>;
+
 	#[pallet::hooks]
 	impl<T: Config> Hooks<BlockNumberFor<T>> for Pallet<T> {
 		fn on_initialize(_block_number: BlockNumberFor<T>) -> frame_support::weights::Weight {
 			CfeEvents::<T>::kill();
+			let upgrade_events = RuntimeUpgradeEvents::<T>::take();
+			if !upgrade_events.is_empty() {
+				CfeEvents::<T>::put(upgrade_events);
+			}
 
-			T::WeightInfo::clear_events()
+			T::WeightInfo::clear_events().saturating_add(T::DbWeight::get().reads(1))
 		}
+	}
+}
+
+impl<T: Config> Pallet<T> {
+	/// Runs a migration step so that the CFE events it emits reach the engines.
+	///
+	/// Only events appended by `f` are moved: anything already in [`CfeEvents`] is left for
+	/// `on_initialize` to clear as usual, since replaying the previous block's events would make
+	/// the engines act on them twice.
+	pub fn preserve_upgrade_events<R>(f: impl FnOnce() -> R) -> R {
+		let existing = CfeEvents::<T>::decode_len().unwrap_or_default();
+		let result = f();
+		let mut events = CfeEvents::<T>::get();
+		if events.len() > existing {
+			let emitted = events.split_off(existing);
+			if events.is_empty() {
+				CfeEvents::<T>::kill();
+			} else {
+				CfeEvents::<T>::put(events);
+			}
+			RuntimeUpgradeEvents::<T>::mutate(|preserved| preserved.extend(emitted));
+		}
+		result
 	}
 }
 

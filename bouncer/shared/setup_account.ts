@@ -72,29 +72,37 @@ export async function setupAccount<A = []>(
   // Register account
   cf.debug(`Registering ${account.address} as an ${AccountRole[accountRole]}...`);
 
-  const accountRoleRegisteredEvent = await cf.submitExtrinsic({
-    extrinsic: (api) => {
-      switch (accountRole) {
-        case AccountRole.LiquidityProvider:
-          return api.tx.liquidityProvider.registerLpAccount();
-        case AccountRole.Broker:
-          return api.tx.swapping.registerAsBroker();
-        case AccountRole.Operator:
-          return api.tx.validator.registerAsOperator(
-            {
-              feeBps: 2_000,
-              delegationAcceptance: 'Allow',
-            },
-            accountUri,
-          );
-        default:
-          throw new Error(`Unsupported registration as account role: ${accountRole}`);
-      }
-    },
-    expectedEvent: accountRolesAccountRoleRegisteredEvent.refine(
-      (event) => event.accountId === account.address,
-    ),
-  });
+  const expectedEvent = accountRolesAccountRoleRegisteredEvent.refine(
+    (event) => event.accountId === account.address,
+  );
+  // Only governance can register operators.
+  const accountRoleRegisteredEvent =
+    accountRole === AccountRole.Operator
+      ? await cf.submitGovernance({
+          extrinsic: (api) =>
+            api.tx.validator.registerOperator(
+              account.address,
+              {
+                feeBps: 2_000,
+                delegationAcceptance: 'Allow',
+              },
+              accountUri,
+            ),
+          expectedEvent,
+        })
+      : await cf.submitExtrinsic({
+          extrinsic: (api) => {
+            switch (accountRole) {
+              case AccountRole.LiquidityProvider:
+                return api.tx.liquidityProvider.registerLpAccount();
+              case AccountRole.Broker:
+                return api.tx.swapping.registerAsBroker();
+              default:
+                throw new Error(`Unsupported registration as account role: ${accountRole}`);
+            }
+          },
+          expectedEvent,
+        });
 
   cf.debug(
     `${accountRoleRegisteredEvent.accountId} successfully registered as an ${AccountRole[accountRole]}}`,
