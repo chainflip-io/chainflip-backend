@@ -22,8 +22,7 @@ use blake2::{
 };
 use tracing::{debug, warn};
 
-use super::{X25519KeyPair, ZmqPeerInfo};
-use crate::XPublicKey;
+use super::{X25519KeyPair, XPublicKey, ZmqPeerInfo};
 
 /// Wait this long until attempting to reconnect
 pub const RECONNECT_INTERVAL: Duration = Duration::from_millis(250);

@@ -15,8 +15,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use super::{
-	monitor::MonitorEvent, ConnectionState, P2PContext, PeerAdmission, PeerInfo, ZmqPeerInfo,
-	ACTIVITY_CHECK_INTERVAL, MAX_INACTIVITY_THRESHOLD,
+	monitor::MonitorEvent, ConnectionState, P2PContext, PeerAdmission, PeerInfo, X25519KeyPair,
+	XPublicKey, ZmqPeerInfo, ACTIVITY_CHECK_INTERVAL, MAX_INACTIVITY_THRESHOLD,
 };
 use crate::{
 	fair_channel::{
@@ -268,10 +268,7 @@ fn create_context() -> (P2PContext, UnboundedReceiver<MonitorEvent>, UnboundedRe
 	let (incoming_message_sender, _incoming_message_receiver) =
 		fair_channel(INCOMING_MESSAGE_PER_PEER_LIMIT);
 
-	P2PContext::spawn(
-		P2PKey::new(create_keypair().as_bytes()).encryption_key,
-		incoming_message_sender,
-	)
+	P2PContext::spawn(X25519KeyPair::new(&create_keypair()), incoming_message_sender)
 }
 
 fn connection_state<'a>(
@@ -367,7 +364,6 @@ mod peer_records {
 	use proptest::prelude::*;
 
 	use super::*;
-	use crate::XPublicKey;
 
 	const PEERS: u8 = 3;
 	const KEYS_PER_PEER: u8 = 2;

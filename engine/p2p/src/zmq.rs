@@ -45,10 +45,9 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 use tracing::{debug, error, info, info_span, trace, warn, Instrument};
 
 use crate::{
-	ed25519_public_key_to_x25519_public_key,
 	fair_channel::{fair_channel, FairReceiver, FairSender},
 	message::{AccountId, OutgoingMessage},
-	pk_to_string, P2PKey, X25519KeyPair, XPublicKey, INCOMING_MESSAGE_PER_PEER_LIMIT,
+	P2PKey, INCOMING_MESSAGE_PER_PEER_LIMIT,
 };
 
 // Peer-identity types are shared across transports; ZMQ additionally derives the
@@ -84,6 +83,55 @@ const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(3);
 pub const MAX_INACTIVITY_THRESHOLD: Duration = Duration::from_secs(60 * 60);
 /// How often to check for "stale" connections
 pub const ACTIVITY_CHECK_INTERVAL: Duration = Duration::from_secs(60);
+
+pub type XPublicKey = x25519_dalek::PublicKey;
+
+pub fn pk_to_string(pk: &XPublicKey) -> String {
+	hex::encode(pk.as_bytes())
+}
+
+/// X25519 key pair for ZMQ CURVE encryption.
+#[derive(Clone)]
+pub struct X25519KeyPair {
+	pub public_key: XPublicKey,
+	pub secret_key: x25519_dalek::StaticSecret,
+}
+
+impl X25519KeyPair {
+	/// Derives our CURVE key pair from our Ed25519 key.
+	pub fn new(signing_key: &ed25519_dalek::SigningKey) -> Self {
+		let secret_key = ed25519_secret_key_to_x25519_secret_key(&signing_key.to_bytes());
+		X25519KeyPair { public_key: (&secret_key).into(), secret_key }
+	}
+}
+
+/// Convert an Ed25519 secret key to an X25519 secret key.
+fn ed25519_secret_key_to_x25519_secret_key(
+	ed25519_sk: &ed25519_dalek::SecretKey,
+) -> x25519_dalek::StaticSecret {
+	use sha2::{Digest, Sha512};
+	let mut h: Sha512 = Sha512::new();
+	let mut hash: [u8; 64] = [0u8; 64];
+	let mut digest: [u8; 32] = [0u8; 32];
+
+	h.update(ed25519_sk);
+	hash.copy_from_slice(h.finalize().as_slice());
+
+	digest.copy_from_slice(&hash[..32]);
+	x25519_dalek::StaticSecret::from(digest)
+}
+
+/// Convert an Ed25519 public key to an X25519 public key.
+///
+/// Not one-to-one: a key and its negation (P and −P) give the same X25519 key. The State Chain
+/// only rejects duplicate Ed25519 keys, so one operator could register P and −P for two accounts.
+/// The ZMQ transport assumes no two admitted peers share an X25519 key; if two did, only those
+/// two accounts would lose connectivity.
+fn ed25519_public_key_to_x25519_public_key(
+	ed25519_pk: &ed25519_dalek::VerifyingKey,
+) -> x25519_dalek::PublicKey {
+	x25519_dalek::PublicKey::from(ed25519_pk.to_montgomery().to_bytes())
+}
 
 /// ZMQ's internal peer representation. In addition to the shared [`PeerInfo`] fields it
 /// carries the x25519 (CURVE) public key derived from the peer's Ed25519 key.
@@ -276,10 +324,11 @@ pub async fn start(
 	outgoing_message_receiver: UnboundedReceiver<OutgoingMessage>,
 	peer_admission_receiver: UnboundedReceiver<PeerAdmission>,
 ) -> anyhow::Result<()> {
-	debug!("Our derived x25519 pubkey: {}", pk_to_string(&p2p_key.encryption_key.public_key));
+	let key = X25519KeyPair::new(&p2p_key.signing_key);
+	debug!("Our derived x25519 pubkey: {}", pk_to_string(&key.public_key));
 
 	let (mut context, monitor_event_receiver, reconnect_receiver) =
-		P2PContext::spawn(p2p_key.encryption_key, incoming_message_sender);
+		P2PContext::spawn(key, incoming_message_sender);
 
 	debug!("Admitting {} peers", admitted_peers.len());
 	for peer_info in admitted_peers {

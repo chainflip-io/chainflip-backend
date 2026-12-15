@@ -47,67 +47,14 @@ pub use peer::{PeerInfo, PeerUpdate};
 /// blocking.
 pub const INCOMING_MESSAGE_PER_PEER_LIMIT: usize = 100;
 
-pub type XPublicKey = x25519_dalek::PublicKey;
-
-pub fn pk_to_string(pk: &XPublicKey) -> String {
-	hex::encode(pk.as_bytes())
-}
-
-/// X25519 key pair for ZMQ CURVE encryption.
-#[derive(Clone)]
-pub struct X25519KeyPair {
-	pub public_key: XPublicKey,
-	pub secret_key: x25519_dalek::StaticSecret,
-}
-
-/// Key material for P2P communication.
-///
-/// Contains both the Ed25519 signing key and the derived X25519 encryption key
-/// (used for CURVE encryption in ZMQ).
+/// Our node's P2P key: the Ed25519 key it registers on the State Chain. Transports derive any
+/// other key material they need from it.
 pub struct P2PKey {
 	pub signing_key: ed25519_dalek::SigningKey,
-	pub encryption_key: X25519KeyPair,
 }
 
 impl P2PKey {
 	pub fn new(ed25519_secret_key: &ed25519_dalek::SecretKey) -> Self {
-		let x_secret_key = ed25519_secret_key_to_x25519_secret_key(ed25519_secret_key);
-		P2PKey {
-			signing_key: ed25519_dalek::SigningKey::from_bytes(ed25519_secret_key),
-			encryption_key: X25519KeyPair {
-				public_key: (&x_secret_key).into(),
-				secret_key: x_secret_key,
-			},
-		}
+		P2PKey { signing_key: ed25519_dalek::SigningKey::from_bytes(ed25519_secret_key) }
 	}
-}
-
-/// Convert an Ed25519 secret key to an X25519 secret key.
-///
-/// This derivation is used for ZMQ CURVE encryption.
-pub fn ed25519_secret_key_to_x25519_secret_key(
-	ed25519_sk: &ed25519_dalek::SecretKey,
-) -> x25519_dalek::StaticSecret {
-	use sha2::{Digest, Sha512};
-	let mut h: Sha512 = Sha512::new();
-	let mut hash: [u8; 64] = [0u8; 64];
-	let mut digest: [u8; 32] = [0u8; 32];
-
-	h.update(ed25519_sk);
-	hash.copy_from_slice(h.finalize().as_slice());
-
-	digest.copy_from_slice(&hash[..32]);
-	x25519_dalek::StaticSecret::from(digest)
-}
-
-/// Convert an Ed25519 public key to an X25519 public key.
-///
-/// Not one-to-one: a key and its negation (P and −P) give the same X25519 key. The State Chain
-/// only rejects duplicate Ed25519 keys, so one operator could register P and −P for two accounts.
-/// The ZMQ transport assumes no two admitted peers share an X25519 key; if two did, only those
-/// two accounts would lose connectivity.
-pub fn ed25519_public_key_to_x25519_public_key(
-	ed25519_pk: &ed25519_dalek::VerifyingKey,
-) -> x25519_dalek::PublicKey {
-	x25519_dalek::PublicKey::from(ed25519_pk.to_montgomery().to_bytes())
 }
