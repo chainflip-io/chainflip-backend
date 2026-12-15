@@ -115,7 +115,7 @@ pub enum PalletConfigUpdate {
 type RuntimeRotationState<T> =
 	RotationState<<T as Chainflip>::ValidatorId, <T as Chainflip>::Amount>;
 
-pub const STORAGE_VERSION_U16: u16 = 11;
+pub const STORAGE_VERSION_U16: u16 = 12;
 pub const STORAGE_VERSION: StorageVersion = StorageVersion::new(STORAGE_VERSION_U16);
 
 // Might be better to add the enum inside a struct rather than struct inside enum
@@ -402,9 +402,20 @@ pub mod pallet {
 	///
 	/// The max bid determines how much of the delegator's balance can be used
 	/// used by the operator when bidding for an authority slot.
+	///
+	/// Must only be written via `set_delegation_choice` / `take_delegation_choice`, which keep
+	/// [`DelegatorsByOperator`] in sync. Checked in `try_state`.
 	#[pallet::storage]
 	pub type DelegationChoice<T: Config> =
 		StorageMap<_, Identity, T::AccountId, (T::AccountId, T::Amount), OptionQuery>;
+
+	/// Reverse index of [`DelegationChoice`]: operator -> delegator, so an operator's delegators
+	/// can be found without scanning every delegator on the network.
+	///
+	/// Must only be written via `set_delegation_choice` / `take_delegation_choice`.
+	#[pallet::storage]
+	pub type DelegatorsByOperator<T: Config> =
+		StorageDoubleMap<_, Identity, T::AccountId, Identity, T::AccountId, (), OptionQuery>;
 
 	/// Maps a validator to the operator that manages it.
 	#[pallet::storage]
@@ -717,6 +728,25 @@ pub mod pallet {
 			} else {
 				Default::default()
 			}
+		}
+
+		#[cfg(feature = "try-runtime")]
+		fn try_state(
+			_n: BlockNumberFor<T>,
+		) -> Result<(), frame_support::sp_runtime::TryRuntimeError> {
+			for (delegator, (operator, _)) in DelegationChoice::<T>::iter() {
+				frame_support::ensure!(
+					DelegatorsByOperator::<T>::contains_key(&operator, &delegator),
+					"DelegationChoice entry missing from DelegatorsByOperator"
+				);
+			}
+			for (operator, delegator, ()) in DelegatorsByOperator::<T>::iter() {
+				frame_support::ensure!(
+					DelegationChoice::<T>::get(&delegator).is_some_and(|(op, _)| op == operator),
+					"DelegatorsByOperator entry has no matching DelegationChoice"
+				);
+			}
+			Ok(())
 		}
 	}
 
@@ -1104,13 +1134,10 @@ pub mod pallet {
 						Exceptions::<T>::try_mutate(&operator, |allowed| {
 							allowed.clear();
 							// Any existing delegators need be added to the allowed list.
-							for (delegator, (assigned_operator, _)) in DelegationChoice::<T>::iter()
-							{
-								if assigned_operator == operator {
-									allowed
-										.try_insert(delegator)
-										.map_err(|_| Error::<T>::TooManyExceptions)?;
-								}
+							for delegator in DelegatorsByOperator::<T>::iter_key_prefix(&operator) {
+								allowed
+									.try_insert(delegator)
+									.map_err(|_| Error::<T>::TooManyExceptions)?;
 							}
 							Ok::<_, Error<T>>(())
 						})?;
@@ -1148,19 +1175,15 @@ pub mod pallet {
 
 			// If the delegator is currently delegating to this operator, we need to
 			// undelegate them first.
-			let _ = DelegationChoice::<T>::try_mutate_exists(&delegator, |maybe_operator_choice| {
-				if let Some((assigned_operator, max_bid)) = maybe_operator_choice.take() {
-					if assigned_operator == operator {
-						Self::deposit_event(Event::Undelegated {
-							delegator: delegator.clone(),
-							operator: operator.clone(),
-							max_bid,
-						});
-						return Ok(());
-					}
+			if DelegatorsByOperator::<T>::contains_key(&operator, &delegator) {
+				if let Some((_, max_bid)) = Self::take_delegation_choice(&delegator) {
+					Self::deposit_event(Event::Undelegated {
+						delegator: delegator.clone(),
+						operator: operator.clone(),
+						max_bid,
+					});
 				}
-				Err(())
-			});
+			}
 
 			match OperatorSettingsLookup::<T>::get(&operator)
 				.unwrap_or_default()
@@ -1353,7 +1376,7 @@ pub mod pallet {
 				Error::<T>::DelegationAmountBelowMinimum
 			);
 
-			DelegationChoice::<T>::insert(&delegator, (operator, new_max_bid));
+			Self::set_delegation_choice(&delegator, operator, new_max_bid);
 
 			Ok(())
 		}
@@ -1398,7 +1421,7 @@ pub mod pallet {
 			}
 
 			if new_max_bid.is_zero() {
-				DelegationChoice::<T>::remove(&delegator);
+				Self::take_delegation_choice(&delegator);
 				Self::deposit_event(Event::Undelegated {
 					delegator: delegator.clone(),
 					operator: current_operator,
@@ -2182,16 +2205,51 @@ impl<T: Config> Pallet<T> {
 		match association {
 			AssociationToOperator::Validator =>
 				ManagedValidators::<T>::get(operator).into_iter().map(apply_f).collect(),
-			AssociationToOperator::Delegator => DelegationChoice::<T>::iter()
-				.filter_map(|(account_id, (managing_operator, max_bid))| {
-					if managing_operator == *operator {
-						Some((account_id.clone(), f(&account_id, Some(max_bid))))
-					} else {
-						None
-					}
-				})
-				.collect(),
+			AssociationToOperator::Delegator =>
+				DelegatorsByOperator::<T>::iter_key_prefix(operator)
+					.filter_map(|account_id| {
+						let Some((_, max_bid)) = DelegationChoice::<T>::get(&account_id) else {
+							cf_runtime_utilities::log_or_panic!(
+								"DelegatorsByOperator entry without DelegationChoice: operator={:?}, delegator={:?}",
+								operator,
+								account_id
+							);
+							return None;
+						};
+						let r = f(&account_id, Some(max_bid));
+						Some((account_id, r))
+					})
+					.collect(),
 		}
+	}
+
+	pub(crate) fn set_delegation_choice(
+		delegator: &T::AccountId,
+		operator: T::AccountId,
+		max_bid: T::Amount,
+	) {
+		match DelegationChoice::<T>::get(delegator) {
+			// Only the max bid is changing, so the index entry is already correct.
+			Some((previous_operator, _)) if previous_operator == operator => {},
+			Some((previous_operator, _)) => {
+				DelegatorsByOperator::<T>::remove(&previous_operator, delegator);
+				DelegatorsByOperator::<T>::insert(&operator, delegator, ());
+			},
+			None => {
+				DelegatorsByOperator::<T>::insert(&operator, delegator, ());
+			},
+		}
+		DelegationChoice::<T>::insert(delegator, (operator, max_bid));
+	}
+
+	pub(crate) fn take_delegation_choice(
+		delegator: &T::AccountId,
+	) -> Option<(T::AccountId, T::Amount)> {
+		let choice = DelegationChoice::<T>::take(delegator);
+		if let Some((operator, _)) = &choice {
+			DelegatorsByOperator::<T>::remove(operator, delegator);
+		}
+		choice
 	}
 
 	/// Only an LP can delegate
@@ -2630,7 +2688,7 @@ impl<T: Config> ValidatorDeregistrationHooks<T> {
 			AssociationToOperator::Delegator,
 			|_, _| (),
 		) {
-			if let Some((_, max_bid)) = DelegationChoice::<T>::take(&delegator) {
+			if let Some((_, max_bid)) = Pallet::<T>::take_delegation_choice(&delegator) {
 				Pallet::<T>::deposit_event(Event::Undelegated {
 					delegator,
 					operator: operator.clone(),
@@ -2639,6 +2697,8 @@ impl<T: Config> ValidatorDeregistrationHooks<T> {
 			}
 		}
 
+		// Defensive: the loop above should already have emptied this prefix.
+		let _ = DelegatorsByOperator::<T>::clear_prefix(operator, u32::MAX, None);
 		ManagedValidators::<T>::remove(operator);
 		Exceptions::<T>::remove(operator);
 		OperatorSettingsLookup::<T>::remove(operator);
@@ -2662,7 +2722,7 @@ pub struct DelegatedAccountCleanup<T>(PhantomData<T>);
 
 impl<T: Config> OnKilledAccount<T::AccountId> for DelegatedAccountCleanup<T> {
 	fn on_killed_account(account_id: &T::AccountId) {
-		if let Some((operator, max_bid)) = DelegationChoice::<T>::take(account_id) {
+		if let Some((operator, max_bid)) = Pallet::<T>::take_delegation_choice(account_id) {
 			Pallet::<T>::deposit_event(Event::Undelegated {
 				delegator: account_id.clone(),
 				operator,

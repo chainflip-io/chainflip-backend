@@ -522,9 +522,10 @@ mod benchmarks {
 		OperatorSettingsLookup::<T>::insert(&caller, OPERATOR_SETTINGS);
 		fill_exceptions::<T>(&caller);
 		for i in 0..MAX_EXCEPTIONS_PER_OPERATOR {
-			DelegationChoice::<T>::insert(
-				account::<T::AccountId>("delegator", i, 0),
-				(caller.clone(), T::Amount::default()),
+			Pallet::<T>::set_delegation_choice(
+				&account::<T::AccountId>("delegator", i, 0),
+				caller.clone(),
+				T::Amount::default(),
 			);
 		}
 		let new_settings = OperatorSettings {
