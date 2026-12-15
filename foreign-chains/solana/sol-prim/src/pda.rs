@@ -102,7 +102,7 @@ impl Pda {
 
 /// [Courtesy of Solana-SDK](https://docs.rs/solana-program/1.18.1/src/solana_program/pubkey.rs.html#163)
 fn bytes_are_curve_point<T: AsRef<[u8; consts::SOLANA_ADDRESS_LEN]>>(bytes: T) -> bool {
-	curve25519_dalek::edwards::CompressedEdwardsY::from_slice(bytes.as_ref())
+	curve25519_dalek::edwards::CompressedEdwardsY(*bytes.as_ref())
 		.decompress()
 		.is_some()
 }

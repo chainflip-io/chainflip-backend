@@ -43,7 +43,6 @@ tree --no-default-features --depth 1 --edges=features,normal
 # - RUSTSEC-2022-0061: This advisory is related to the deprecated `parity-wasm`, not a security issue. It's a dependency of `substrate`.
 # - RUSTSEC-2023-0091: Low severity, difficult to exploit of wasmtime, dependency of substrate.
 # - RUSTSEC-2024-0320: Unmaintained transitive `yaml-rust` dependency of `insta` crate. We only use insta for testing.
-# - RUSTSEC-2024-0344: curve25519-dalek is a transitive dependency of `substrate`
 # - RUSTSEC-2024-0370: Unmaintained transitive dependency. Only affects macro generation efficiency.
 # - RUSTSEC-2024-0384: Unmaintained transitive dependency `instant` used by substrate.
 # - RUSTSEC-2024-0388: Unmaintained transitive dependency `derivative` used by substrate.
@@ -57,7 +56,7 @@ tree --no-default-features --depth 1 --edges=features,normal
 # - RUSTSEC-2025-0057: fxhash is unmaintained, but we can't remove it because it's used in substrate.
 # - RUSTSEC-2025-0118: Unsound API access to a WebAssembly shared linear memory.
 # - RUSTSEC-2025-0141: Unmaintained bincode crate. Wasmtime dependency.
-# - RUSTSEC-2025-0161: Unmaintained libsecp256k1 crate. Substrate dependency.
+# - RUSTSEC-2025-0161: Unmaintained libsecp256k1 crate. Used by cf-chains and the API, and by the SDK (sp-io, sp-core).
 # - RUSTSEC-2026-0002: Unsoundness in the lru crate. Our immediate dependency is patched, but not the transitive dependency, which is limited to libp2p-identify and smoldot crates.
 # - RUSTSEC-2026-0006: Impact is unlikely and upgrading requires polkadot-sdk bump.
 # - RUSTSEC-2026-0009: Medium severity, but only exploitable if user-provided strings are parsed into a time format by the `time` dependency.
@@ -116,7 +115,6 @@ audit -D unmaintained -D unsound
 	--ignore RUSTSEC-2022-0061
 	--ignore RUSTSEC-2023-0091
 	--ignore RUSTSEC-2024-0320
-	--ignore RUSTSEC-2024-0344
 	--ignore RUSTSEC-2024-0370
 	--ignore RUSTSEC-2024-0384
 	--ignore RUSTSEC-2024-0388
