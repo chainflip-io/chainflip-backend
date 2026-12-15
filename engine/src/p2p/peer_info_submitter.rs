@@ -67,9 +67,7 @@ where
 	Ok(())
 }
 
-/// Check if the peer info needs to be updated.
-///
-/// Compares IP, port, and Ed25519 public key (both transports now store this).
+/// Whether our peer info on the State Chain is missing or out of date, so we must register it.
 fn peer_info_needs_update(
 	p2p_key: &P2PKey,
 	ip_address: Ipv6Addr,
