@@ -26,7 +26,7 @@ use cf_chains::{
 };
 use cf_primitives::AccountId;
 use engine_p2p::{
-	fair_channel::{fair_channel, FairReceiver, FairSender, Weight},
+	fair_channel::{fair_channel, ByteLen, FairReceiver, FairSender},
 	OutgoingMessage,
 };
 use futures::Future;
@@ -162,8 +162,8 @@ fn add_tag_and_current_version(data: &[u8], tag: ChainTag) -> Vec<u8> {
 /// sender's byte allowance.
 struct QueuedMessage(VersionedCeremonyMessage);
 
-impl Weight for QueuedMessage {
-	fn weight(&self) -> usize {
+impl ByteLen for QueuedMessage {
+	fn byte_len(&self) -> usize {
 		self.0.payload.len()
 	}
 }

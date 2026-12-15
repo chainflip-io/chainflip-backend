@@ -35,13 +35,13 @@ use tokio::sync::mpsc;
 /// How many bytes of messages a peer may have in flight in one channel.
 pub const PER_PEER_BYTE_LIMIT: usize = 32 * 1024 * 1024;
 
-/// The size a message counts for against its sender's byte limit.
-pub trait Weight {
-	fn weight(&self) -> usize;
+/// The length in bytes a message counts for against its sender's byte limit.
+pub trait ByteLen {
+	fn byte_len(&self) -> usize;
 }
 
-impl Weight for Vec<u8> {
-	fn weight(&self) -> usize {
+impl ByteLen for Vec<u8> {
+	fn byte_len(&self) -> usize {
 		self.len()
 	}
 }
@@ -88,11 +88,11 @@ pub struct FairSender<K, T> {
 	per_peer_capacity: usize,
 }
 
-impl<K: Eq + Hash + Clone, T: Weight> FairSender<K, T> {
+impl<K: Eq + Hash + Clone, T: ByteLen> FairSender<K, T> {
 	/// Send a message attributed to peer `key`, or drop it (returning an error)
 	/// if that peer is at its in-flight limit. Never blocks.
 	pub fn try_send(&self, key: K, value: T) -> Result<(), FairSendError> {
-		let weight = value.weight();
+		let byte_len = value.byte_len();
 		{
 			let mut counts = self.counts.lock().unwrap();
 			// Check the quota without cloning the key, so the over-limit drop
@@ -102,17 +102,17 @@ impl<K: Eq + Hash + Clone, T: Weight> FairSender<K, T> {
 			match counts.get_mut(&key) {
 				Some(in_flight) => {
 					if in_flight.messages >= self.per_peer_capacity ||
-						in_flight.bytes.saturating_add(weight) > PER_PEER_BYTE_LIMIT
+						in_flight.bytes.saturating_add(byte_len) > PER_PEER_BYTE_LIMIT
 					{
 						return Err(FairSendError::PeerQuotaExceeded);
 					}
 					in_flight.messages += 1;
-					in_flight.bytes += weight;
+					in_flight.bytes += byte_len;
 				},
 				// A peer's first in-flight message is always within quota, however
 				// large, since `per_peer_capacity` is always >= 1.
 				None => {
-					counts.insert(key.clone(), InFlight { messages: 1, bytes: weight });
+					counts.insert(key.clone(), InFlight { messages: 1, bytes: byte_len });
 				},
 			}
 		}
@@ -137,7 +137,7 @@ pub struct FairReceiver<K, T> {
 	counts: InFlightCounts<K>,
 }
 
-impl<K: Eq + Hash, T: Weight> FairReceiver<K, T> {
+impl<K: Eq + Hash, T: ByteLen> FairReceiver<K, T> {
 	/// Receive the next message, freeing up its in-flight allowance for its sender.
 	///
 	/// Cancel-safe: if the returned future is dropped before it completes, no
@@ -148,7 +148,7 @@ impl<K: Eq + Hash, T: Weight> FairReceiver<K, T> {
 			let mut counts = self.counts.lock().unwrap();
 			if let Some(in_flight) = counts.get_mut(&key) {
 				in_flight.messages = in_flight.messages.saturating_sub(1);
-				in_flight.bytes = in_flight.bytes.saturating_sub(value.weight());
+				in_flight.bytes = in_flight.bytes.saturating_sub(value.byte_len());
 				if in_flight.messages == 0 {
 					counts.remove(&key);
 				}
@@ -162,14 +162,14 @@ impl<K: Eq + Hash, T: Weight> FairReceiver<K, T> {
 pub(crate) mod testing {
 	use super::*;
 
-	pub async fn recv_with_custom_timeout<K: Eq + Hash, T: Weight>(
+	pub async fn recv_with_custom_timeout<K: Eq + Hash, T: ByteLen>(
 		receiver: &mut FairReceiver<K, T>,
 		timeout: std::time::Duration,
 	) -> Option<(K, T)> {
 		tokio::time::timeout(timeout, receiver.recv()).await.ok()?
 	}
 
-	pub async fn expect_recv_with_timeout<K: Eq + Hash, T: Weight>(
+	pub async fn expect_recv_with_timeout<K: Eq + Hash, T: ByteLen>(
 		receiver: &mut FairReceiver<K, T>,
 	) -> (K, T) {
 		recv_with_custom_timeout(receiver, std::time::Duration::from_secs(10))
@@ -182,8 +182,8 @@ pub(crate) mod testing {
 mod tests {
 	use super::*;
 
-	impl Weight for u32 {
-		fn weight(&self) -> usize {
+	impl ByteLen for u32 {
+		fn byte_len(&self) -> usize {
 			0
 		}
 	}
