@@ -79,24 +79,17 @@ async function observeNonNativeSignedCallAndRole<A = []>(cf: ChainflipIO<A>, scA
   await cf.stepUntilAllEventsOf({
     nonNativeSignedCallEvent: environmentNonNativeSignedCallEvent,
     accountRoleRegisteredEvent: accountRolesAccountRoleRegisteredEvent.refine(
-      (event) => event.accountId === scAccount && event.role === 'Operator',
+      (event) => event.accountId === scAccount && event.role === 'Broker',
     ),
   });
 }
 
-// Using the register operator call as an example of a runtime call to submit.
+// Using the register broker call as an example of a runtime call to submit.
 // Any other runtime call should work as well. E.g.
 // chainflip.tx.liquidityProvider.registerLpAccount();
-// chainflip.tx.swapping.registerAsBroker();
 // chainflip.tx.system.remark([]);
-function getRegisterOperatorCall(chainflip: ChainflipClient) {
-  return chainflip.tx.validator.registerAsOperator(
-    {
-      feeBps: 2000,
-      delegationAcceptance: 'Allow',
-    },
-    'TestOperator',
-  );
+function getRegisterBrokerCall(chainflip: ChainflipClient) {
+  return chainflip.tx.swapping.registerAsBroker();
 }
 
 async function testEvmEip712<A = []>(cf: ChainflipIO<A>) {
@@ -111,8 +104,8 @@ async function testEvmEip712<A = []>(cf: ChainflipIO<A>) {
   cf.info(`Funding with FLIP to register the EVM account: ${evmScAccount}`);
   await fundFlip(cf, evmScAccount, '1000');
 
-  cf.info(`Registering EVM account as operator: ${evmScAccount}`);
-  const call = getRegisterOperatorCall(chainflip);
+  cf.info(`Registering EVM account as broker: ${evmScAccount}`);
+  const call = getRegisterBrokerCall(chainflip);
   const hexRuntimeCall = call.callHex;
 
   const response = await chainflip.rpc.cf_encode_non_native_call(
@@ -179,8 +172,8 @@ async function testSvmDomain<A = []>(cf: ChainflipIO<A>) {
   cf.info(`Funding with FLIP to register the SVM account: ${svmScAccount}`);
   await fundFlip(cf, svmScAccount, '1000');
 
-  cf.info(`Registering SVM account as operator: ${svmScAccount}`);
-  const call = getRegisterOperatorCall(chainflip);
+  cf.info(`Registering SVM account as broker: ${svmScAccount}`);
+  const call = getRegisterBrokerCall(chainflip);
 
   const batchCall = chainflip.tx.environment.batch([call.call as StateChainRuntimeRuntimeCallLike]);
   const hexBatchRuntimeCall = batchCall.callHex;
@@ -250,7 +243,7 @@ async function testEvmPersonalSign<A = []>(cf: ChainflipIO<A>) {
 
   const evmNonce = await chainflip.rpc.system_accountNextIndex(evmScAccount);
 
-  const call = getRegisterOperatorCall(chainflip);
+  const call = getRegisterBrokerCall(chainflip);
   const hexRuntimeCall = call.callHex;
 
   const personalSignResponse = await chainflip.rpc.cf_encode_non_native_call(

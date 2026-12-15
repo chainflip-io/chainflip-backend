@@ -1468,21 +1468,6 @@ export interface ChainTx<
     /**
      *
      **/
-    registerAsValidator: GenericTxCall<
-      () => ChainSubmittableExtrinsic<
-        {
-          pallet: 'Validator';
-          palletCall: {
-            name: 'RegisterAsValidator';
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
-     *
-     **/
     deregisterAsValidator: GenericTxCall<
       () => ChainSubmittableExtrinsic<
         {
@@ -1559,6 +1544,10 @@ export interface ChainTx<
      * signals his wish to manage the validator in his delegated staking pool. The validator
      * has to actively accept this invitation by calling the `accept_operator` extrinsic.
      *
+     * Unregistered accounts can also be claimed; accepting the claim registers them as
+     * validators. This is the only way to register a new validator, so that every new node
+     * joining the engines' p2p network is from a known operator.
+     *
      * @param {AccountId32Like} validatorId
      **/
     claimValidator: GenericTxCall<
@@ -1594,7 +1583,9 @@ export interface ChainTx<
 
     /**
      * Executed by an operator or a validator to remove the validator from the operator's
-     * delegation association.
+     * delegation association. Every validator must be managed by an operator, so this also
+     * deregisters the validator, subject to the usual checks: it must have stopped bidding,
+     * hold no keys and be unbonded.
      *
      * @param {AccountId32Like} validator
      **/
@@ -1679,21 +1670,25 @@ export interface ChainTx<
     >;
 
     /**
-     * Executed by an account to register as an operator.
+     * Registers an account as an operator. Operators vouch for the validators they onboard, so
+     * only governance can create them.
      *
+     * @param {AccountId32Like} accountId
      * @param {PalletCfValidatorDelegationOperatorSettings} settings
      * @param {BytesLike} vanityName
      **/
-    registerAsOperator: GenericTxCall<
+    registerOperator: GenericTxCall<
       (
+        accountId: AccountId32Like,
         settings: PalletCfValidatorDelegationOperatorSettings,
         vanityName: BytesLike,
       ) => ChainSubmittableExtrinsic<
         {
           pallet: 'Validator';
           palletCall: {
-            name: 'RegisterAsOperator';
+            name: 'RegisterOperator';
             params: {
+              accountId: AccountId32Like;
               settings: PalletCfValidatorDelegationOperatorSettings;
               vanityName: BytesLike;
             };
