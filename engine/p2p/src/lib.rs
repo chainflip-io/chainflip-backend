@@ -35,7 +35,7 @@ pub mod message;
 pub mod peer;
 
 // Re-export commonly used types
-pub use admission::{PeerChange, PeerSet};
+pub use admission::{PeerAdmission, PeerSet};
 pub use fair_channel::{FairReceiver, FairSender};
 pub use message::{AccountId, OutgoingMessage};
 pub use peer::{PeerInfo, PeerUpdate};

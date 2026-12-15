@@ -25,10 +25,10 @@ use crate::{
 	peer::{PeerInfo, PeerUpdate},
 };
 
-/// A change to the peers a transport exchanges messages with.
+/// A decision to admit or evict a peer, for a transport to act on.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[expect(clippy::large_enum_variant, reason = "a few per block, so boxing would buy nothing")]
-pub enum PeerChange {
+pub enum PeerAdmission {
 	/// Admit a peer, or update the info of one already admitted.
 	Admit(PeerInfo),
 	/// Stop exchanging messages with a peer.
@@ -66,10 +66,10 @@ impl PeerSet {
 		self.allowed.iter().filter_map(|account_id| self.registered.get(account_id))
 	}
 
-	/// Applies an update, and returns the changes it makes to the admitted peers: evictions
-	/// first, then admissions of new peers and of admitted peers whose info changed. An admitted
+	/// Applies an update, and returns the admissions and evictions it causes: evictions first,
+	/// then admissions of new peers and of admitted peers whose info changed. An admitted
 	/// peer whose info is unchanged is left alone, so it keeps its connection.
-	pub fn update(&mut self, update: PeerUpdate) -> Vec<PeerChange> {
+	pub fn update(&mut self, update: PeerUpdate) -> Vec<PeerAdmission> {
 		let before: BTreeMap<_, _> =
 			self.admitted().map(|peer| (peer.account_id.clone(), peer.clone())).collect();
 
@@ -104,12 +104,12 @@ impl PeerSet {
 		before
 			.keys()
 			.filter(|account_id| !after.contains_key(account_id))
-			.map(|account_id| PeerChange::Evict(account_id.clone()))
+			.map(|account_id| PeerAdmission::Evict(account_id.clone()))
 			.chain(
 				after
 					.iter()
 					.filter(|(account_id, peer)| before.get(**account_id) != Some(**peer))
-					.map(|(_, peer)| PeerChange::Admit((*peer).clone())),
+					.map(|(_, peer)| PeerAdmission::Admit((*peer).clone())),
 			)
 			.collect()
 	}
@@ -167,14 +167,14 @@ mod tests {
 		// later.
 		assert_eq!(
 			peers.update(PeerUpdate::Registered(peer_info(3, 0))),
-			vec![PeerChange::Admit(peer_info(3, 0))]
+			vec![PeerAdmission::Admit(peer_info(3, 0))]
 		);
 		assert_eq!(peers.update(PeerUpdate::Registered(peer_info(5, 0))), vec![]);
 
 		// Deregistering removes the peer, whether or not it was admitted.
 		assert_eq!(
 			peers.update(PeerUpdate::Deregistered(account(1))),
-			vec![PeerChange::Evict(account(1))]
+			vec![PeerAdmission::Evict(account(1))]
 		);
 		assert_eq!(peers.update(PeerUpdate::Deregistered(account(4))), vec![]);
 		assert_eq!(peers.update(PeerUpdate::AllowedAccounts(accounts(&[US, 1, 2, 3, 4]))), vec![]);
@@ -190,7 +190,7 @@ mod tests {
 		// and 2, still allowed, is untouched.
 		assert_eq!(
 			peers.update(PeerUpdate::AllowedAccounts(accounts(&[US, 2, 3]))),
-			vec![PeerChange::Evict(account(1)), PeerChange::Admit(peer_info(3, 0))]
+			vec![PeerAdmission::Evict(account(1)), PeerAdmission::Admit(peer_info(3, 0))]
 		);
 
 		// Re-reading the registrations changes only what changed.
@@ -199,7 +199,7 @@ mod tests {
 				(account(2), peer_info(2, 0)),
 				(account(3), peer_info(3, 1)),
 			]))),
-			vec![PeerChange::Admit(peer_info(3, 1))]
+			vec![PeerAdmission::Admit(peer_info(3, 1))]
 		);
 		assert_eq!(peers.update(PeerUpdate::Registered(peer_info(2, 0))), vec![]);
 	}
@@ -216,7 +216,7 @@ mod tests {
 		// Leaving the set drops everyone.
 		assert_eq!(
 			peers.update(PeerUpdate::AllowedAccounts(accounts(&[1, 2]))),
-			vec![PeerChange::Evict(account(1)), PeerChange::Evict(account(2))]
+			vec![PeerAdmission::Evict(account(1)), PeerAdmission::Evict(account(2))]
 		);
 	}
 
@@ -240,10 +240,10 @@ mod tests {
 	}
 
 	proptest! {
-		/// A transport that applies the changes always holds exactly the registered, allowed peers
-		/// other than us (or no one, if we aren't allowed), with their latest info.
+		/// A transport that applies the admissions always holds exactly the registered, allowed
+		/// peers other than us (or no one, if we aren't allowed), with their latest info.
 		#[test]
-		fn changes_keep_a_transport_in_line_with_the_registered_and_allowed_peers(
+		fn admissions_keep_a_transport_in_line_with_the_registered_and_allowed_peers(
 			updates in proptest::collection::vec(update(), 0..40),
 		) {
 			let mut peers = PeerSet::new(account(US), BTreeMap::new(), BTreeSet::new());
@@ -262,13 +262,13 @@ mod tests {
 					PeerUpdate::RegisteredPeers(peers) => registered = peers.clone(),
 					PeerUpdate::AllowedAccounts(set) => allowed = set.clone(),
 				}
-				for change in peers.update(update) {
-					match change {
-						PeerChange::Admit(peer) => {
+				for admission in peers.update(update) {
+					match admission {
+						PeerAdmission::Admit(peer) => {
 							prop_assert_ne!(transport.get(&peer.account_id), Some(&peer));
 							transport.insert(peer.account_id.clone(), peer);
 						},
-						PeerChange::Evict(account_id) => {
+						PeerAdmission::Evict(account_id) => {
 							prop_assert!(transport.remove(&account_id).is_some());
 						},
 					}

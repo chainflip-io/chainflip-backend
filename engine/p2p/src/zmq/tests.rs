@@ -15,7 +15,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use super::{
-	monitor::MonitorEvent, ConnectionState, P2PContext, PeerChange, PeerInfo, ZmqPeerInfo,
+	monitor::MonitorEvent, ConnectionState, P2PContext, PeerAdmission, PeerInfo, ZmqPeerInfo,
 	ACTIVITY_CHECK_INTERVAL, MAX_INACTIVITY_THRESHOLD,
 };
 use crate::{
@@ -49,7 +49,7 @@ const MAX_CONNECTION_DELAY: Duration = Duration::from_millis(1000);
 struct Node {
 	account_id: AccountId,
 	msg_sender: UnboundedSender<OutgoingMessage>,
-	peer_change_sender: UnboundedSender<PeerChange>,
+	peer_admission_sender: UnboundedSender<PeerAdmission>,
 	msg_receiver: FairReceiver<AccountId, Vec<u8>>,
 }
 
@@ -67,7 +67,7 @@ fn spawn_node(
 	let (outgoing_message_sender, outgoing_message_receiver) =
 		tokio::sync::mpsc::unbounded_channel();
 
-	let (peer_change_sender, peer_change_receiver) = tokio::sync::mpsc::unbounded_channel();
+	let (peer_admission_sender, peer_admission_receiver) = tokio::sync::mpsc::unbounded_channel();
 
 	tokio::spawn({
 		super::start(
@@ -80,7 +80,7 @@ fn spawn_node(
 				.collect(),
 			incoming_message_sender,
 			outgoing_message_receiver,
-			peer_change_receiver,
+			peer_admission_receiver,
 		)
 		.instrument(info_span!("node", idx = idx))
 	});
@@ -88,7 +88,7 @@ fn spawn_node(
 	Node {
 		account_id,
 		msg_sender: outgoing_message_sender,
-		peer_change_sender,
+		peer_admission_sender,
 		msg_receiver: incoming_message_receiver,
 	}
 }
@@ -131,13 +131,13 @@ async fn connect_two_nodes() {
 		})
 		.unwrap();
 
-	let peer_sender = node2.peer_change_sender.clone();
+	let peer_sender = node2.peer_admission_sender.clone();
 
 	// After some delay, node 2 receives info about node 1 and will
 	// then allow connection from that node.
 	// TODO: make this test more robust by not relying on `sleep`
 	tokio::time::sleep(std::time::Duration::from_secs(1)).await;
-	peer_sender.send(PeerChange::Admit(pi1.clone())).unwrap();
+	peer_sender.send(PeerAdmission::Admit(pi1.clone())).unwrap();
 
 	// Normally ZMQ allows sending messages before the connection
 	// is established, but this isn't the case if we handle reconnection
@@ -198,7 +198,7 @@ async fn can_connect_after_pubkey_change() {
 	let mut node2b = spawn_node(&node_key2b, 1, pi2.clone(), &[pi1.clone(), pi2.clone()]);
 
 	// Node 1 learn about Node 2's new key:
-	node1.peer_change_sender.send(PeerChange::Admit(pi2.clone())).unwrap();
+	node1.peer_admission_sender.send(PeerAdmission::Admit(pi2.clone())).unwrap();
 
 	// Wait for Node 1 to connect (this shouldn't take long since
 	// Node 2 is already up and we should succeed on first try)
@@ -252,8 +252,8 @@ async fn deregistered_peer_is_cut_off() {
 	send_and_receive_message(&node1, &mut node2).await.unwrap();
 
 	node1
-		.peer_change_sender
-		.send(PeerChange::Evict(pi2.account_id.clone()))
+		.peer_admission_sender
+		.send(PeerAdmission::Evict(pi2.account_id.clone()))
 		.unwrap();
 	tokio::time::sleep(Duration::from_millis(100)).await;
 

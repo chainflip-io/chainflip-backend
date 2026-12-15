@@ -34,7 +34,7 @@ use engine_sc_client::{
 	stream_api::{StreamApi, FINALIZED},
 };
 
-use engine_p2p::{PeerChange, PeerInfo, PeerSet, PeerUpdate};
+use engine_p2p::{PeerAdmission, PeerInfo, PeerSet, PeerUpdate};
 
 pub use muxer::{MultisigMessageReceiver, MultisigMessageSender};
 
@@ -112,7 +112,7 @@ where
 		tokio::sync::mpsc::unbounded_channel();
 
 	let (peer_update_sender, peer_update_receiver) = tokio::sync::mpsc::unbounded_channel();
-	let (peer_change_sender, peer_change_receiver) = tokio::sync::mpsc::unbounded_channel();
+	let (peer_admission_sender, peer_admission_receiver) = tokio::sync::mpsc::unbounded_channel();
 
 	let (p2p_ready_sender, p2p_ready_receiver) = oneshot::channel();
 
@@ -151,7 +151,7 @@ where
 						admitted_peers,
 						incoming_message_sender,
 						outgoing_message_receiver,
-						peer_change_receiver,
+						peer_admission_receiver,
 					)
 					.await?;
 
@@ -165,7 +165,7 @@ where
 			});
 
 			scope.spawn(async move {
-				admit_peers(peers, peer_update_receiver, peer_change_sender).await;
+				admit_peers(peers, peer_update_receiver, peer_admission_sender).await;
 				Ok(())
 			});
 
@@ -198,11 +198,11 @@ where
 async fn admit_peers(
 	mut peers: PeerSet,
 	mut peer_update_receiver: UnboundedReceiver<PeerUpdate>,
-	peer_change_sender: UnboundedSender<PeerChange>,
+	peer_admission_sender: UnboundedSender<PeerAdmission>,
 ) {
 	while let Some(update) = peer_update_receiver.recv().await {
-		for change in peers.update(update) {
-			if peer_change_sender.send(change).is_err() {
+		for admission in peers.update(update) {
+			if peer_admission_sender.send(admission).is_err() {
 				return;
 			}
 		}

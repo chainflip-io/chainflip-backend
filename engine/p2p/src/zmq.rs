@@ -53,7 +53,7 @@ use crate::{
 
 // Peer-identity types are shared across transports; ZMQ additionally derives the
 // x25519 (CURVE) key into its internal `ZmqPeerInfo`.
-pub use crate::{admission::PeerChange, peer::PeerInfo};
+pub use crate::{admission::PeerAdmission, peer::PeerInfo};
 use monitor::MonitorEvent;
 
 use socket::{
@@ -274,7 +274,7 @@ pub async fn start(
 	admitted_peers: Vec<PeerInfo>,
 	incoming_message_sender: FairSender<AccountId, Vec<u8>>,
 	outgoing_message_receiver: UnboundedReceiver<OutgoingMessage>,
-	peer_change_receiver: UnboundedReceiver<PeerChange>,
+	peer_admission_receiver: UnboundedReceiver<PeerAdmission>,
 ) -> anyhow::Result<()> {
 	debug!("Our derived x25519 pubkey: {}", pk_to_string(&p2p_key.encryption_key.public_key));
 
@@ -283,7 +283,7 @@ pub async fn start(
 
 	debug!("Admitting {} peers", admitted_peers.len());
 	for peer_info in admitted_peers {
-		context.on_peer_change(PeerChange::Admit(peer_info));
+		context.on_peer_admission(PeerAdmission::Admit(peer_info));
 	}
 
 	let incoming_message_receiver_ed25519 = context.start_listening_thread(port)?;
@@ -292,7 +292,7 @@ pub async fn start(
 		.control_loop(
 			outgoing_message_receiver,
 			incoming_message_receiver_ed25519,
-			peer_change_receiver,
+			peer_admission_receiver,
 			monitor_event_receiver,
 			reconnect_receiver,
 		)
@@ -343,7 +343,7 @@ impl P2PContext {
 		mut self,
 		mut outgoing_message_receiver: UnboundedReceiver<OutgoingMessage>,
 		mut incoming_message_receiver: FairReceiver<XPublicKey, Vec<u8>>,
-		mut peer_change_receiver: UnboundedReceiver<PeerChange>,
+		mut peer_admission_receiver: UnboundedReceiver<PeerAdmission>,
 		mut monitor_event_receiver: UnboundedReceiver<MonitorEvent>,
 		mut reconnect_receiver: UnboundedReceiver<AccountId>,
 	) {
@@ -354,8 +354,8 @@ impl P2PContext {
 				Some(messages) = outgoing_message_receiver.recv() => {
 					self.send_messages(messages);
 				}
-				Some(peer_change) = peer_change_receiver.recv() => {
-					self.on_peer_change(peer_change);
+				Some(peer_admission) = peer_admission_receiver.recv() => {
+					self.on_peer_admission(peer_admission);
 				}
 				Some((pubkey, payload)) = incoming_message_receiver.recv() => {
 					// before we forward the messages to other modules we map
@@ -423,10 +423,10 @@ impl P2PContext {
 		}
 	}
 
-	fn on_peer_change(&mut self, change: PeerChange) {
-		match change {
-			PeerChange::Admit(peer_info) => self.admit_peer(peer_info.into()),
-			PeerChange::Evict(account_id) => self.evict_peer(account_id),
+	fn on_peer_admission(&mut self, admission: PeerAdmission) {
+		match admission {
+			PeerAdmission::Admit(peer_info) => self.admit_peer(peer_info.into()),
+			PeerAdmission::Evict(account_id) => self.evict_peer(account_id),
 		}
 	}
 
