@@ -104,6 +104,11 @@ pub fn ed25519_secret_key_to_x25519_secret_key(
 }
 
 /// Convert an Ed25519 public key to an X25519 public key.
+///
+/// Not one-to-one: a key and its negation (P and −P) give the same X25519 key. The State Chain
+/// only rejects duplicate Ed25519 keys, so one operator could register P and −P for two accounts.
+/// The ZMQ transport assumes no two admitted peers share an X25519 key; if two did, only those
+/// two accounts would lose connectivity.
 pub fn ed25519_public_key_to_x25519_public_key(
 	ed25519_pk: &ed25519_dalek::VerifyingKey,
 ) -> x25519_dalek::PublicKey {
