@@ -58,7 +58,6 @@ pub trait WeightInfo {
 	fn start_authority_rotation_while_disabled_by_safe_mode() -> Weight;
 	fn rotation_phase_keygen(a: u32, ) -> Weight;
 	fn rotation_phase_activating_keys(a: u32, ) -> Weight;
-	fn register_as_validator() -> Weight;
 	fn deregister_as_validator() -> Weight;
 	fn stop_bidding() -> Weight;
 	fn start_bidding() -> Weight;
@@ -69,7 +68,7 @@ pub trait WeightInfo {
 	fn update_operator_settings() -> Weight;
 	fn block_delegator() -> Weight;
 	fn allow_delegator() -> Weight;
-	fn register_as_operator() -> Weight;
+	fn register_operator() -> Weight;
 	fn deregister_as_operator() -> Weight;
 	fn delegate() -> Weight;
 	fn undelegate() -> Weight;
@@ -364,21 +363,6 @@ impl<T: frame_system::Config> WeightInfo for PalletWeight<T> {
 			.saturating_add(T::DbWeight::get().writes(1_u64))
 			.saturating_add(Weight::from_parts(0, 32).saturating_mul(a.into()))
 	}
-	/// Storage: `Flip::Account` (r:1 w:0)
-	/// Proof: `Flip::Account` (`max_values`: None, `max_size`: Some(80), added: 2555, mode: `MaxEncodedLen`)
-	/// Storage: `Validator::MinimumValidatorStake` (r:1 w:0)
-	/// Proof: `Validator::MinimumValidatorStake` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	/// Storage: `AccountRoles::AccountRoles` (r:1 w:1)
-	/// Proof: `AccountRoles::AccountRoles` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	fn register_as_validator() -> Weight {
-		// Proof Size summary in bytes:
-		//  Measured:  `1566`
-		//  Estimated: `5031`
-		// Minimum execution time: 36_543_000 picoseconds.
-		Weight::from_parts(37_279_000, 5031)
-			.saturating_add(T::DbWeight::get().reads(3_u64))
-			.saturating_add(T::DbWeight::get().writes(1_u64))
-	}
 	/// Storage: `AccountRoles::AccountRoles` (r:1 w:1)
 	/// Proof: `AccountRoles::AccountRoles` (`max_values`: None, `max_size`: None, mode: `Measured`)
 	/// Storage: `Session::NextKeys` (r:1 w:0)
@@ -397,6 +381,10 @@ impl<T: frame_system::Config> WeightInfo for PalletWeight<T> {
 	/// Proof: `Validator::ClaimedValidators` (`max_values`: None, `max_size`: None, mode: `Measured`)
 	/// Storage: `Validator::ValidatorMaxBid` (r:0 w:1)
 	/// Proof: `Validator::ValidatorMaxBid` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `Validator::MappedPeers` (r:0 w:1)
+	/// Proof: `Validator::MappedPeers` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `Session::KeyOwner` (r:0 w:2)
+	/// Proof: `Session::KeyOwner` (`max_values`: None, `max_size`: None, mode: `Measured`)
 	fn deregister_as_validator() -> Weight {
 		// Proof Size summary in bytes:
 		//  Measured:  `2303`
@@ -469,6 +457,8 @@ impl<T: frame_system::Config> WeightInfo for PalletWeight<T> {
 	}
 	/// Storage: `AccountRoles::AccountRoles` (r:2 w:0)
 	/// Proof: `AccountRoles::AccountRoles` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `System::Account` (r:1 w:0)
+	/// Proof: `System::Account` (`max_values`: None, `max_size`: Some(64), added: 2539, mode: `MaxEncodedLen`)
 	/// Storage: `Validator::OperatorChoice` (r:1 w:0)
 	/// Proof: `Validator::OperatorChoice` (`max_values`: None, `max_size`: None, mode: `Measured`)
 	/// Storage: `Validator::ManagedValidators` (r:1 w:0)
@@ -488,10 +478,20 @@ impl<T: frame_system::Config> WeightInfo for PalletWeight<T> {
 	/// Proof: `AccountRoles::AccountRoles` (`max_values`: None, `max_size`: None, mode: `Measured`)
 	/// Storage: `Validator::OperatorChoice` (r:1 w:1)
 	/// Proof: `Validator::OperatorChoice` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `AccountRoles::AccountRoles` (r:2 w:1)
+	/// Proof: `AccountRoles::AccountRoles` (`max_values`: None, `max_size`: None, mode: `Measured`)
 	/// Storage: `Validator::ManagedValidators` (r:1 w:1)
 	/// Proof: `Validator::ManagedValidators` (`max_values`: None, `max_size`: None, mode: `Measured`)
 	/// Storage: `Validator::ClaimedValidators` (r:1 w:1)
 	/// Proof: `Validator::ClaimedValidators` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `Flip::Account` (r:1 w:0)
+	/// Proof: `Flip::Account` (`max_values`: None, `max_size`: Some(80), added: 2555, mode: `MaxEncodedLen`)
+	/// Storage: `Validator::MinimumValidatorStake` (r:1 w:0)
+	/// Proof: `Validator::MinimumValidatorStake` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
+	/// Storage: `Validator::DelegationChoice` (r:1 w:0)
+	/// Proof: `Validator::DelegationChoice` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `System::Account` (r:1 w:1)
+	/// Proof: `System::Account` (`max_values`: None, `max_size`: Some(64), added: 2539, mode: `MaxEncodedLen`)
 	fn accept_operator() -> Weight {
 		// Proof Size summary in bytes:
 		//  Measured:  `982`
@@ -503,8 +503,72 @@ impl<T: frame_system::Config> WeightInfo for PalletWeight<T> {
 	}
 	/// Storage: `Validator::OperatorChoice` (r:1 w:1)
 	/// Proof: `Validator::OperatorChoice` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `Validator::CurrentRotationPhase` (r:1 w:0)
+	/// Proof: `Validator::CurrentRotationPhase` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
+	/// Storage: `Validator::HistoricalActiveEpochs` (r:1 w:0)
+	/// Proof: `Validator::HistoricalActiveEpochs` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `Validator::ActiveBidder` (r:1 w:1)
+	/// Proof: `Validator::ActiveBidder` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
+	/// Storage: `Environment::RuntimeSafeMode` (r:1 w:0)
+	/// Proof: `Environment::RuntimeSafeMode` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
+	/// Storage: `Validator::CurrentEpochStartedAt` (r:1 w:0)
+	/// Proof: `Validator::CurrentEpochStartedAt` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
+	/// Storage: `Validator::RedemptionPeriodAsPercentage` (r:1 w:0)
+	/// Proof: `Validator::RedemptionPeriodAsPercentage` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
+	/// Storage: `Validator::EpochDuration` (r:1 w:0)
+	/// Proof: `Validator::EpochDuration` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
+	/// Storage: `Session::NextKeys` (r:1 w:1)
+	/// Proof: `Session::NextKeys` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `Grandpa::GrandpaVoteDelegations` (r:1 w:1)
+	/// Proof: `Grandpa::GrandpaVoteDelegations` (`max_values`: None, `max_size`: Some(64), added: 2539, mode: `MaxEncodedLen`)
+	/// Storage: `Grandpa::GrandpaDelegators` (r:1 w:1)
+	/// Proof: `Grandpa::GrandpaDelegators` (`max_values`: None, `max_size`: Some(193), added: 2668, mode: `MaxEncodedLen`)
+	/// Storage: `System::Account` (r:1 w:1)
+	/// Proof: `System::Account` (`max_values`: None, `max_size`: Some(64), added: 2539, mode: `MaxEncodedLen`)
+	/// Storage: `Flip::Account` (r:1 w:0)
+	/// Proof: `Flip::Account` (`max_values`: None, `max_size`: Some(80), added: 2555, mode: `MaxEncodedLen`)
+	/// Storage: `Validator::AccountPeerMapping` (r:1 w:1)
+	/// Proof: `Validator::AccountPeerMapping` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `CfeInterface::CfeEvents` (r:1 w:1)
+	/// Proof: `CfeInterface::CfeEvents` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
 	/// Storage: `Validator::ManagedValidators` (r:1 w:1)
 	/// Proof: `Validator::ManagedValidators` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `AccountRoles::AccountRoles` (r:1 w:1)
+	/// Proof: `AccountRoles::AccountRoles` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `Validator::DelegationChoice` (r:1 w:0)
+	/// Proof: `Validator::DelegationChoice` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `Swapping::BrokerPrivateBtcChannels` (r:1 w:0)
+	/// Proof: `Swapping::BrokerPrivateBtcChannels` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `Swapping::AffiliateAccountDetails` (r:1 w:0)
+	/// Proof: `Swapping::AffiliateAccountDetails` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `AssetBalances::WithdrawalWhitelists` (r:1 w:0)
+	/// Proof: `AssetBalances::WithdrawalWhitelists` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `AssetBalances::FreeBalances` (r:1 w:0)
+	/// Proof: `AssetBalances::FreeBalances` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `TradingStrategy::Strategies` (r:1 w:0)
+	/// Proof: `TradingStrategy::Strategies` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `LiquidityPools::Pools` (r:1 w:0)
+	/// Proof: `LiquidityPools::Pools` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `LendingPools::BoostPools` (r:21 w:0)
+	/// Proof: `LendingPools::BoostPools` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `LendingPools::BoostedDeposits` (r:21 w:0)
+	/// Proof: `LendingPools::BoostedDeposits` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `LendingPools::GeneralLendingPools` (r:1 w:0)
+	/// Proof: `LendingPools::GeneralLendingPools` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `LendingPools::LoanAccounts` (r:1 w:0)
+	/// Proof: `LendingPools::LoanAccounts` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `Swapping::SwapRequests` (r:1 w:0)
+	/// Proof: `Swapping::SwapRequests` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `AssetBalances::PendingChanges` (r:1 w:1)
+	/// Proof: `AssetBalances::PendingChanges` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
+	/// Storage: `Validator::ClaimedValidators` (r:0 w:1)
+	/// Proof: `Validator::ClaimedValidators` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `Validator::ValidatorMaxBid` (r:0 w:1)
+	/// Proof: `Validator::ValidatorMaxBid` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `Validator::MappedPeers` (r:0 w:1)
+	/// Proof: `Validator::MappedPeers` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `Session::KeyOwner` (r:0 w:2)
+	/// Proof: `Session::KeyOwner` (`max_values`: None, `max_size`: None, mode: `Measured`)
 	fn remove_validator() -> Weight {
 		// Proof Size summary in bytes:
 		//  Measured:  `410`
@@ -569,7 +633,7 @@ impl<T: frame_system::Config> WeightInfo for PalletWeight<T> {
 	/// Proof: `AccountRoles::VanityNames` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
 	/// Storage: `Validator::OperatorSettingsLookup` (r:1 w:1)
 	/// Proof: `Validator::OperatorSettingsLookup` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	fn register_as_operator() -> Weight {
+	fn register_operator() -> Weight {
 		// Proof Size summary in bytes:
 		//  Measured:  `1493`
 		//  Estimated: `4958`
@@ -578,7 +642,7 @@ impl<T: frame_system::Config> WeightInfo for PalletWeight<T> {
 			.saturating_add(T::DbWeight::get().reads(4_u64))
 			.saturating_add(T::DbWeight::get().writes(3_u64))
 	}
-	/// Storage: `AccountRoles::AccountRoles` (r:1 w:1)
+	/// Storage: `AccountRoles::AccountRoles` (r:21 w:21)
 	/// Proof: `AccountRoles::AccountRoles` (`max_values`: None, `max_size`: None, mode: `Measured`)
 	/// Storage: `Validator::ManagedValidators` (r:1 w:1)
 	/// Proof: `Validator::ManagedValidators` (`max_values`: None, `max_size`: None, mode: `Measured`)
@@ -594,8 +658,14 @@ impl<T: frame_system::Config> WeightInfo for PalletWeight<T> {
 	/// Proof: `Flip::Account` (`max_values`: None, `max_size`: Some(80), added: 2555, mode: `MaxEncodedLen`)
 	/// Storage: `Validator::OperatorSettingsLookup` (r:0 w:1)
 	/// Proof: `Validator::OperatorSettingsLookup` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `Validator::ValidatorMaxBid` (r:0 w:20)
+	/// Proof: `Validator::ValidatorMaxBid` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `Validator::MappedPeers` (r:0 w:20)
+	/// Proof: `Validator::MappedPeers` (`max_values`: None, `max_size`: None, mode: `Measured`)
 	/// Storage: `Validator::Exceptions` (r:0 w:1)
 	/// Proof: `Validator::Exceptions` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `Session::KeyOwner` (r:0 w:40)
+	/// Proof: `Session::KeyOwner` (`max_values`: None, `max_size`: None, mode: `Measured`)
 	fn deregister_as_operator() -> Weight {
 		// Proof Size summary in bytes:
 		//  Measured:  `1770`
@@ -974,21 +1044,6 @@ impl WeightInfo for () {
 			.saturating_add(ParityDbWeight::get().writes(1_u64))
 			.saturating_add(Weight::from_parts(0, 32).saturating_mul(a.into()))
 	}
-	/// Storage: `Flip::Account` (r:1 w:0)
-	/// Proof: `Flip::Account` (`max_values`: None, `max_size`: Some(80), added: 2555, mode: `MaxEncodedLen`)
-	/// Storage: `Validator::MinimumValidatorStake` (r:1 w:0)
-	/// Proof: `Validator::MinimumValidatorStake` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	/// Storage: `AccountRoles::AccountRoles` (r:1 w:1)
-	/// Proof: `AccountRoles::AccountRoles` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	fn register_as_validator() -> Weight {
-		// Proof Size summary in bytes:
-		//  Measured:  `1566`
-		//  Estimated: `5031`
-		// Minimum execution time: 36_543_000 picoseconds.
-		Weight::from_parts(37_279_000, 5031)
-			.saturating_add(ParityDbWeight::get().reads(3_u64))
-			.saturating_add(ParityDbWeight::get().writes(1_u64))
-	}
 	/// Storage: `AccountRoles::AccountRoles` (r:1 w:1)
 	/// Proof: `AccountRoles::AccountRoles` (`max_values`: None, `max_size`: None, mode: `Measured`)
 	/// Storage: `Session::NextKeys` (r:1 w:0)
@@ -1007,6 +1062,10 @@ impl WeightInfo for () {
 	/// Proof: `Validator::ClaimedValidators` (`max_values`: None, `max_size`: None, mode: `Measured`)
 	/// Storage: `Validator::ValidatorMaxBid` (r:0 w:1)
 	/// Proof: `Validator::ValidatorMaxBid` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `Validator::MappedPeers` (r:0 w:1)
+	/// Proof: `Validator::MappedPeers` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `Session::KeyOwner` (r:0 w:2)
+	/// Proof: `Session::KeyOwner` (`max_values`: None, `max_size`: None, mode: `Measured`)
 	fn deregister_as_validator() -> Weight {
 		// Proof Size summary in bytes:
 		//  Measured:  `2303`
@@ -1079,6 +1138,8 @@ impl WeightInfo for () {
 	}
 	/// Storage: `AccountRoles::AccountRoles` (r:2 w:0)
 	/// Proof: `AccountRoles::AccountRoles` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `System::Account` (r:1 w:0)
+	/// Proof: `System::Account` (`max_values`: None, `max_size`: Some(64), added: 2539, mode: `MaxEncodedLen`)
 	/// Storage: `Validator::OperatorChoice` (r:1 w:0)
 	/// Proof: `Validator::OperatorChoice` (`max_values`: None, `max_size`: None, mode: `Measured`)
 	/// Storage: `Validator::ManagedValidators` (r:1 w:0)
@@ -1098,10 +1159,20 @@ impl WeightInfo for () {
 	/// Proof: `AccountRoles::AccountRoles` (`max_values`: None, `max_size`: None, mode: `Measured`)
 	/// Storage: `Validator::OperatorChoice` (r:1 w:1)
 	/// Proof: `Validator::OperatorChoice` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `AccountRoles::AccountRoles` (r:2 w:1)
+	/// Proof: `AccountRoles::AccountRoles` (`max_values`: None, `max_size`: None, mode: `Measured`)
 	/// Storage: `Validator::ManagedValidators` (r:1 w:1)
 	/// Proof: `Validator::ManagedValidators` (`max_values`: None, `max_size`: None, mode: `Measured`)
 	/// Storage: `Validator::ClaimedValidators` (r:1 w:1)
 	/// Proof: `Validator::ClaimedValidators` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `Flip::Account` (r:1 w:0)
+	/// Proof: `Flip::Account` (`max_values`: None, `max_size`: Some(80), added: 2555, mode: `MaxEncodedLen`)
+	/// Storage: `Validator::MinimumValidatorStake` (r:1 w:0)
+	/// Proof: `Validator::MinimumValidatorStake` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
+	/// Storage: `Validator::DelegationChoice` (r:1 w:0)
+	/// Proof: `Validator::DelegationChoice` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `System::Account` (r:1 w:1)
+	/// Proof: `System::Account` (`max_values`: None, `max_size`: Some(64), added: 2539, mode: `MaxEncodedLen`)
 	fn accept_operator() -> Weight {
 		// Proof Size summary in bytes:
 		//  Measured:  `982`
@@ -1113,8 +1184,72 @@ impl WeightInfo for () {
 	}
 	/// Storage: `Validator::OperatorChoice` (r:1 w:1)
 	/// Proof: `Validator::OperatorChoice` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `Validator::CurrentRotationPhase` (r:1 w:0)
+	/// Proof: `Validator::CurrentRotationPhase` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
+	/// Storage: `Validator::HistoricalActiveEpochs` (r:1 w:0)
+	/// Proof: `Validator::HistoricalActiveEpochs` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `Validator::ActiveBidder` (r:1 w:1)
+	/// Proof: `Validator::ActiveBidder` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
+	/// Storage: `Environment::RuntimeSafeMode` (r:1 w:0)
+	/// Proof: `Environment::RuntimeSafeMode` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
+	/// Storage: `Validator::CurrentEpochStartedAt` (r:1 w:0)
+	/// Proof: `Validator::CurrentEpochStartedAt` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
+	/// Storage: `Validator::RedemptionPeriodAsPercentage` (r:1 w:0)
+	/// Proof: `Validator::RedemptionPeriodAsPercentage` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
+	/// Storage: `Validator::EpochDuration` (r:1 w:0)
+	/// Proof: `Validator::EpochDuration` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
+	/// Storage: `Session::NextKeys` (r:1 w:1)
+	/// Proof: `Session::NextKeys` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `Grandpa::GrandpaVoteDelegations` (r:1 w:1)
+	/// Proof: `Grandpa::GrandpaVoteDelegations` (`max_values`: None, `max_size`: Some(64), added: 2539, mode: `MaxEncodedLen`)
+	/// Storage: `Grandpa::GrandpaDelegators` (r:1 w:1)
+	/// Proof: `Grandpa::GrandpaDelegators` (`max_values`: None, `max_size`: Some(193), added: 2668, mode: `MaxEncodedLen`)
+	/// Storage: `System::Account` (r:1 w:1)
+	/// Proof: `System::Account` (`max_values`: None, `max_size`: Some(64), added: 2539, mode: `MaxEncodedLen`)
+	/// Storage: `Flip::Account` (r:1 w:0)
+	/// Proof: `Flip::Account` (`max_values`: None, `max_size`: Some(80), added: 2555, mode: `MaxEncodedLen`)
+	/// Storage: `Validator::AccountPeerMapping` (r:1 w:1)
+	/// Proof: `Validator::AccountPeerMapping` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `CfeInterface::CfeEvents` (r:1 w:1)
+	/// Proof: `CfeInterface::CfeEvents` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
 	/// Storage: `Validator::ManagedValidators` (r:1 w:1)
 	/// Proof: `Validator::ManagedValidators` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `AccountRoles::AccountRoles` (r:1 w:1)
+	/// Proof: `AccountRoles::AccountRoles` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `Validator::DelegationChoice` (r:1 w:0)
+	/// Proof: `Validator::DelegationChoice` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `Swapping::BrokerPrivateBtcChannels` (r:1 w:0)
+	/// Proof: `Swapping::BrokerPrivateBtcChannels` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `Swapping::AffiliateAccountDetails` (r:1 w:0)
+	/// Proof: `Swapping::AffiliateAccountDetails` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `AssetBalances::WithdrawalWhitelists` (r:1 w:0)
+	/// Proof: `AssetBalances::WithdrawalWhitelists` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `AssetBalances::FreeBalances` (r:1 w:0)
+	/// Proof: `AssetBalances::FreeBalances` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `TradingStrategy::Strategies` (r:1 w:0)
+	/// Proof: `TradingStrategy::Strategies` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `LiquidityPools::Pools` (r:1 w:0)
+	/// Proof: `LiquidityPools::Pools` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `LendingPools::BoostPools` (r:21 w:0)
+	/// Proof: `LendingPools::BoostPools` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `LendingPools::BoostedDeposits` (r:21 w:0)
+	/// Proof: `LendingPools::BoostedDeposits` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `LendingPools::GeneralLendingPools` (r:1 w:0)
+	/// Proof: `LendingPools::GeneralLendingPools` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `LendingPools::LoanAccounts` (r:1 w:0)
+	/// Proof: `LendingPools::LoanAccounts` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `Swapping::SwapRequests` (r:1 w:0)
+	/// Proof: `Swapping::SwapRequests` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `AssetBalances::PendingChanges` (r:1 w:1)
+	/// Proof: `AssetBalances::PendingChanges` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
+	/// Storage: `Validator::ClaimedValidators` (r:0 w:1)
+	/// Proof: `Validator::ClaimedValidators` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `Validator::ValidatorMaxBid` (r:0 w:1)
+	/// Proof: `Validator::ValidatorMaxBid` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `Validator::MappedPeers` (r:0 w:1)
+	/// Proof: `Validator::MappedPeers` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `Session::KeyOwner` (r:0 w:2)
+	/// Proof: `Session::KeyOwner` (`max_values`: None, `max_size`: None, mode: `Measured`)
 	fn remove_validator() -> Weight {
 		// Proof Size summary in bytes:
 		//  Measured:  `410`
@@ -1179,7 +1314,7 @@ impl WeightInfo for () {
 	/// Proof: `AccountRoles::VanityNames` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
 	/// Storage: `Validator::OperatorSettingsLookup` (r:1 w:1)
 	/// Proof: `Validator::OperatorSettingsLookup` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	fn register_as_operator() -> Weight {
+	fn register_operator() -> Weight {
 		// Proof Size summary in bytes:
 		//  Measured:  `1493`
 		//  Estimated: `4958`
@@ -1188,7 +1323,7 @@ impl WeightInfo for () {
 			.saturating_add(ParityDbWeight::get().reads(4_u64))
 			.saturating_add(ParityDbWeight::get().writes(3_u64))
 	}
-	/// Storage: `AccountRoles::AccountRoles` (r:1 w:1)
+	/// Storage: `AccountRoles::AccountRoles` (r:21 w:21)
 	/// Proof: `AccountRoles::AccountRoles` (`max_values`: None, `max_size`: None, mode: `Measured`)
 	/// Storage: `Validator::ManagedValidators` (r:1 w:1)
 	/// Proof: `Validator::ManagedValidators` (`max_values`: None, `max_size`: None, mode: `Measured`)
@@ -1204,8 +1339,14 @@ impl WeightInfo for () {
 	/// Proof: `Flip::Account` (`max_values`: None, `max_size`: Some(80), added: 2555, mode: `MaxEncodedLen`)
 	/// Storage: `Validator::OperatorSettingsLookup` (r:0 w:1)
 	/// Proof: `Validator::OperatorSettingsLookup` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `Validator::ValidatorMaxBid` (r:0 w:20)
+	/// Proof: `Validator::ValidatorMaxBid` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `Validator::MappedPeers` (r:0 w:20)
+	/// Proof: `Validator::MappedPeers` (`max_values`: None, `max_size`: None, mode: `Measured`)
 	/// Storage: `Validator::Exceptions` (r:0 w:1)
 	/// Proof: `Validator::Exceptions` (`max_values`: None, `max_size`: None, mode: `Measured`)
+	/// Storage: `Session::KeyOwner` (r:0 w:40)
+	/// Proof: `Session::KeyOwner` (`max_values`: None, `max_size`: None, mode: `Measured`)
 	fn deregister_as_operator() -> Weight {
 		// Proof Size summary in bytes:
 		//  Measured:  `1770`

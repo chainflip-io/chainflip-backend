@@ -22,7 +22,7 @@ use cf_chains::btc::{
 	deposit_address::DepositAddress, utxo_selection::ConsolidationParameters, BitcoinFeeInfo,
 	BtcAmount, Utxo, UtxoId, CHANGE_ADDRESS_SALT,
 };
-use cf_primitives::{AccountRole, GENESIS_EPOCH};
+use cf_primitives::GENESIS_EPOCH;
 use cf_traits::{EpochInfo, KeyProvider};
 use cf_utilities::assert_matches;
 use frame_support::traits::UnfilteredDispatchable;
@@ -39,13 +39,14 @@ fn auction_repeats_after_failure_because_of_liveness() {
 		.epoch_duration(EPOCH_DURATION_BLOCKS)
 		// As we run a rotation at genesis we will need accounts to support
 		// having 5 authorities as the default is 3 (Alice, Bob and Charlie)
-		.accounts(vec![
-			(AccountId::from(ALICE), AccountRole::Validator, GENESIS_BALANCE),
-			(AccountId::from(BOB), AccountRole::Validator, GENESIS_BALANCE),
-			(AccountId::from(CHARLIE), AccountRole::Validator, GENESIS_BALANCE),
-			(AccountId::from([0xfc; 32]), AccountRole::Validator, GENESIS_BALANCE),
-			(AccountId::from([0xfb; 32]), AccountRole::Validator, GENESIS_BALANCE),
-		])
+		.with_operator(
+			AccountId::from([0xec; 32]),
+			[(AccountId::from([0xfc; 32]), GENESIS_BALANCE)],
+		)
+		.with_operator(
+			AccountId::from([0xeb; 32]),
+			[(AccountId::from([0xfb; 32]), GENESIS_BALANCE)],
+		)
 		.min_authorities(5)
 		.build()
 		.execute_with(|| {
@@ -161,12 +162,12 @@ fn epoch_rotates() {
 			testnet.move_forward_blocks(1);
 
 			for node in &backup_nodes {
-				network::Cli::register_as_validator(node);
+				network::Cli::register_as_validator(node, &network::register_operator_for(node));
 				network::setup_account_and_peer_mapping(node);
 				network::Cli::start_bidding(node);
 			}
 			for node in &keyless_nodes {
-				network::Cli::register_as_validator(node);
+				network::Cli::register_as_validator(node, &network::register_operator_for(node));
 				network::setup_peer_mapping(node);
 				network::Cli::start_bidding(node);
 			}
