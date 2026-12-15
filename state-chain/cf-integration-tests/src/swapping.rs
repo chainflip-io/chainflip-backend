@@ -22,8 +22,8 @@ use std::{collections::BTreeMap, vec};
 use crate::{
 	advance_blocks, genesis,
 	network::{
-		fund_authorities_and_join_auction, new_account, register_refund_addresses,
-		setup_account_and_peer_mapping, Cli, Network,
+		fund_authorities_and_join_auction, new_account, register_operator_for,
+		register_refund_addresses, setup_account_and_peer_mapping, Cli, Network,
 	},
 	witness_call, BROKER,
 };
@@ -864,7 +864,7 @@ fn can_handle_failed_vault_transfer() {
 			}
 			testnet.move_forward_blocks(1);
 			for node in backup_nodes.clone() {
-				Cli::register_as_validator(&node);
+				Cli::register_as_validator(&node, &register_operator_for(&node));
 				setup_account_and_peer_mapping(&node);
 				Cli::start_bidding(&node);
 			}

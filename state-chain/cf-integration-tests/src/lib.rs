@@ -75,6 +75,9 @@ pub const ERIN: [u8; 32] = [0xf3; 32];
 pub const BROKER: [u8; 32] = [0xf4; 32];
 // Liquidity Provider
 pub const LIQUIDITY_PROVIDER: [u8; 32] = [0xf5; 32];
+// Genesis operators: one managing ALICE and BOB, one managing only CHARLIE.
+pub const GENESIS_OPERATOR: [u8; 32] = [0xf9; 32];
+pub const CHARLIE_OPERATOR: [u8; 32] = [0xfa; 32];
 
 pub fn is_current_authority(account_id: &AccountId) -> bool {
 	Validator::current_authorities().contains(account_id)

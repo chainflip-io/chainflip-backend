@@ -33,6 +33,7 @@ cf-utilities = { workspace = true, default-features = true }
 sol-prim = { workspace = true, default-features = true }
 pallet-cf-elections = { workspace = true, default-features = true } # Todo: Either we have to add this, or move what we need to the cf-utilities crate
 pallet-cf-swapping = { workspace = true, default-features = true }
+pallet-cf-validator = { workspace = true, default-features = true }
 
 # Added by Chainflip
 hex = { workspace = true, default-features = true }

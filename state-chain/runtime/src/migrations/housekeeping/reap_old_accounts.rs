@@ -33,12 +33,8 @@ use sp_std::vec::Vec;
 
 pub struct Migration;
 
-/// This migration reaps old accounts based on the following criteria:
-/// - The account has no FLIP balance.
-/// - The account has no pending redemption.
-/// - The account has only one provider and one consumer.
-impl OnRuntimeUpgrade for Migration {
-	fn on_runtime_upgrade() -> Weight {
+impl Migration {
+	fn reap_accounts() -> Weight {
 		log::info!("🪓 Reaping old accounts.");
 		for (account_id, account) in pallet_cf_flip::Account::<Runtime>::iter() {
 			if account.total() == 0u128 {
@@ -122,6 +118,18 @@ impl OnRuntimeUpgrade for Migration {
 		}
 
 		Weight::zero()
+	}
+}
+
+/// This migration reaps old accounts based on the following criteria:
+/// - The account has no FLIP balance.
+/// - The account has no pending redemption.
+/// - The account has only one provider and one consumer.
+impl OnRuntimeUpgrade for Migration {
+	fn on_runtime_upgrade() -> Weight {
+		// Deregistering validators emits `PeerIdDeregistered`, which engines need to drop the
+		// peers.
+		pallet_cf_cfe_interface::Pallet::<Runtime>::preserve_upgrade_events(Self::reap_accounts)
 	}
 
 	#[cfg(feature = "try-runtime")]

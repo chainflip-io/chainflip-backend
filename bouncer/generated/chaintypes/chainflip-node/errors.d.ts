@@ -481,7 +481,7 @@ export interface ChainErrors extends GenericChainErrors {
     /**
      * The provided account id has not the role validator.
      **/
-    NotValidator: GenericPalletError;
+    AlreadyHasAnotherRole: GenericPalletError;
 
     /**
      * The account is not delegating.
