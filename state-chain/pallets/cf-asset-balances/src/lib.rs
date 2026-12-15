@@ -49,6 +49,9 @@ mod mock;
 mod tests;
 
 pub mod migrations;
+pub mod recovery;
+mod recovery_balances;
+pub use recovery::*;
 
 pub mod weights;
 pub use weights::WeightInfo;
@@ -166,10 +169,12 @@ pub mod pallet {
 		NoLiquidityRefundAddressRegistered,
 		/// The account's withdrawal whitelist must be disabled before deregistration.
 		WithdrawalWhitelistNotCleared,
+		/// The account has a recovery balance, which must outlive the account.
+		RecoveryBalanceRemaining,
 	}
 
 	#[pallet::event]
-	#[pallet::generate_deposit(pub(super) fn deposit_event)]
+	#[pallet::generate_deposit(pub fn deposit_event)]
 	pub enum Event<T: Config> {
 		/// Refund scheduled for a validator.
 		RefundScheduled {
@@ -224,6 +229,34 @@ pub mod pallet {
 			duration: Seconds,
 			effective_at: Seconds,
 		},
+		/// Free balance was moved into the account's recovery balance.
+		RecoveryBalanceRecorded {
+			account_id: T::AccountId,
+			asset: Asset,
+			amount: AssetAmount,
+		},
+		/// An in-flight payout and its original action.
+		InFlightPayoutRecorded {
+			payout_id: u32,
+			asset: Asset,
+			amount: AssetAmount,
+			source: RecoverySource<T::AccountId>,
+			reference: RecoveryReference,
+		},
+		/// A withdrawal or gas refund whose egress didn't complete, credited back.
+		RecoveryBalanceRestored {
+			asset: Asset,
+			amount: AssetAmount,
+			destination: ForeignChainAddress,
+			source: RecoverySource<T::AccountId>,
+			reference: RecoveryReference,
+		},
+		/// Reserved native FLIP returned after cancelling an unregistered redemption.
+		RecoveryRedemptionRestored {
+			account_id: T::AccountId,
+			amount: AssetAmount,
+			reference: RecoveryReference,
+		},
 	}
 
 	#[pallet::pallet]
@@ -241,9 +274,27 @@ pub mod pallet {
 	pub type WithheldAssets<T: Config> =
 		StorageMap<_, Twox64Concat, Asset, AssetAmount, ValueQuery>;
 
+	/// Swap outputs and refunds whose egress didn't complete, keyed by the ID in their event.
+	#[pallet::storage]
+	pub type InFlightPayouts<T: Config> =
+		StorageMap<_, Twox64Concat, u32, InFlightPayout, OptionQuery>;
+
 	#[pallet::storage]
 	/// Storage for user's free balances.
 	pub type FreeBalances<T: Config> = StorageDoubleMap<
+		_,
+		Blake2_128Concat,
+		T::AccountId,
+		Twox64Concat,
+		Asset,
+		AssetAmount,
+		ValueQuery,
+	>;
+
+	/// Balances recorded per account by the incident recovery migration. Not withdrawable. Kept
+	/// when the account is killed, so the record outlives the account.
+	#[pallet::storage]
+	pub type RecoveryBalances<T: Config> = StorageDoubleMap<
 		_,
 		Blake2_128Concat,
 		T::AccountId,
@@ -1014,6 +1065,10 @@ impl<T: Config> DeregistrationHooks for FreeBalancesDeregistrationCheck<T> {
 		ensure!(
 			FreeBalances::<T>::iter_prefix(account_id).all(|(_, amount)| amount.is_zero()),
 			Error::<T>::FundsRemaining
+		);
+		ensure!(
+			RecoveryBalances::<T>::iter_prefix(account_id).all(|(_, amount)| amount.is_zero()),
+			Error::<T>::RecoveryBalanceRemaining
 		);
 
 		Ok(())

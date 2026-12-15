@@ -710,7 +710,7 @@ fn parity_tick(base_asset: Asset, quote_asset: Asset) -> Option<Tick> {
 impl<T: Config> Pallet<T> {
 	/// Cancels the strategy's orders, returns its balances to the owner and releases its account.
 	/// The caller is responsible for removing the strategy from storage.
-	pub(crate) fn wind_down_strategy(
+	pub fn wind_down_strategy(
 		lp: &T::AccountId,
 		strategy_id: &T::AccountId,
 		assets: BTreeSet<Asset>,

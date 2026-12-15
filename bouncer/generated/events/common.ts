@@ -1829,6 +1829,35 @@ export const palletCfAssetBalancesWhitelistWhitelistChangeForeignChainAddress =
     }),
   ]);
 
+export const palletCfAssetBalancesRecoveryRecoverySource = z.discriminatedUnion('__kind', [
+  z.object({
+    __kind: z.literal('Swap'),
+    swapRequestId: numberOrHex,
+    egressId: z.tuple([cfPrimitivesChainsForeignChain, numberOrHex]),
+    refundAddress: cfChainsAddressForeignChainAddress,
+    isRefund: z.boolean(),
+  }),
+  z.object({ __kind: z.literal('RejectedDeposit'), depositTransactionHash: hexString }),
+  z.object({
+    __kind: z.literal('LpWithdrawal'),
+    accountId,
+    egressId: z.tuple([cfPrimitivesChainsForeignChain, numberOrHex]),
+    extrinsicIndex: z.number(),
+  }),
+  z.object({
+    __kind: z.literal('ValidatorReimbursement'),
+    egressId: z.tuple([cfPrimitivesChainsForeignChain, numberOrHex]),
+  }),
+]);
+
+export const palletCfAssetBalancesRecoveryRecoveryReference = z.object({
+  broadcastId: z.number(),
+  transferIndex: z.number(),
+  fallbackBroadcastId: z.number().nullish(),
+  blockNumber: z.number(),
+  eventIndex: z.number(),
+});
+
 export const cfChainsHubAssethubTrackedData = z.object({
   medianTip: numberOrHex,
   runtimeVersion: cfChainsDotRuntimeVersion,
@@ -2104,6 +2133,7 @@ export const palletCfLendingPoolsSupplyAddedActionType = z.discriminatedUnion('_
 export const palletCfLendingPoolsSupplyRemovedActionType = simpleEnum([
   'Manual',
   'SystemLiquidation',
+  'SystemWithdrawal',
 ]);
 
 export const palletCfLendingPoolsGeneralLendingLoanType = z.discriminatedUnion('__kind', [
@@ -2121,13 +2151,22 @@ export const palletCfLendingPoolsGeneralLendingLiquidationCompletionReason = sim
   'FullySwapped',
   'LtvChange',
   'ManualAbort',
+  'FixedPriceCloseOut',
 ]);
 
 export const palletCfLendingPoolsLoanRepaidActionType = z.discriminatedUnion('__kind', [
   z.object({ __kind: z.literal('Manual') }),
   z.object({ __kind: z.literal('Liquidation'), swapRequestId: numberOrHex }),
   z.object({ __kind: z.literal('BoostFinalisation') }),
+  z.object({ __kind: z.literal('FixedPriceCloseOut') }),
 ]);
+
+export const palletCfLendingPoolsFixedPriceCloseOutRepaidLoan = z.object({
+  loanId: numberOrHex,
+  asset: cfPrimitivesChainsAssetsAnyAsset,
+  principal: numberOrHex,
+  interest: numberOrHex,
+});
 
 export const palletCfElectionsElectoralSystemsCompositeTuple6ImplsCompositeElectionIdentifierExtra =
   simpleEnum(['A', 'B', 'C', 'D', 'EE', 'FF']);

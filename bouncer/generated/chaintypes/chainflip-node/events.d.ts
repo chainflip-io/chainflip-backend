@@ -128,6 +128,8 @@ import type {
   CfChainsChainStateSolana,
   PalletCfAssetBalancesPalletConfigUpdate,
   PalletCfAssetBalancesWhitelistWhitelistChangeForeignChainAddress,
+  PalletCfAssetBalancesRecoveryRecoverySource,
+  PalletCfAssetBalancesRecoveryRecoveryReference,
   CfChainsChainStateAssethub,
   CfPrimitivesChainsAssetsHubAsset,
   PalletCfIngressEgressDepositFailedDetailsAssethub,
@@ -144,6 +146,7 @@ import type {
   PalletCfLendingPoolsGeneralLendingLiquidationType,
   PalletCfLendingPoolsGeneralLendingLiquidationCompletionReason,
   PalletCfLendingPoolsLoanRepaidActionType,
+  PalletCfLendingPoolsFixedPriceCloseOutRepaidLoan,
   PalletCfElectionsElectionIdentifier003,
   StateChainRuntimeChainflipWitnessingBitcoinElectionsBitcoinElectoralEvents,
   PalletCfElectionsElectionIdentifier,
@@ -4830,6 +4833,58 @@ export interface ChainEvents extends GenericChainEvents {
     >;
 
     /**
+     * Free balance was moved into the account's recovery balance.
+     **/
+    RecoveryBalanceRecorded: GenericPalletEvent<
+      'AssetBalances',
+      'RecoveryBalanceRecorded',
+      { accountId: AccountId32; asset: CfPrimitivesChainsAssetsAnyAsset; amount: bigint }
+    >;
+
+    /**
+     * An in-flight payout and its original action.
+     **/
+    InFlightPayoutRecorded: GenericPalletEvent<
+      'AssetBalances',
+      'InFlightPayoutRecorded',
+      {
+        payoutId: number;
+        asset: CfPrimitivesChainsAssetsAnyAsset;
+        amount: bigint;
+        source: PalletCfAssetBalancesRecoveryRecoverySource;
+        reference: PalletCfAssetBalancesRecoveryRecoveryReference;
+      }
+    >;
+
+    /**
+     * A withdrawal or gas refund whose egress didn't complete, credited back.
+     **/
+    RecoveryBalanceRestored: GenericPalletEvent<
+      'AssetBalances',
+      'RecoveryBalanceRestored',
+      {
+        asset: CfPrimitivesChainsAssetsAnyAsset;
+        amount: bigint;
+        destination: CfChainsAddressForeignChainAddress;
+        source: PalletCfAssetBalancesRecoveryRecoverySource;
+        reference: PalletCfAssetBalancesRecoveryRecoveryReference;
+      }
+    >;
+
+    /**
+     * Reserved native FLIP returned after cancelling an unregistered redemption.
+     **/
+    RecoveryRedemptionRestored: GenericPalletEvent<
+      'AssetBalances',
+      'RecoveryRedemptionRestored',
+      {
+        accountId: AccountId32;
+        amount: bigint;
+        reference: PalletCfAssetBalancesRecoveryRecoveryReference;
+      }
+    >;
+
+    /**
      * Generic pallet event
      **/
     [prop: string]: GenericPalletEvent;
@@ -5401,6 +5456,30 @@ export interface ChainEvents extends GenericChainEvents {
       'LendingPools',
       'LendingNetworkFeeSwapInitiated',
       { swapRequestId: CfPrimitivesSwapRequestId }
+    >;
+
+    /**
+     * The borrower's loans were closed out at fixed prices: marked repaid in full and
+     * their collateral debited.
+     **/
+    LoanAccountClosedOutAtFixedPrices: GenericPalletEvent<
+      'LendingPools',
+      'LoanAccountClosedOutAtFixedPrices',
+      {
+        borrowerId: AccountId32;
+
+        /**
+         * Only the assets this account used, loan and collateral.
+         **/
+        prices: Array<[CfPrimitivesChainsAssetsAnyAsset, CfAmmMathPrice]>;
+        loans: Array<PalletCfLendingPoolsFixedPriceCloseOutRepaidLoan>;
+        collateralDebited: Array<[CfPrimitivesChainsAssetsAnyAsset, bigint]>;
+
+        /**
+         * USD value owed that the collateral couldn't cover.
+         **/
+        unrecoveredUsd: bigint;
+      }
     >;
 
     /**

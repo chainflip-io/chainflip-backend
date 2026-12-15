@@ -16720,11 +16720,87 @@ export type PalletCfAssetBalancesEvent =
   | {
       name: 'WhitelistTimelockUpdated';
       data: { accountId: AccountId32; duration: bigint; effectiveAt: bigint };
+    }
+  /**
+   * Free balance was moved into the account's recovery balance.
+   **/
+  | {
+      name: 'RecoveryBalanceRecorded';
+      data: { accountId: AccountId32; asset: CfPrimitivesChainsAssetsAnyAsset; amount: bigint };
+    }
+  /**
+   * An in-flight payout and its original action.
+   **/
+  | {
+      name: 'InFlightPayoutRecorded';
+      data: {
+        payoutId: number;
+        asset: CfPrimitivesChainsAssetsAnyAsset;
+        amount: bigint;
+        source: PalletCfAssetBalancesRecoveryRecoverySource;
+        reference: PalletCfAssetBalancesRecoveryRecoveryReference;
+      };
+    }
+  /**
+   * A withdrawal or gas refund whose egress didn't complete, credited back.
+   **/
+  | {
+      name: 'RecoveryBalanceRestored';
+      data: {
+        asset: CfPrimitivesChainsAssetsAnyAsset;
+        amount: bigint;
+        destination: CfChainsAddressForeignChainAddress;
+        source: PalletCfAssetBalancesRecoveryRecoverySource;
+        reference: PalletCfAssetBalancesRecoveryRecoveryReference;
+      };
+    }
+  /**
+   * Reserved native FLIP returned after cancelling an unregistered redemption.
+   **/
+  | {
+      name: 'RecoveryRedemptionRestored';
+      data: {
+        accountId: AccountId32;
+        amount: bigint;
+        reference: PalletCfAssetBalancesRecoveryRecoveryReference;
+      };
     };
 
 export type PalletCfAssetBalancesWhitelistWhitelistChangeForeignChainAddress =
   | { type: 'Allow'; value: CfChainsRefundParametersAccountOrAddressForeignChainAddress }
   | { type: 'Remove'; value: CfChainsRefundParametersAccountOrAddressForeignChainAddress };
+
+export type PalletCfAssetBalancesRecoveryRecoverySource =
+  | {
+      type: 'Swap';
+      value: {
+        swapRequestId: CfPrimitivesSwapRequestId;
+        egressId: [CfPrimitivesChainsForeignChain, bigint];
+        refundAddress: CfChainsAddressForeignChainAddress;
+        isRefund: boolean;
+      };
+    }
+  | { type: 'RejectedDeposit'; value: { depositTransactionHash: FixedBytes<32> } }
+  | {
+      type: 'LpWithdrawal';
+      value: {
+        accountId: AccountId32;
+        egressId: [CfPrimitivesChainsForeignChain, bigint];
+        extrinsicIndex: number;
+      };
+    }
+  | {
+      type: 'ValidatorReimbursement';
+      value: { egressId: [CfPrimitivesChainsForeignChain, bigint] };
+    };
+
+export type PalletCfAssetBalancesRecoveryRecoveryReference = {
+  broadcastId: number;
+  transferIndex: number;
+  fallbackBroadcastId?: number | undefined;
+  blockNumber: number;
+  eventIndex: number;
+};
 
 /**
  * The `Event` enum of this pallet
@@ -17137,7 +17213,29 @@ export type PalletCfLendingPoolsEvent =
         viaLiquidation: boolean;
       };
     }
-  | { name: 'LendingNetworkFeeSwapInitiated'; data: { swapRequestId: CfPrimitivesSwapRequestId } };
+  | { name: 'LendingNetworkFeeSwapInitiated'; data: { swapRequestId: CfPrimitivesSwapRequestId } }
+  /**
+   * The borrower's loans were closed out at fixed prices: marked repaid in full and
+   * their collateral debited.
+   **/
+  | {
+      name: 'LoanAccountClosedOutAtFixedPrices';
+      data: {
+        borrowerId: AccountId32;
+
+        /**
+         * Only the assets this account used, loan and collateral.
+         **/
+        prices: Array<[CfPrimitivesChainsAssetsAnyAsset, CfAmmMathPrice]>;
+        loans: Array<PalletCfLendingPoolsFixedPriceCloseOutRepaidLoan>;
+        collateralDebited: Array<[CfPrimitivesChainsAssetsAnyAsset, bigint]>;
+
+        /**
+         * USD value owed that the collateral couldn't cover.
+         **/
+        unrecoveredUsd: bigint;
+      };
+    };
 
 export type PalletCfLendingPoolsSupplyAddedActionType =
   | { type: 'Manual' }
@@ -17150,7 +17248,10 @@ export type PalletCfLendingPoolsSupplyAddedActionType =
       value: { loanId: CfTraitsLendingLoanId; swapRequestId: CfPrimitivesSwapRequestId };
     };
 
-export type PalletCfLendingPoolsSupplyRemovedActionType = 'Manual' | 'SystemLiquidation';
+export type PalletCfLendingPoolsSupplyRemovedActionType =
+  | 'Manual'
+  | 'SystemLiquidation'
+  | 'SystemWithdrawal';
 
 export type PalletCfLendingPoolsGeneralLendingLoanType =
   | { type: 'User'; value: AccountId32 }
@@ -17161,12 +17262,21 @@ export type PalletCfLendingPoolsGeneralLendingLiquidationType = 'SoftVoluntary' 
 export type PalletCfLendingPoolsGeneralLendingLiquidationCompletionReason =
   | 'FullySwapped'
   | 'LtvChange'
-  | 'ManualAbort';
+  | 'ManualAbort'
+  | 'FixedPriceCloseOut';
 
 export type PalletCfLendingPoolsLoanRepaidActionType =
   | { type: 'Manual' }
   | { type: 'Liquidation'; value: { swapRequestId: CfPrimitivesSwapRequestId } }
-  | { type: 'BoostFinalisation' };
+  | { type: 'BoostFinalisation' }
+  | { type: 'FixedPriceCloseOut' };
+
+export type PalletCfLendingPoolsFixedPriceCloseOutRepaidLoan = {
+  loanId: CfTraitsLendingLoanId;
+  asset: CfPrimitivesChainsAssetsAnyAsset;
+  principal: bigint;
+  interest: bigint;
+};
 
 /**
  * The `Event` enum of this pallet
@@ -20891,6 +21001,13 @@ export type PalletCfAssetBalancesExternalOwner =
   | { type: 'AggKey' }
   | { type: 'Account'; value: CfChainsAddressForeignChainAddress };
 
+export type PalletCfAssetBalancesRecoveryInFlightPayout = {
+  amount: bigint;
+  asset: CfPrimitivesChainsAssetsAnyAsset;
+  refundAddress: CfChainsAddressForeignChainAddress;
+  destination: CfChainsAddressForeignChainAddress;
+};
+
 export type PalletCfAssetBalancesWhitelistWithdrawalWhitelist = {
   external: Array<[CfPrimitivesChainsForeignChain, Array<CfChainsAddressForeignChainAddress>]>;
   internal: Array<AccountId32>;
@@ -20949,7 +21066,11 @@ export type PalletCfAssetBalancesError =
   /**
    * The account's withdrawal whitelist must be disabled before deregistration.
    **/
-  | 'WithdrawalWhitelistNotCleared';
+  | 'WithdrawalWhitelistNotCleared'
+  /**
+   * The account has a recovery balance, which must outlive the account.
+   **/
+  | 'RecoveryBalanceRemaining';
 
 export type PalletCfVaultsVaultActivationStatus005 =
   | { type: 'AwaitingActivation'; value: { newPublicKey: CfChainsDotPolkadotAccountId } }
@@ -21317,7 +21438,19 @@ export type PalletCfLendingPoolsError =
   /**
    * Provided broker does not exist.
    **/
-  | 'UnknownBroker';
+  | 'UnknownBroker'
+  /**
+   * The lending pool can't be closed while some of its funds are lent out.
+   **/
+  | 'PoolHasOutstandingLoans'
+  /**
+   * The lending pool can't be closed while some of its positions are collateral for loans.
+   **/
+  | 'PoolBacksLoans'
+  /**
+   * Fixed-price close-out needs a non-zero price for every asset a loan account uses.
+   **/
+  | 'CloseOutPriceMissing';
 
 export type PalletCfElectionsBitmapComponentsElectionBitmapComponentsBitcoin = {
   epoch: number;

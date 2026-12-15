@@ -18,7 +18,9 @@
 #![feature(map_try_insert)]
 
 mod boost;
+mod close_positions;
 mod core_lending_pool;
+mod fixed_price_close_out;
 mod general_lending;
 mod utils;
 
@@ -41,6 +43,8 @@ pub use general_lending::config::{
 };
 
 use boost::BoostPool;
+pub use fixed_price_close_out::{FixedPriceCloseOutOutcome, RepaidLoan};
+
 pub use boost::{
 	boost_pools_iter, get_boost_pool_details, BoostPoolDetails, BoostPoolId, OwedAmount, BOOST_FEE,
 };
@@ -234,6 +238,9 @@ pub enum SupplyRemovedActionType {
 	/// Triggered by the protocol as a result of liquidation obtaining more of the loan asset
 	/// than was required.
 	SystemLiquidation,
+	/// Triggered by the protocol closing the position. Funds are credited to the owner's free
+	/// balance.
+	SystemWithdrawal,
 }
 
 /// Indicates how the action of repaying a loan was triggered.
@@ -246,6 +253,10 @@ pub enum LoanRepaidActionType {
 	Liquidation { swap_request_id: SwapRequestId },
 	/// Triggered when a boosted deposit is finalised. Loan is repaid from the deposit amount.
 	BoostFinalisation,
+	/// Triggered by the protocol closing out the loan account at fixed prices. Loan is marked
+	/// repaid in full without cash reaching the pool; the borrower's collateral is debited
+	/// instead.
+	FixedPriceCloseOut,
 }
 
 pub struct BoostConfigDefault {}
@@ -523,6 +534,17 @@ pub mod pallet {
 		LendingNetworkFeeSwapInitiated {
 			swap_request_id: SwapRequestId,
 		},
+		/// The borrower's loans were closed out at fixed prices: marked repaid in full and
+		/// their collateral debited.
+		LoanAccountClosedOutAtFixedPrices {
+			borrower_id: T::AccountId,
+			/// Only the assets this account used, loan and collateral.
+			prices: BTreeMap<Asset, cf_amm_math::Price>,
+			loans: Vec<RepaidLoan>,
+			collateral_debited: BTreeMap<Asset, AssetAmount>,
+			/// USD value owed that the collateral couldn't cover.
+			unrecovered_usd: AssetAmount,
+		},
 	}
 
 	#[derive(PartialEq)]
@@ -596,6 +618,12 @@ pub mod pallet {
 		InvalidZeroBrokerFee,
 		/// Provided broker does not exist.
 		UnknownBroker,
+		/// The lending pool can't be closed while some of its funds are lent out.
+		PoolHasOutstandingLoans,
+		/// The lending pool can't be closed while some of its positions are collateral for loans.
+		PoolBacksLoans,
+		/// Fixed-price close-out needs a non-zero price for every asset a loan account uses.
+		CloseOutPriceMissing,
 	}
 
 	#[pallet::hooks]
@@ -784,38 +812,7 @@ pub mod pallet {
 			let booster = T::AccountRoleRegistry::ensure_liquidity_provider(origin)?;
 			ensure!(T::SafeMode::get().stop_boosting_enabled, Error::<T>::StopBoostingDisabled);
 
-			let boost_pool: BoostPool =
-				BoostPools::<T>::get(asset, pool_tier).ok_or(Error::<T>::PoolDoesNotExist)?;
-
-			let core_pool_id = boost_pool.core_pool_id;
-
-			let (unlocked_amount, pending_loans) =
-				CorePools::<T>::mutate(asset, core_pool_id, |pool| {
-					let pool = pool.as_mut().ok_or(Error::<T>::PoolDoesNotExist)?;
-
-					pool.stop_lending(booster.clone()).map_err(|e| match e {
-						core_lending_pool::Error::AccountNotFoundInPool =>
-							Error::<T>::AccountNotFoundInPool,
-					})
-				})?;
-
-			T::Balance::credit_account(&booster, asset, unlocked_amount);
-
-			let pending_boosts = pending_loans
-				.into_iter()
-				.map(|loan_usage| match loan_usage {
-					LoanUsage::Boost(deposit_id) => deposit_id,
-				})
-				.collect();
-
-			Self::deposit_event(Event::StoppedBoosting {
-				booster_id: booster,
-				boost_pool: BoostPoolId { asset, tier: pool_tier },
-				unlocked_amount,
-				pending_boosts,
-			});
-
-			Ok(())
+			Self::do_stop_boosting(booster, asset, pool_tier)
 		}
 
 		#[pallet::call_index(3)]
@@ -985,6 +982,44 @@ impl<T: Config> Pallet<T> {
 
 			Ok::<(), Error<T>>(())
 		})?)
+	}
+
+	/// Not subject to safe mode: callers must check it where required.
+	fn do_stop_boosting(
+		booster: T::AccountId,
+		asset: Asset,
+		pool_tier: BoostPoolTier,
+	) -> DispatchResult {
+		let boost_pool: BoostPool =
+			BoostPools::<T>::get(asset, pool_tier).ok_or(Error::<T>::PoolDoesNotExist)?;
+
+		let (unlocked_amount, pending_loans) =
+			CorePools::<T>::mutate(asset, boost_pool.core_pool_id, |pool| {
+				let pool = pool.as_mut().ok_or(Error::<T>::PoolDoesNotExist)?;
+
+				pool.stop_lending(booster.clone()).map_err(|e| match e {
+					core_lending_pool::Error::AccountNotFoundInPool =>
+						Error::<T>::AccountNotFoundInPool,
+				})
+			})?;
+
+		T::Balance::credit_account(&booster, asset, unlocked_amount);
+
+		let pending_boosts = pending_loans
+			.into_iter()
+			.map(|loan_usage| match loan_usage {
+				LoanUsage::Boost(deposit_id) => deposit_id,
+			})
+			.collect();
+
+		Self::deposit_event(Event::StoppedBoosting {
+			booster_id: booster,
+			boost_pool: BoostPoolId { asset, tier: pool_tier },
+			unlocked_amount,
+			pending_boosts,
+		});
+
+		Ok(())
 	}
 
 	pub fn new_lending_pool(asset: Asset) -> DispatchResult {

@@ -122,6 +122,8 @@ pub enum LiquidationCompletionReason {
 	LtvChange,
 	/// Partial liquidation: manual liquidation aborted by the user
 	ManualAbort,
+	/// Aborted because the loan account was closed out at fixed prices
+	FixedPriceCloseOut,
 }
 
 #[derive(Clone, DebugNoBound, PartialEq, Eq, Encode, Decode, DecodeWithMemTracking, TypeInfo)]
@@ -1106,7 +1108,7 @@ pub struct PriceCacheAndThreshold<'a, T: Config> {
 impl<T: Config> GeneralLoan<T> {
 	/// The total amount owed on the loan, in the loan's asset: the principal plus all pending
 	/// interest (whole units only — sub-unit interest remainders are excluded).
-	fn total_owed(&self) -> AssetAmount {
+	pub(super) fn total_owed(&self) -> AssetAmount {
 		self.owed_principal
 			.saturating_add(self.pending_interest.total().into_asset_amount())
 	}
@@ -1121,7 +1123,7 @@ impl<T: Config> GeneralLoan<T> {
 		price_cache.usd_value_of(self.asset, self.total_owed())
 	}
 
-	fn collect_pending_interest(&mut self) {
+	pub(super) fn collect_pending_interest(&mut self) {
 		if self
 			.collect_pending_interest_if_above_threshold(None /* no threshold */)
 			.is_err()
@@ -1270,7 +1272,7 @@ impl<T: Config> GeneralLoan<T> {
 	/// Repays the principal and any uncollected interest with `provided_amount`.
 	/// The total amount repaid is reported in a single `LoanRepaid` event. Returns any leftover
 	/// funds.
-	fn repay_principal_and_pending_interest(
+	pub(super) fn repay_principal_and_pending_interest(
 		&mut self,
 		provided_amount: AssetAmount,
 		action_type: LoanRepaidActionType,

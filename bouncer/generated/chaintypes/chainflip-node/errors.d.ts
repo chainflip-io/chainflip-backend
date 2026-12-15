@@ -2533,6 +2533,11 @@ export interface ChainErrors extends GenericChainErrors {
     WithdrawalWhitelistNotCleared: GenericPalletError;
 
     /**
+     * The account has a recovery balance, which must outlive the account.
+     **/
+    RecoveryBalanceRemaining: GenericPalletError;
+
+    /**
      * Generic pallet error
      **/
     [error: string]: GenericPalletError;
@@ -2898,6 +2903,21 @@ export interface ChainErrors extends GenericChainErrors {
      * Provided broker does not exist.
      **/
     UnknownBroker: GenericPalletError;
+
+    /**
+     * The lending pool can't be closed while some of its funds are lent out.
+     **/
+    PoolHasOutstandingLoans: GenericPalletError;
+
+    /**
+     * The lending pool can't be closed while some of its positions are collateral for loans.
+     **/
+    PoolBacksLoans: GenericPalletError;
+
+    /**
+     * Fixed-price close-out needs a non-zero price for every asset a loan account uses.
+     **/
+    CloseOutPriceMissing: GenericPalletError;
 
     /**
      * Generic pallet error

@@ -194,6 +194,7 @@ import type {
   PalletCfElectionsElectionPalletStatus,
   CfChainsChainStateSolana,
   PalletCfAssetBalancesExternalOwner,
+  PalletCfAssetBalancesRecoveryInFlightPayout,
   PalletCfAssetBalancesWhitelistWithdrawalWhitelist,
   PalletCfAssetBalancesWhitelistPendingChange,
   CfChainsAddressForeignChainAddress,
@@ -6023,12 +6024,35 @@ export interface ChainStorage extends GenericChainStorage {
     >;
 
     /**
+     * Swap outputs and refunds whose egress didn't complete, keyed by the ID in their event.
+     *
+     * @param {number} arg
+     * @param {Callback<PalletCfAssetBalancesRecoveryInFlightPayout | undefined> =} callback
+     **/
+    inFlightPayouts: GenericStorageQuery<
+      (arg: number) => PalletCfAssetBalancesRecoveryInFlightPayout | undefined,
+      number
+    >;
+
+    /**
      * Storage for user's free balances.
      *
      * @param {[AccountId32Like, CfPrimitivesChainsAssetsAnyAsset]} arg
      * @param {Callback<bigint> =} callback
      **/
     freeBalances: GenericStorageQuery<
+      (arg: [AccountId32Like, CfPrimitivesChainsAssetsAnyAsset]) => bigint,
+      [AccountId32, CfPrimitivesChainsAssetsAnyAsset]
+    >;
+
+    /**
+     * Balances recorded per account by the incident recovery migration. Not withdrawable. Kept
+     * when the account is killed, so the record outlives the account.
+     *
+     * @param {[AccountId32Like, CfPrimitivesChainsAssetsAnyAsset]} arg
+     * @param {Callback<bigint> =} callback
+     **/
+    recoveryBalances: GenericStorageQuery<
       (arg: [AccountId32Like, CfPrimitivesChainsAssetsAnyAsset]) => bigint,
       [AccountId32, CfPrimitivesChainsAssetsAnyAsset]
     >;
