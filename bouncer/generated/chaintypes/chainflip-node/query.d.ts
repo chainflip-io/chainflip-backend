@@ -334,6 +334,7 @@ import type {
   CfChainsHubAssethubTrackedData,
   PalletCfElectionsElectoralSystemsCompositeTuple5ImplsCompositeElectionPropertiesHeightWitnesserPropertiesAssethub,
   PalletCfElectionsConsensusHistory008,
+  CfCoreDefinitionsProtocolVersionRange,
   CfCoreDefinitionsSemVer,
   CfCoreStatechainMultisignerProtocolStatechainMultisignerProtocolV1Keyset,
 } from './types.js';
@@ -9614,6 +9615,14 @@ export interface ChainStorage extends GenericChainStorage {
    * Pallet `MultisignerInterface`'s storage queries
    **/
   multisignerInterface: {
+    /**
+     *
+     * @param {Callback<CfCoreDefinitionsProtocolVersionRange | undefined> =} callback
+     **/
+    supportedStatechainMultisignerProtocolVersions: GenericStorageQuery<
+      () => CfCoreDefinitionsProtocolVersionRange | undefined
+    >;
+
     /**
      *
      * @param {AccountId32Like} arg

@@ -22278,6 +22278,13 @@ export type PalletCfElectionsElectoralSystemsCompositeTuple5ImplsCompositeConsen
     | { type: 'D'; value: CfChainsHubAssethubTrackedData }
     | { type: 'Ee'; value: Array<AccountId32> };
 
+export type CfCoreDefinitionsProtocolVersionRange = {
+  min: CfCoreDefinitionsProtocolVersion;
+  max: CfCoreDefinitionsProtocolVersion;
+};
+
+export type CfCoreDefinitionsProtocolVersion = number;
+
 export type SpRuntimeExtrinsicInclusionMode = 'AllExtrinsics' | 'OnlyInherents';
 
 export type SpCoreOpaqueMetadata = Bytes;
