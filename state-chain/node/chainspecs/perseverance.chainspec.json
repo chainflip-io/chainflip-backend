@@ -3,9 +3,9 @@
   "id": "Chainflip-Perseverance",
   "chainType": "Live",
   "bootNodes": [
-    "/ip4/161.35.22.218/tcp/30333/p2p/12D3KooWPFZo5JzqiWASDSrAtbyKgW2kw4Rb5FruE29PAhJ1u4xL",
-    "/ip4/164.90.230.243/tcp/30333/p2p/12D3KooWDWtxFw2qKoG1f8UJHWG333yzGewWLEEHUrN4uZTs5BkP",
-    "/ip4/207.154.221.8/tcp/30333/p2p/12D3KooWSSWu9NH3JYh5v1grsHurfTMXJLCq5XHzbUdLUeiUcXvt"
+    "/ip4/168.144.7.100/tcp/30333/p2p/12D3KooWCczp2zM8HFNabtmsb6uVChre2UexNCo9YiEoa8YMcAj5",
+    "/ip4/129.212.254.141/tcp/30333/p2p/12D3KooWLoUhc6Dp6S2j1uEkP55vDt1gZe1LnnSo7ehhbT1Jd7G6",
+    "/ip4/46.101.69.21/tcp/30333/p2p/12D3KooWP423UaLnK4NHaB4FMCKLaXrU4yh1ZzQUVBAy1RLvEPcQ"
   ],
   "telemetryEndpoints": null,
   "protocolId": "flip-pers-2-65e960c4",
