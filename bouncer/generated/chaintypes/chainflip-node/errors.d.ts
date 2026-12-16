@@ -503,7 +503,7 @@ export interface ChainErrors extends GenericChainErrors {
     NotClaimedByOperator: GenericPalletError;
 
     /**
-     * The provided account id has not the role validator.
+     * The account already has a role, so it can't be claimed as a validator.
      **/
     AlreadyHasAnotherRole: GenericPalletError;
 
