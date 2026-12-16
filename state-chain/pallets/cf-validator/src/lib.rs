@@ -660,9 +660,12 @@ pub mod pallet {
 							let num_failed_candidates = offenders.intersection(&rotation_state.authority_candidates()).count();
 							// TODO: Punish a bit more here? Some of these nodes are already an authority and have failed to participate in handover.
 							// So given they're already not going to be in the set, excluding them from the set may not be enough punishment.
-							if num_failed_candidates > 0 {
+							// With no offenders at all, this may be a failed key verification, which
+							// `key_handover` can't resume from: only a new keygen can.
+							if num_failed_candidates > 0 || offenders.is_empty() {
 								log::warn!(
-									"{num_failed_candidates} authority candidate(s) failed to participate in key handover. Retrying from keygen.",
+									"Key handover failed, blaming {num_failed_candidates} authority candidate(s) out of {} offender(s). Retrying from keygen.",
+									offenders.len(),
 								);
 								if let Err(error) =
 									Self::try_restart_keygen(rotation_state, &offenders, "handover failure")
