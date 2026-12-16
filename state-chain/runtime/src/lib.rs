@@ -276,6 +276,9 @@ mod runtime {
 
 	#[runtime::pallet_index(68)]
 	pub type AssethubElections = pallet_cf_elections<Instance6>;
+
+	#[runtime::pallet_index(69)]
+	pub type MultisignerInterface = pallet_cf_multisigner_interface;
 }
 
 /// The address format for describing accounts.
@@ -341,6 +344,7 @@ pub type PalletExecutionOrder = (
 	System,
 	Timestamp,
 	CfeInterface,
+	MultisignerInterface,
 	Environment,
 	Flip,
 	Emissions,

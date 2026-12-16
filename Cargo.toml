@@ -48,6 +48,7 @@ members = [
 	"state-chain/pallets/cf-governance",
 	"state-chain/pallets/cf-ingress-egress",
 	"state-chain/pallets/cf-lp",
+	"state-chain/pallets/cf-multisigner-interface",
 	"state-chain/pallets/cf-pools",
 	"state-chain/pallets/cf-reputation",
 	"state-chain/pallets/cf-swapping",
@@ -297,6 +298,7 @@ pallet-cf-funding = { path = "state-chain/pallets/cf-funding", default-features 
 pallet-cf-governance = { path = "state-chain/pallets/cf-governance", default-features = false }
 pallet-cf-ingress-egress = { path = "state-chain/pallets/cf-ingress-egress", default-features = false }
 pallet-cf-lp = { path = "state-chain/pallets/cf-lp", default-features = false }
+pallet-cf-multisigner-interface = { path = "state-chain/pallets/cf-multisigner-interface", default-features = false }
 pallet-cf-pools = { path = "state-chain/pallets/cf-pools", default-features = false }
 pallet-cf-reputation = { path = "state-chain/pallets/cf-reputation", default-features = false }
 pallet-cf-swapping = { path = "state-chain/pallets/cf-swapping", default-features = false }

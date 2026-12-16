@@ -148,7 +148,6 @@ impl pallet_cf_validator::Config for Runtime {
 	type MinimumFunding = Funding;
 	type CfePeerRegistration = CfeInterface;
 	type GrandpaDelegation = Grandpa;
-	type SignerHeartbeatBlockInterval = ConstU32<HEARTBEAT_BLOCK_INTERVAL>;
 }
 
 parameter_types! {
@@ -691,6 +690,7 @@ impl frame_system::Config for Runtime {
 		pallet_cf_pools::DeleteHistoricalEarnedFees<Self>,
 		pallet_cf_asset_balances::DeleteAccount<Self>,
 		pallet_cf_validator::DelegatedAccountCleanup<Self>,
+		MultisignerInterface,
 		pallet_cf_swapping::DeleteRecoveryAccount<Self>,
 	);
 	/// The data to be stored in an account.
@@ -852,6 +852,10 @@ impl pallet_transaction_payment::Config for Runtime {
 parameter_types! {
 	pub const ReputationPointFloorAndCeiling: (i32, i32) = (-2880, 2880);
 	pub const MaximumAccruableReputation: pallet_cf_reputation::ReputationPoints = 15;
+}
+
+impl pallet_cf_multisigner_interface::Config for Runtime {
+	type SignerHeartbeatBlockInterval = ConstU32<HEARTBEAT_BLOCK_INTERVAL>;
 }
 
 impl pallet_cf_cfe_interface::Config for Runtime {

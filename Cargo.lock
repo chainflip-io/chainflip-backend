@@ -9100,6 +9100,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "pallet-cf-multisigner-interface"
+version = "0.1.0"
+dependencies = [
+ "cf-core-definitions",
+ "cf-core-statechain-signer-protocol",
+ "cf-primitives",
+ "cf-test-utilities",
+ "cf-traits",
+ "frame-support",
+ "frame-system",
+ "parity-scale-codec",
+ "scale-info",
+ "sp-io",
+ "sp-runtime",
+ "sp-std",
+]
+
+[[package]]
 name = "pallet-cf-pools"
 version = "0.1.0"
 dependencies = [
@@ -9256,13 +9274,10 @@ dependencies = [
 name = "pallet-cf-validator"
 version = "0.1.0"
 dependencies = [
- "cf-core-definitions",
- "cf-core-statechain-signer-protocol",
  "cf-primitives",
  "cf-runtime-utilities",
  "cf-test-utilities",
  "cf-traits",
- "derive-where",
  "frame-benchmarking",
  "frame-support",
  "frame-system",
@@ -14502,6 +14517,7 @@ dependencies = [
  "pallet-cf-ingress-egress",
  "pallet-cf-lending-pools",
  "pallet-cf-lp",
+ "pallet-cf-multisigner-interface",
  "pallet-cf-pools",
  "pallet-cf-reputation",
  "pallet-cf-swapping",
