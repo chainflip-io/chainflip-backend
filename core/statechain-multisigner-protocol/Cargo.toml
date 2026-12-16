@@ -16,4 +16,5 @@ codec = { workspace = true, features = ["derive"] }
 scale-info = { workspace = true, features = ["derive"] }
 
 # required macros
+cf-proc-macros = { workspace = true }
 derive-where = { workspace = true }

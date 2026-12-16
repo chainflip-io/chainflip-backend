@@ -1604,6 +1604,8 @@ dependencies = [
 name = "cf-core-definitions"
 version = "2.3.8"
 dependencies = [
+ "cf-proc-macros",
+ "derive-where",
  "parity-scale-codec",
  "scale-info",
 ]
@@ -1613,6 +1615,7 @@ name = "cf-core-statechain-multisigner-protocol"
 version = "2.3.8"
 dependencies = [
  "cf-core-definitions",
+ "cf-proc-macros",
  "derive-where",
  "parity-scale-codec",
  "scale-info",

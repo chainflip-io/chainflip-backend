@@ -13,3 +13,7 @@ workspace = true
 # required parity deps
 codec = { workspace = true, features = ["derive"] }
 scale-info = { workspace = true, features = ["derive"] }
+derive-where = { workspace = true }
+
+# cf deps
+cf-proc-macros = { workspace = true }

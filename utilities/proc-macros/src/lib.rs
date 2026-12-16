@@ -17,11 +17,24 @@
 use proc_macro::TokenStream;
 
 mod arbitrary;
+mod derive_common_traits;
 mod generate_module;
 mod generic_modules;
 mod instrument;
 mod intro_elim;
 mod type_introspection;
+
+/// Derives `Clone`, `Debug`, `PartialEq`, SCALE encoding/decoding (including memory
+/// tracking), and `TypeInfo` without adding bounds on generic type parameters.
+/// Skips all generic type parameters in the generated type metadata.
+/// Requires `codec` and `scale-info` in the consuming crate, plus `derive-where`
+/// for types with generic type parameters.
+#[proc_macro_attribute]
+pub fn derive_common_traits(attr: TokenStream, item: TokenStream) -> TokenStream {
+	syn::parse_macro_input!(attr as syn::parse::Nothing);
+	let item = syn::parse_macro_input!(item as syn::DeriveInput);
+	derive_common_traits::expand(item).into()
+}
 
 /// Proc macro for writing groups of local items under a shared type-parameter
 /// telescope without repeating those parameters at every local reference.

@@ -14,20 +14,9 @@ pub mod statechain_multisigner_protocol_v1 {
 		protocol::{Protocol, Wire, WireDataOf, WireIdentityOf},
 		IsMutableMap, IsMutableValue, StateStoredIn, Storage, StoredState,
 	};
+	use cf_proc_macros::derive_common_traits;
 	use codec::{Decode, DecodeWithMemTracking, Encode};
 	use scale_info::TypeInfo;
-
-	macro_rules! derive_common_traits {
-		($definition:item) => {
-			#[derive_where::derive_where(Clone, Debug, PartialEq;)]
-			#[derive(Encode, Decode, DecodeWithMemTracking, TypeInfo)]
-			#[codec(encode_bound())]
-			#[codec(decode_bound())]
-			#[codec(decode_with_mem_tracking_bound())]
-			#[scale_info(bounds())]
-			$definition
-		};
-	}
 
 	// ------------------------------------- //
 	// top level protocol
@@ -54,13 +43,11 @@ pub mod statechain_multisigner_protocol_v1 {
 
 	pub struct StatechainMultisignerProtocolV1<T: StatechainTypes>(T, !);
 
-	derive_common_traits! {
-		#[scale_info(skip_type_params(T))]
-		pub enum ToStatechain<T: StatechainTypes> {
-			UpdateSignerPublicKeys(KeysetUpdateEnvelope<T>),
-			HeartBeat(),
-			SetVersion(Version),
-		}
+	#[derive_common_traits]
+	pub enum ToStatechain<T: StatechainTypes> {
+		UpdateSignerPublicKeys(KeysetUpdateEnvelope<T>),
+		HeartBeat(),
+		SetVersion(Version),
 	}
 	pub struct ToStatechainWire<T: StatechainTypes>(T, !);
 
@@ -313,21 +300,17 @@ pub mod statechain_multisigner_protocol_v1 {
 		auth_public_key: AuthPublicKey,
 	}
 
-	derive_common_traits! {
-		#[scale_info(skip_type_params(T))]
-		pub struct KeysetUpdateMessage<T: StatechainTypes> {
-			validator_id: T::AccountId,
-			new_keyset: Keyset,
-			recent_block_height: T::BlockNumber,
-		}
+	#[derive_common_traits]
+	pub struct KeysetUpdateMessage<T: StatechainTypes> {
+		validator_id: T::AccountId,
+		new_keyset: Keyset,
+		recent_block_height: T::BlockNumber,
 	}
 
-	derive_common_traits! {
-		#[scale_info(skip_type_params(T))]
-		pub struct KeysetUpdateEnvelope<T: StatechainTypes> {
-			message: KeysetUpdateMessage<T>,
-			current_signer_signature: Option<AuthSignature>,
-			new_signer_signature: AuthSignature,
-		}
+	#[derive_common_traits]
+	pub struct KeysetUpdateEnvelope<T: StatechainTypes> {
+		message: KeysetUpdateMessage<T>,
+		current_signer_signature: Option<AuthSignature>,
+		new_signer_signature: AuthSignature,
 	}
 }
