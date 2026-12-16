@@ -589,6 +589,8 @@ pub mod pallet {
 		StillDelegating,
 		/// The operator's list of delegation exceptions is full.
 		TooManyExceptions,
+		/// This call has been removed.
+		CallRemoved,
 	}
 
 	/// Pallet implements [`Hooks`] trait
@@ -942,6 +944,14 @@ pub mod pallet {
 			})
 		}
 
+		/// Removed: validators register by accepting an operator's claim. Kept so that upgraded
+		/// engines can still decode blocks from the previous runtime, which may contain this call.
+		#[pallet::call_index(6)]
+		#[pallet::weight(Weight::zero())]
+		pub fn register_as_validator(_origin: OriginFor<T>) -> DispatchResult {
+			Err(Error::<T>::CallRemoved.into())
+		}
+
 		/// Executed by a validator to deregister itself, withdrawing from the auction if it is
 		/// bidding. Refused while the validator holds keys or is bonded, or while a rotation is in
 		/// progress.
@@ -1222,6 +1232,19 @@ pub mod pallet {
 			Self::deposit_event(Event::DelegatorAllowed { operator, delegator });
 
 			Ok(())
+		}
+
+		/// Removed: only governance can register operators, via `register_operator`. Kept so that
+		/// upgraded engines can still decode blocks from the previous runtime, which may contain
+		/// this call.
+		#[pallet::call_index(16)]
+		#[pallet::weight(Weight::zero())]
+		pub fn register_as_operator(
+			_origin: OriginFor<T>,
+			_settings: OperatorSettings,
+			_vanity_name: VanityName,
+		) -> DispatchResult {
+			Err(Error::<T>::CallRemoved.into())
 		}
 
 		/// Registers an account as an operator. Operators vouch for the validators they onboard, so
