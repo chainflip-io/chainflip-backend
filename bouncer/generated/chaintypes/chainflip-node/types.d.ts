@@ -90,7 +90,8 @@ export type StateChainRuntimeRuntimeCall =
   | { pallet: 'BscBroadcaster'; palletCall: PalletCfBroadcastCall008 }
   | { pallet: 'BscIngressEgress'; palletCall: PalletCfIngressEgressCall008 }
   | { pallet: 'BscElections'; palletCall: PalletCfElectionsCall007 }
-  | { pallet: 'AssethubElections'; palletCall: PalletCfElectionsCall008 };
+  | { pallet: 'AssethubElections'; palletCall: PalletCfElectionsCall008 }
+  | { pallet: 'MultisignerInterface'; palletCall: PalletCfMultisignerInterfaceCall };
 
 export type StateChainRuntimeRuntimeCallLike =
   | { pallet: 'System'; palletCall: FrameSystemCallLike }
@@ -156,7 +157,8 @@ export type StateChainRuntimeRuntimeCallLike =
   | { pallet: 'BscBroadcaster'; palletCall: PalletCfBroadcastCallLike008 }
   | { pallet: 'BscIngressEgress'; palletCall: PalletCfIngressEgressCallLike008 }
   | { pallet: 'BscElections'; palletCall: PalletCfElectionsCallLike007 }
-  | { pallet: 'AssethubElections'; palletCall: PalletCfElectionsCallLike008 };
+  | { pallet: 'AssethubElections'; palletCall: PalletCfElectionsCallLike008 }
+  | { pallet: 'MultisignerInterface'; palletCall: PalletCfMultisignerInterfaceCallLike };
 
 /**
  * Contains a variant per dispatchable extrinsic that this pallet has.
@@ -2517,11 +2519,7 @@ export type PalletCfValidatorCall =
   /**
    * Revoke this validator's GRANDPA vote delegation.
    **/
-  | { name: 'RevokeGrandpaDelegation'; params: { callerGrandpaKey: SpConsensusGrandpaAppPublic } }
-  | {
-      name: 'SubmitStatechainSignerMessageV1';
-      params: { message: CfCoreStatechainSignerProtocolStatechainSignerProtocolV1ToStatechain };
-    };
+  | { name: 'RevokeGrandpaDelegation'; params: { callerGrandpaKey: SpConsensusGrandpaAppPublic } };
 
 export type PalletCfValidatorCallLike =
   /**
@@ -2666,11 +2664,7 @@ export type PalletCfValidatorCallLike =
   /**
    * Revoke this validator's GRANDPA vote delegation.
    **/
-  | { name: 'RevokeGrandpaDelegation'; params: { callerGrandpaKey: SpConsensusGrandpaAppPublic } }
-  | {
-      name: 'SubmitStatechainSignerMessageV1';
-      params: { message: CfCoreStatechainSignerProtocolStatechainSignerProtocolV1ToStatechain };
-    };
+  | { name: 'RevokeGrandpaDelegation'; params: { callerGrandpaKey: SpConsensusGrandpaAppPublic } };
 
 export type PalletCfValidatorPalletConfigUpdate =
   | { type: 'MinimumValidatorStake'; value: { minStake: number } }
@@ -2725,34 +2719,6 @@ export type CfPrimitivesWitnessingTaskName =
   | 'Bsc';
 
 export type SpConsensusGrandpaAppSignature = FixedBytes<64>;
-
-export type CfCoreStatechainSignerProtocolStatechainSignerProtocolV1ToStatechain =
-  | {
-      type: 'UpdateSignerPublicKeys';
-      value: CfCoreStatechainSignerProtocolStatechainSignerProtocolV1KeysetUpdateEnvelope;
-    }
-  | { type: 'HeartBeat' }
-  | { type: 'SetVersion'; value: CfCoreDefinitionsSemVer };
-
-export type CfCoreStatechainSignerProtocolStatechainSignerProtocolV1KeysetUpdateEnvelope = {
-  message: CfCoreStatechainSignerProtocolStatechainSignerProtocolV1KeysetUpdateMessage;
-  currentSignerSignature?: FixedBytes<32> | undefined;
-  newSignerSignature: FixedBytes<32>;
-};
-
-export type CfCoreStatechainSignerProtocolStatechainSignerProtocolV1KeysetUpdateMessage = {
-  validatorId: AccountId32;
-  newKeyset: CfCoreStatechainSignerProtocolStatechainSignerProtocolV1Keyset;
-  recentBlockHeight: number;
-};
-
-export type CfCoreStatechainSignerProtocolStatechainSignerProtocolV1Keyset = {
-  keysetId: number;
-  encryptionPublicKey: FixedBytes<32>;
-  authPublicKey: FixedBytes<32>;
-};
-
-export type CfCoreDefinitionsSemVer = { major: number; minor: number; patch: number };
 
 /**
  * Contains a variant per dispatchable extrinsic that this pallet has.
@@ -13164,6 +13130,53 @@ export type CfPrimitivesBlockWitnesserEventTransactionConfirmationAssethub =
 export type StateChainRuntimeChainflipWitnessingAssethubElectionsElectionTypes =
   | { type: 'DepositChannels'; value: Array<CfChainsDepositChannelDepositChannelAssethub> }
   | { type: 'Egresses'; value: Array<CfChainsDotPolkadotSignature> };
+
+/**
+ * Contains a variant per dispatchable extrinsic that this pallet has.
+ **/
+export type PalletCfMultisignerInterfaceCall = {
+  name: 'SubmitMultisignerMessageV1';
+  params: {
+    message: CfCoreStatechainMultisignerProtocolStatechainMultisignerProtocolV1ToStatechain;
+  };
+};
+
+export type PalletCfMultisignerInterfaceCallLike = {
+  name: 'SubmitMultisignerMessageV1';
+  params: {
+    message: CfCoreStatechainMultisignerProtocolStatechainMultisignerProtocolV1ToStatechain;
+  };
+};
+
+export type CfCoreStatechainMultisignerProtocolStatechainMultisignerProtocolV1ToStatechain =
+  | {
+      type: 'UpdateSignerPublicKeys';
+      value: CfCoreStatechainMultisignerProtocolStatechainMultisignerProtocolV1KeysetUpdateEnvelope;
+    }
+  | { type: 'HeartBeat' }
+  | { type: 'SetVersion'; value: CfCoreDefinitionsSemVer };
+
+export type CfCoreStatechainMultisignerProtocolStatechainMultisignerProtocolV1KeysetUpdateEnvelope =
+  {
+    message: CfCoreStatechainMultisignerProtocolStatechainMultisignerProtocolV1KeysetUpdateMessage;
+    currentSignerSignature?: FixedBytes<32> | undefined;
+    newSignerSignature: FixedBytes<32>;
+  };
+
+export type CfCoreStatechainMultisignerProtocolStatechainMultisignerProtocolV1KeysetUpdateMessage =
+  {
+    validatorId: AccountId32;
+    newKeyset: CfCoreStatechainMultisignerProtocolStatechainMultisignerProtocolV1Keyset;
+    recentBlockHeight: number;
+  };
+
+export type CfCoreStatechainMultisignerProtocolStatechainMultisignerProtocolV1Keyset = {
+  keysetId: number;
+  encryptionPublicKey: FixedBytes<32>;
+  authPublicKey: FixedBytes<32>;
+};
+
+export type CfCoreDefinitionsSemVer = { major: number; minor: number; patch: number };
 
 export type SpRuntimeMultiSignature =
   | { type: 'Ed25519'; value: FixedBytes<64> }

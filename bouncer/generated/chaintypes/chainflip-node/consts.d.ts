@@ -183,11 +183,6 @@ export interface ChainConsts extends GenericChainConsts {
    **/
   validator: {
     /**
-     * The number of blocks for the time frame we would test liveliness within
-     **/
-    signerHeartbeatBlockInterval: number;
-
-    /**
      * Generic pallet constant
      **/
     [name: string]: any;
@@ -827,6 +822,20 @@ export interface ChainConsts extends GenericChainConsts {
    * Pallet `AssethubElections`'s constants
    **/
   assethubElections: {
+    /**
+     * Generic pallet constant
+     **/
+    [name: string]: any;
+  };
+  /**
+   * Pallet `MultisignerInterface`'s constants
+   **/
+  multisignerInterface: {
+    /**
+     * The number of blocks within which signer liveness is checked.
+     **/
+    signerHeartbeatBlockInterval: number;
+
     /**
      * Generic pallet constant
      **/

@@ -48,7 +48,6 @@ import type {
   CfPrimitivesWitnessingTaskName,
   SpConsensusGrandpaAppPublic,
   SpConsensusGrandpaAppSignature,
-  CfCoreStatechainSignerProtocolStatechainSignerProtocolV1ToStatechain,
   SpConsensusGrandpaEquivocationProof,
   StateChainRuntimeChainflipKeyOwnerProofCurrentSessionProof,
   PalletCfGovernanceExecutionMode,
@@ -190,6 +189,7 @@ import type {
   PalletCfElectionsInitialState008,
   CfChainsWitnessPeriodBlockWitnessRangeAssethub,
   StateChainRuntimeChainflipWitnessingAssethubElectionsElectionTypes,
+  CfCoreStatechainMultisignerProtocolStatechainMultisignerProtocolV1ToStatechain,
 } from './types.js';
 
 export type ChainSubmittableExtrinsic<
@@ -1865,27 +1865,6 @@ export interface ChainTx<
           palletCall: {
             name: 'RevokeGrandpaDelegation';
             params: { callerGrandpaKey: SpConsensusGrandpaAppPublic };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
-     *
-     * @param {CfCoreStatechainSignerProtocolStatechainSignerProtocolV1ToStatechain} message
-     **/
-    submitStatechainSignerMessageV1: GenericTxCall<
-      (
-        message: CfCoreStatechainSignerProtocolStatechainSignerProtocolV1ToStatechain,
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'Validator';
-          palletCall: {
-            name: 'SubmitStatechainSignerMessageV1';
-            params: {
-              message: CfCoreStatechainSignerProtocolStatechainSignerProtocolV1ToStatechain;
-            };
           };
         },
         ChainKnownTypes
@@ -11192,6 +11171,36 @@ export interface ChainTx<
                 CfChainsWitnessPeriodBlockWitnessRangeAssethub,
                 StateChainRuntimeChainflipWitnessingAssethubElectionsElectionTypes,
               ];
+            };
+          };
+        },
+        ChainKnownTypes
+      >
+    >;
+
+    /**
+     * Generic pallet tx call
+     **/
+    [callName: string]: GenericTxCall<TxCall<ChainKnownTypes>>;
+  };
+  /**
+   * Pallet `MultisignerInterface`'s transaction calls
+   **/
+  multisignerInterface: {
+    /**
+     *
+     * @param {CfCoreStatechainMultisignerProtocolStatechainMultisignerProtocolV1ToStatechain} message
+     **/
+    submitMultisignerMessageV1: GenericTxCall<
+      (
+        message: CfCoreStatechainMultisignerProtocolStatechainMultisignerProtocolV1ToStatechain,
+      ) => ChainSubmittableExtrinsic<
+        {
+          pallet: 'MultisignerInterface';
+          palletCall: {
+            name: 'SubmitMultisignerMessageV1';
+            params: {
+              message: CfCoreStatechainMultisignerProtocolStatechainMultisignerProtocolV1ToStatechain;
             };
           };
         },

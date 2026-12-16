@@ -50,8 +50,6 @@ import type {
   PalletCfValidatorAuctionResolverSetSizeParameters,
   PalletCfValidatorDelegationOperatorSettings,
   PalletCfValidatorDelegationDelegationSnapshot,
-  CfCoreDefinitionsSemVer,
-  CfCoreStatechainSignerProtocolStatechainSignerProtocolV1Keyset,
   StateChainRuntimeOpaqueSessionKeys,
   SpStakingOffenceOffenceSeverity,
   SpCoreCryptoKeyTypeId,
@@ -336,6 +334,8 @@ import type {
   CfChainsHubAssethubTrackedData,
   PalletCfElectionsElectoralSystemsCompositeTuple5ImplsCompositeElectionPropertiesHeightWitnesserPropertiesAssethub,
   PalletCfElectionsConsensusHistory008,
+  CfCoreDefinitionsSemVer,
+  CfCoreStatechainMultisignerProtocolStatechainMultisignerProtocolV1Keyset,
 } from './types.js';
 
 export interface ChainStorage extends GenericChainStorage {
@@ -1506,39 +1506,6 @@ export interface ChainStorage extends GenericChainStorage {
     delegationSnapshots: GenericStorageQuery<
       (arg: [number, AccountId32Like]) => PalletCfValidatorDelegationDelegationSnapshot | undefined,
       [number, AccountId32]
-    >;
-
-    /**
-     *
-     * @param {AccountId32Like} arg
-     * @param {Callback<number | undefined> =} callback
-     **/
-    signerHeartbeats: GenericStorageQuery<
-      (arg: AccountId32Like) => number | undefined,
-      AccountId32
-    >;
-
-    /**
-     * Signer version.
-     *
-     * @param {AccountId32Like} arg
-     * @param {Callback<CfCoreDefinitionsSemVer | undefined> =} callback
-     **/
-    signerVersions: GenericStorageQuery<
-      (arg: AccountId32Like) => CfCoreDefinitionsSemVer | undefined,
-      AccountId32
-    >;
-
-    /**
-     *
-     * @param {AccountId32Like} arg
-     * @param {Callback<CfCoreStatechainSignerProtocolStatechainSignerProtocolV1Keyset | undefined> =} callback
-     **/
-    signerKeys: GenericStorageQuery<
-      (
-        arg: AccountId32Like,
-      ) => CfCoreStatechainSignerProtocolStatechainSignerProtocolV1Keyset | undefined,
-      AccountId32
     >;
 
     /**
@@ -9637,6 +9604,48 @@ export interface ChainStorage extends GenericChainStorage {
      * @param {Callback<PalletCfElectionsElectionPalletStatus | undefined> =} callback
      **/
     status: GenericStorageQuery<() => PalletCfElectionsElectionPalletStatus | undefined>;
+
+    /**
+     * Generic pallet storage query
+     **/
+    [storage: string]: GenericStorageQuery;
+  };
+  /**
+   * Pallet `MultisignerInterface`'s storage queries
+   **/
+  multisignerInterface: {
+    /**
+     *
+     * @param {AccountId32Like} arg
+     * @param {Callback<number | undefined> =} callback
+     **/
+    multisignerHeartbeats: GenericStorageQuery<
+      (arg: AccountId32Like) => number | undefined,
+      AccountId32
+    >;
+
+    /**
+     * Signer version.
+     *
+     * @param {AccountId32Like} arg
+     * @param {Callback<CfCoreDefinitionsSemVer | undefined> =} callback
+     **/
+    multisignerVersions: GenericStorageQuery<
+      (arg: AccountId32Like) => CfCoreDefinitionsSemVer | undefined,
+      AccountId32
+    >;
+
+    /**
+     *
+     * @param {AccountId32Like} arg
+     * @param {Callback<CfCoreStatechainMultisignerProtocolStatechainMultisignerProtocolV1Keyset | undefined> =} callback
+     **/
+    multisignerKeysets: GenericStorageQuery<
+      (
+        arg: AccountId32Like,
+      ) => CfCoreStatechainMultisignerProtocolStatechainMultisignerProtocolV1Keyset | undefined,
+      AccountId32
+    >;
 
     /**
      * Generic pallet storage query
