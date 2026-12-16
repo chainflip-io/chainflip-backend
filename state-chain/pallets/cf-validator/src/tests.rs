@@ -5290,6 +5290,24 @@ mod network_lockdown {
 	}
 
 	#[test]
+	fn removed_self_registration_calls_always_fail() {
+		new_test_ext().execute_with(|| {
+			assert_noop!(
+				ValidatorPallet::register_as_validator(RuntimeOrigin::signed(OPERATOR)),
+				Error::<Test>::CallRemoved
+			);
+			assert_noop!(
+				ValidatorPallet::register_as_operator(
+					RuntimeOrigin::signed(OPERATOR),
+					OPERATOR_SETTINGS,
+					vanity()
+				),
+				Error::<Test>::CallRemoved
+			);
+		});
+	}
+
+	#[test]
 	fn validators_register_by_accepting_an_operator_claim() {
 		const NEW_VALIDATOR: u64 = 3001;
 
