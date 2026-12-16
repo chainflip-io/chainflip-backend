@@ -23,8 +23,8 @@ mod mock;
 mod tests;
 
 use cf_core_definitions::{protocol::server_process_message, SingleValue};
-use cf_core_statechain_signer_protocol::statechain_signer_protocol_v1::{
-	self, StatechainSignerProtocolV1, StatechainTypes,
+use cf_core_statechain_signer_protocol::statechain_multisigner_protocol_v1::{
+	self, StatechainMultisignerProtocolV1, StatechainTypes,
 };
 use cf_primitives::frame_storage::{ConstReference, FrameStorage, StorageReference};
 use cf_traits::{AccountRoleRegistry, Chainflip};
@@ -52,35 +52,40 @@ pub mod pallet {
 	}
 
 	#[pallet::storage]
-	pub type SignerHeartbeats<T: Config> =
+	pub type MultisignerHeartbeats<T: Config> =
 		StorageMap<_, Identity, T::AccountId, BlockNumberFor<T>, OptionQuery>;
 
 	/// Signer version.
 	#[pallet::storage]
-	pub type SignerVersions<T: Config> =
+	pub type MultisignerVersions<T: Config> =
 		StorageMap<_, Identity, T::AccountId, cf_core_definitions::SemVer, OptionQuery>;
 
 	#[pallet::storage]
-	pub type SignerKeys<T: Config> =
-		StorageMap<_, Identity, T::AccountId, statechain_signer_protocol_v1::Keyset, OptionQuery>;
+	pub type MultisignerKeysets<T: Config> = StorageMap<
+		_,
+		Identity,
+		T::AccountId,
+		statechain_multisigner_protocol_v1::Keyset,
+		OptionQuery,
+	>;
 
 	#[pallet::call]
 	impl<T: Config> Pallet<T> {
 		#[pallet::call_index(0)]
 		#[pallet::weight(Weight::zero())]
-		pub fn submit_statechain_signer_message_v1(
+		pub fn submit_multisigner_message_v1(
 			origin: OriginFor<T>,
-			message: statechain_signer_protocol_v1::ToStatechain<ConfiguredStatechainTypes<T>>,
+			message: statechain_multisigner_protocol_v1::ToStatechain<ConfiguredStatechainTypes<T>>,
 		) -> DispatchResult {
 			let account_id = T::AccountRoleRegistry::ensure_validator(origin)?;
-			let mut shared_state = SIGNER_STATE_REF;
+			let mut shared_state = STATECHAIN_MULTISIGNER_PROTOCOL_V1_STATE;
 			shared_state.current_request = SingleValue(Some(todo!()));
 			let server = todo!();
 
 			// let account_id = wire_types::AccountId32::from_wire_variant(account_id);
 
 			let messages = server_process_message::<
-				StatechainSignerProtocolV1<ConfiguredStatechainTypes<T>>,
+				StatechainMultisignerProtocolV1<ConfiguredStatechainTypes<T>>,
 				FrameStorage,
 			>(&account_id, &(), message, &mut shared_state, server);
 
@@ -110,11 +115,11 @@ pub mod pallet {
 		type BlockNumber = BlockNumberFor<T>;
 	}
 
-	const SIGNER_STATE_REF<T: Config>: statechain_signer_protocol_v1::State<ConfiguredStatechainTypes<T>, FrameStorage> =
-		statechain_signer_protocol_v1::State {
-			heartbeat: StorageReference::<pallet::SignerHeartbeats<T>>::as_map(),
-			version: StorageReference::<pallet::SignerVersions<T>>::as_map(),
-			keys: StorageReference::<pallet::SignerKeys<T>>::as_map(),
+	const STATECHAIN_MULTISIGNER_PROTOCOL_V1_STATE<T: Config>: statechain_multisigner_protocol_v1::State<ConfiguredStatechainTypes<T>, FrameStorage> =
+		statechain_multisigner_protocol_v1::State {
+			heartbeat: StorageReference::<pallet::MultisignerHeartbeats<T>>::as_map(),
+			version: StorageReference::<pallet::MultisignerVersions<T>>::as_map(),
+			keys: StorageReference::<pallet::MultisignerKeysets<T>>::as_map(),
 			heartbeat_block_interval: ConstReference::<T::SignerHeartbeatBlockInterval>::as_single(),
 			current_request: SingleValue(None),
 		};
@@ -122,8 +127,8 @@ pub mod pallet {
 
 impl<T: Config> OnKilledAccount<T::AccountId> for Pallet<T> {
 	fn on_killed_account(account_id: &T::AccountId) {
-		SignerHeartbeats::<T>::remove(account_id);
-		SignerVersions::<T>::remove(account_id);
-		SignerKeys::<T>::remove(account_id);
+		MultisignerHeartbeats::<T>::remove(account_id);
+		MultisignerVersions::<T>::remove(account_id);
+		MultisignerKeysets::<T>::remove(account_id);
 	}
 }

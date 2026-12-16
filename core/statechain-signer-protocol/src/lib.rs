@@ -7,7 +7,7 @@ use cf_core_definitions::SemVer;
 pub type Timestamp = u64;
 pub type Version = SemVer;
 
-pub mod statechain_signer_protocol_v1 {
+pub mod statechain_multisigner_protocol_v1 {
 
 	use crate::Version;
 	use cf_core_definitions::{
@@ -52,7 +52,7 @@ pub mod statechain_signer_protocol_v1 {
 			+ 'static;
 	}
 
-	pub struct StatechainSignerProtocolV1<T: StatechainTypes>(T, !);
+	pub struct StatechainMultisignerProtocolV1<T: StatechainTypes>(T, !);
 
 	derive_common_traits! {
 		#[scale_info(skip_type_params(T))]
@@ -65,11 +65,11 @@ pub mod statechain_signer_protocol_v1 {
 	pub struct ToStatechainWire<T: StatechainTypes>(T, !);
 
 	#[derive_where::derive_where(Clone;)]
-	pub enum ToSigner<T: StatechainTypes> {
+	pub enum ToMultisigner<T: StatechainTypes> {
 		RequestAccepted { validator_id: T::AccountId, request_accepted: RequestAccepted<T> },
 		RequestDenied { validator_id: T::AccountId, request_denied: RequestDenied<T> },
 	}
-	pub struct ToSignerWire<T: StatechainTypes>(T, !);
+	pub struct ToMultisignerWire<T: StatechainTypes>(T, !);
 
 	#[derive_where::derive_where(Clone;)]
 	pub enum RequestAccepted<T: StatechainTypes> {
@@ -164,8 +164,8 @@ pub mod statechain_signer_protocol_v1 {
 		}
 	}
 
-	impl<T: StatechainTypes> Wire for ToSignerWire<T> {
-		type Message = ToSigner<T>;
+	impl<T: StatechainTypes> Wire for ToMultisignerWire<T> {
+		type Message = ToMultisigner<T>;
 		type SendError = ();
 		type RecvError = ();
 		type State = State<T, !>;
@@ -177,7 +177,7 @@ pub mod statechain_signer_protocol_v1 {
 			state: &mut AbstractStateWith<Self::State, S>,
 		) -> Result<(), Self::RecvError> {
 			match message {
-				ToSigner::RequestAccepted { validator_id, request_accepted } => {
+				ToMultisigner::RequestAccepted { validator_id, request_accepted } => {
 					// update request state
 					if let Some((requester_id, request)) = state.current_request.get() {
 						if validator_id == requester_id {
@@ -204,15 +204,15 @@ pub mod statechain_signer_protocol_v1 {
 						},
 					}
 				},
-				ToSigner::RequestDenied { validator_id, request_denied } => Ok(()),
+				ToMultisigner::RequestDenied { validator_id, request_denied } => Ok(()),
 			}
 		}
 	}
 
-	impl<T: StatechainTypes> Protocol for StatechainSignerProtocolV1<T> {
+	impl<T: StatechainTypes> Protocol for StatechainMultisignerProtocolV1<T> {
 		type SharedState = State<T, !>;
 		type ToServer = ToStatechainWire<T>;
-		type ToClient = ToSignerWire<T>;
+		type ToClient = ToMultisignerWire<T>;
 
 		type ServerState = Server<T, !>;
 		type ClientState = Client<T, !>;
@@ -222,24 +222,21 @@ pub mod statechain_signer_protocol_v1 {
 			private: &AbstractStateWith<Self::ServerState, S>,
 		) -> Option<WireDataOf<Self::ToClient>> {
 			use ToStatechain::*;
-			shared
-				.current_request
-				.get()
-				.as_ref()
-				.map(|(validator_id, message)| -> ToSigner<T> {
+			shared.current_request.get().as_ref().map(
+				|(validator_id, message)| -> ToMultisigner<T> {
 					let validator_id = validator_id.clone();
 					match message {
 						UpdateSignerPublicKeys(keyset_update_envelope) => {
 							// verify envelope
 							if true {
-								ToSigner::RequestAccepted {
+								ToMultisigner::RequestAccepted {
 									validator_id,
 									request_accepted: RequestAccepted::UpdateKeyset {
 										message: keyset_update_envelope.message.clone(),
 									},
 								}
 							} else {
-								ToSigner::RequestDenied {
+								ToMultisigner::RequestDenied {
 									validator_id,
 									request_denied: RequestDenied::UpdateKeysetFailure {
 										message: keyset_update_envelope.message.clone(),
@@ -247,18 +244,19 @@ pub mod statechain_signer_protocol_v1 {
 								}
 							}
 						},
-						HeartBeat() => ToSigner::RequestAccepted {
+						HeartBeat() => ToMultisigner::RequestAccepted {
 							validator_id,
 							request_accepted: RequestAccepted::HeartBeat {
 								block_height: private.block_height.get(),
 							},
 						},
-						SetVersion(version) => ToSigner::RequestAccepted {
+						SetVersion(version) => ToMultisigner::RequestAccepted {
 							validator_id,
 							request_accepted: RequestAccepted::SetVersion { version: *version },
 						},
 					}
-				})
+				},
+			)
 		}
 
 		fn client<S: Storage>(

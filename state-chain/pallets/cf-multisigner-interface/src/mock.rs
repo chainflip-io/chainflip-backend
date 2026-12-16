@@ -14,6 +14,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
+/*
 use crate::{self as pallet_cf_multisigner_interface, Config};
 use cf_traits::impl_mock_chainflip;
 use frame_support::{derive_impl, traits::ConstU64};
@@ -40,3 +41,4 @@ impl Config for Test {
 }
 
 cf_test_utilities::impl_test_helpers!(Test);
+ */
