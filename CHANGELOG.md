@@ -2,6 +2,17 @@
 
 All notable changes included in each Chainflip release will be documented in this file.
 
+## [2.3.11] - 2026-12-16
+
+### Features
+
+- Network lockdown: every validator must be managed by an operator, and only governance can register operators. Validators register by accepting an operator's claim, and deregistering an operator deregisters its validators. The upgrade removes operators that aren't on the network's whitelist, together with their validators and delegations, and then removes validators that have no operator
+- Incident recovery accounting (Berghain only): closes every pool order, trading strategy, loan, and lending and boost position, records each account's balance in the affected assets as a recovery balance, and records the affected vault balances in `RecoveryFund`. Reconciled in-flight operations are recorded and the affected fetches are restarted
+
+### Fixes
+
+- Backport upstream libzmq fixes to the engine's bundled libzmq: a double free when a pipe is torn down, UBSan alignment fixes, and a cache-line size fallback when `getconf` doesn't report one
+
 ## [2.3.10] - 2026-11-25
 
 ### Features
