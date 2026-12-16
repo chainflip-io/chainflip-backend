@@ -18,11 +18,15 @@ use multisig::{
 	bitcoin::BtcSigning, ed25519::SolSigning, eth::EthSigning, polkadot::PolkadotSigning,
 };
 
-use crate::{engine_communicator::start_engine_communicator, settings::Settings};
+use crate::{
+	engine_communicator::start_engine_communicator, settings::Settings,
+	statechain_communicator::start_statechain_communicator,
+};
 
 mod engine_communicator;
 mod engine_connection;
 mod settings;
+mod statechain_communicator;
 
 pub type AccountId = sp_core::crypto::AccountId32;
 
@@ -92,6 +96,17 @@ async fn run_main(settings: Settings) -> anyhow::Result<()> {
 				)
 				.await?;
 
+			let supported_protocol_versions =
+				statechain_communicator::supported_statechain_multisigner_protocol_versions(
+					state_chain_client.as_ref(),
+					state_chain_stream.cache().hash,
+				)
+				.await?;
+			tracing::debug!(
+				?supported_protocol_versions,
+				"Statechain multisigner protocol versions"
+			);
+
 			/*
 			if let Some(health_check_settings) = &settings.health_check {
 				cf_utilities::health::start(
@@ -140,6 +155,9 @@ async fn run_main(settings: Settings) -> anyhow::Result<()> {
 			// ---- start engine connection ----
 			let (incoming_message_receiver, outgoing_message_sender, to_engine_sender) =
 				start_engine_communicator(scope, settings.clone());
+
+			// ---- start statechain connection ----
+			scope.spawn(start_statechain_communicator(state_chain_client.clone()));
 
 			// ---- start muxer proces ----
 			let (

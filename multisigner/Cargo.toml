@@ -26,6 +26,7 @@ bincode = { workspace = true }
 #######################################
 
 sp-core = { workspace = true, default-features = true }
+frame-support = { workspace = true, default-features = true }
 tracing = { workspace = true }
 
 #######################################
@@ -38,6 +39,12 @@ chainflip-engine = { workspace = true, default-features = true }
 engine-p2p = { workspace = true, default-features = true }
 multisig = { workspace = true, default-features = true }
 
+#######################################
+# Minimal internal dependencies
+#######################################
+
+cf-core-definitions = { workspace = true }
+cf-core-statechain-multisigner-protocol = { workspace = true }
 
 #######################################
 # Allowed external dependencies
