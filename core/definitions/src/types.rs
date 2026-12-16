@@ -16,3 +16,12 @@ pub struct SemVer {
 	pub minor: u8,
 	pub patch: u8,
 }
+
+#[derive_common_traits]
+pub struct ProtocolVersion(pub u16);
+
+#[derive_common_traits]
+pub struct ProtocolVersionRange {
+	min: ProtocolVersion,
+	max: ProtocolVersion,
+}

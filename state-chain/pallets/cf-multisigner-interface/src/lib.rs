@@ -36,6 +36,9 @@ pub const STORAGE_VERSION: StorageVersion = StorageVersion::new(0);
 
 #[frame_support::pallet]
 pub mod pallet {
+
+	use cf_core_definitions::ProtocolVersionRange;
+
 	use super::*;
 
 	#[pallet::pallet]
@@ -50,6 +53,10 @@ pub mod pallet {
 		#[pallet::constant]
 		type SignerHeartbeatBlockInterval: Get<BlockNumberFor<Self>>;
 	}
+
+	#[pallet::storage]
+	pub type SupportedStatechainMultisignerProtocolVersions<T: Config> =
+		StorageValue<_, ProtocolVersionRange, OptionQuery>;
 
 	#[pallet::storage]
 	pub type MultisignerHeartbeats<T: Config> =
