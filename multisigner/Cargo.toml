@@ -1,5 +1,5 @@
 [package]
-name = "chainflip-signer"
+name = "chainflip-multisigner"
 version = "2.3.8"
 edition = "2021"
 license = "Apache-2.0"

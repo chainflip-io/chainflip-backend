@@ -18,7 +18,7 @@ members = [
 	"engine",
 	"engine-proc-macros",
 	"engine-runner-bin",
-	"engine-signer-bin",
+	"multisigner",
 	"engine-upgrade-utils",
 	"engine/generate-genesis-keys",
 	"engine/multisig",
