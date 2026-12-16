@@ -18,6 +18,7 @@
 #![doc = include_str!("../README.md")]
 #![doc = include_str!("../../cf-doc-head.md")]
 #![feature(iterator_try_collect)]
+#![feature(generic_const_items)]
 
 mod mock;
 mod tests;
@@ -182,11 +183,20 @@ impl_pallet_safe_mode!(PalletSafeMode; authority_rotation_enabled, start_bidding
 #[frame_support::pallet]
 pub mod pallet {
 	use super::*;
-	use cf_core_statechain_signer_protocol::statechain_signer_protocol_v1;
+	use cf_core_definitions::{
+		protocol::{server_process_message, Protocol, Wire},
+		wire_types, SingleValue,
+	};
+	use cf_core_statechain_signer_protocol::statechain_signer_protocol_v1::{
+		self, StatechainSignerProtocolV1, StatechainTypes, ToSigner, ToStatechain,
+	};
+	use cf_primitives::frame_storage::{
+		ConstReference, FrameStorage, StorageMapFunctions, StorageReference,
+	};
 	use cf_traits::{
 		AccountRoleRegistry, GetMinimumFunding, KeyRotationStatusOuter, RotationBroadcastsPending,
 	};
-	use frame_support::sp_runtime::app_crypto::RuntimePublic;
+	use frame_support::sp_runtime::{app_crypto::RuntimePublic, AccountId32};
 	use pallet_session::WeightInfo as SessionWeightInfo;
 
 	#[pallet::pallet]
@@ -241,6 +251,10 @@ pub mod pallet {
 		type GrandpaDelegation: GrandpaVoteDelegation;
 
 		type LpRoleRequiredForDelegation: LpRoleRequiredForDelegation;
+
+		/// The number of blocks for the time frame we would test liveliness within
+		#[pallet::constant]
+		type SignerHeartbeatBlockInterval: Get<BlockNumberFor<Self>>;
 	}
 
 	/// Percentage of epoch we allow redemptions.
@@ -445,6 +459,19 @@ pub mod pallet {
 		DelegationSnapshot<T::AccountId, T::Amount>,
 		OptionQuery,
 	>;
+
+	#[pallet::storage]
+	pub type SignerHeartbeats<T: Config> =
+		StorageMap<_, Identity, T::AccountId, BlockNumberFor<T>, OptionQuery>;
+
+	/// Signer version.
+	#[pallet::storage]
+	pub type SignerVersions<T: Config> =
+		StorageMap<_, Identity, T::AccountId, cf_core_definitions::SemVer, OptionQuery>;
+
+	#[pallet::storage]
+	pub type SignerKeys<T: Config> =
+		StorageMap<_, Identity, T::AccountId, statechain_signer_protocol_v1::Keyset, OptionQuery>;
 
 	#[pallet::event]
 	#[pallet::generate_deposit(pub (super) fn deposit_event)]
@@ -1540,11 +1567,54 @@ pub mod pallet {
 		#[pallet::weight(Weight::zero())]
 		pub fn submit_statechain_signer_message_v1(
 			origin: OriginFor<T>,
-			message: statechain_signer_protocol_v1::ToStatechain,
+			message: statechain_signer_protocol_v1::ToStatechain<ConfiguredStatechainTypes<T>>,
 		) -> DispatchResult {
+			let account_id = T::AccountRoleRegistry::ensure_validator(origin)?;
+			let mut shared_state = SIGNER_STATE_REF;
+			shared_state.current_request = SingleValue(Some(todo!()));
+			let server = todo!();
+
+			// let account_id = wire_types::AccountId32::from_wire_variant(account_id);
+
+			let messages = server_process_message::<
+				StatechainSignerProtocolV1<ConfiguredStatechainTypes<T>>,
+				FrameStorage,
+			>(&account_id, &(), message, &mut shared_state, server);
+
+			// ToStatechain::process(account_id, message, &mut state);
+			// let message = StatechainSignerProtocolV1::server(&state, todo!());
+			// ToSigner::process((), message, &mut state);
+
+			// let shared_state = statechain_signer_protocol_v1::State::<FrameStorage> {
+			// 	heartbeat: storage_map_ref::<
+			// 		T::AccountId,
+			// 		BlockNumberFor<T>,
+			// 		pallet::SignerHeartbeats<T>,
+			// 	>(),
+			// 	version: todo!(),
+			// 	keys: todo!(),
+			// 	heartbeat_block_interval: todo!(),
+			// 	current_request: SingleValue(account_id),
+			// };
+
 			Ok(())
 		}
 	}
+
+	struct ConfiguredStatechainTypes<T: Config>(sp_std::marker::PhantomData<T>);
+	impl<T: Config> StatechainTypes for ConfiguredStatechainTypes<T> {
+		type AccountId = T::AccountId;
+		type BlockNumber = BlockNumberFor<T>;
+	}
+
+	const SIGNER_STATE_REF<T: Config>: statechain_signer_protocol_v1::State<ConfiguredStatechainTypes<T>, FrameStorage> =
+		statechain_signer_protocol_v1::State {
+			heartbeat: StorageReference::<pallet::SignerHeartbeats<T>>::as_map(),
+			version: StorageReference::<pallet::SignerVersions<T>>::as_map(),
+			keys: StorageReference::<pallet::SignerKeys<T>>::as_map(),
+			heartbeat_block_interval: ConstReference::<T::SignerHeartbeatBlockInterval>::as_single(),
+			current_request: SingleValue(None),
+		};
 
 	#[pallet::genesis_config]
 	pub struct GenesisConfig<T: Config> {

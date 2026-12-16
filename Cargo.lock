@@ -1603,12 +1603,17 @@ dependencies = [
 [[package]]
 name = "cf-core-definitions"
 version = "2.3.8"
+dependencies = [
+ "parity-scale-codec",
+ "scale-info",
+]
 
 [[package]]
 name = "cf-core-statechain-signer-protocol"
 version = "2.3.8"
 dependencies = [
  "cf-core-definitions",
+ "derive-where",
  "parity-scale-codec",
  "scale-info",
 ]
@@ -1858,6 +1863,7 @@ dependencies = [
  "cf-amm",
  "cf-amm-math",
  "cf-chains",
+ "cf-core-definitions",
  "cf-primitives",
  "cfe-events",
  "derive-where",
@@ -9250,11 +9256,13 @@ dependencies = [
 name = "pallet-cf-validator"
 version = "0.1.0"
 dependencies = [
+ "cf-core-definitions",
  "cf-core-statechain-signer-protocol",
  "cf-primitives",
  "cf-runtime-utilities",
  "cf-test-utilities",
  "cf-traits",
+ "derive-where",
  "frame-benchmarking",
  "frame-support",
  "frame-system",

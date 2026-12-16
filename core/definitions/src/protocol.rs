@@ -1,4 +1,4 @@
-use crate::{AbstractState, AbstractStateWith, Storage};
+use crate::{AbstractState, AbstractStateWith, LikeVec, Storage};
 
 pub trait Wire: 'static {
 	type Message: 'static + Send;
@@ -44,4 +44,29 @@ pub trait Protocol {
 		shared: &AbstractStateWith<Self::SharedState, S>,
 		client: &AbstractStateWith<Self::ClientState, S>,
 	) -> Option<WireDataOf<Self::ToServer>>;
+}
+
+pub fn server_process_message<P: Protocol, S: Storage>(
+	in_identity: &WireIdentityOf<P::ToServer>,
+	out_identity: &WireIdentityOf<P::ToClient>,
+	message: WireDataOf<P::ToServer>,
+	shared: &mut AbstractStateWith<P::SharedState, S>,
+	server: &AbstractStateWith<P::ServerState, S>,
+) -> Result<S::TempVec<WireDataOf<P::ToClient>>, ()>
+where
+	WireDataOf<P::ToClient>: Clone,
+{
+	// ingress message
+	<P::ToServer as Wire>::process(in_identity, message, shared).map_err(|_| ())?;
+
+	// collect messages to client
+	let mut messages_to_client = S::TempVec::new();
+
+	// produce and send messages as long as possible
+	while let Some(message) = P::server(shared, server) {
+		messages_to_client.push(message.clone());
+		<P::ToClient as Wire>::process(out_identity, message, shared).map_err(|_| ())?;
+	}
+
+	Ok(messages_to_client)
 }

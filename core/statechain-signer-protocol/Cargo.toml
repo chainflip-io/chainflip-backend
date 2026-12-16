@@ -14,3 +14,6 @@ cf-core-definitions = { workspace = true }
 # required parity deps
 codec = { workspace = true, features = ["derive"] }
 scale-info = { workspace = true, features = ["derive"] }
+
+# required macros
+derive-where = { workspace = true }

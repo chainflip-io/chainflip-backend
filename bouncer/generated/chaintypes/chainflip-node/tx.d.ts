@@ -48,6 +48,7 @@ import type {
   CfPrimitivesWitnessingTaskName,
   SpConsensusGrandpaAppPublic,
   SpConsensusGrandpaAppSignature,
+  CfCoreStatechainSignerProtocolStatechainSignerProtocolV1ToStatechain,
   SpConsensusGrandpaEquivocationProof,
   StateChainRuntimeChainflipKeyOwnerProofCurrentSessionProof,
   PalletCfGovernanceExecutionMode,
@@ -1864,6 +1865,27 @@ export interface ChainTx<
           palletCall: {
             name: 'RevokeGrandpaDelegation';
             params: { callerGrandpaKey: SpConsensusGrandpaAppPublic };
+          };
+        },
+        ChainKnownTypes
+      >
+    >;
+
+    /**
+     *
+     * @param {CfCoreStatechainSignerProtocolStatechainSignerProtocolV1ToStatechain} message
+     **/
+    submitStatechainSignerMessageV1: GenericTxCall<
+      (
+        message: CfCoreStatechainSignerProtocolStatechainSignerProtocolV1ToStatechain,
+      ) => ChainSubmittableExtrinsic<
+        {
+          pallet: 'Validator';
+          palletCall: {
+            name: 'SubmitStatechainSignerMessageV1';
+            params: {
+              message: CfCoreStatechainSignerProtocolStatechainSignerProtocolV1ToStatechain;
+            };
           };
         },
         ChainKnownTypes

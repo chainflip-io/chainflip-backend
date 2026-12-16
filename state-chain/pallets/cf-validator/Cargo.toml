@@ -20,6 +20,7 @@ cf-primitives = { workspace = true }
 cf-runtime-utilities = { workspace = true }
 cf-traits = { workspace = true }
 cf-utilities = { workspace = true }
+cf-core-definitions = { workspace = true }
 cf-core-statechain-signer-protocol = { workspace = true }
 
 # Used for benchmarking
@@ -29,6 +30,7 @@ pallet-cf-reputation = { workspace = true, optional = true }
 log = { workspace = true }
 nanorand = { workspace = true, features = ["wyrand"] }
 serde = { workspace = true, features = ["derive", "alloc"] }
+derive-where = { workspace = true }
 
 # Parity deps
 codec = { workspace = true, features = ["derive"] }
@@ -44,6 +46,7 @@ sp-core = { workspace = true }
 pallet-session = { workspace = true }
 pallet-grandpa = { workspace = true }
 sp-consensus-grandpa = { workspace = true }
+
 
 [dev-dependencies]
 cf-test-utilities = { workspace = true, default-features = true }

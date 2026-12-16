@@ -15,6 +15,7 @@ serde = { workspace = true, features = ["derive", "alloc"] }
 strum = { version = "0.26.3", default-features = false }
 
 # Internal
+cf-core-definitions = { workspace = true }
 cf-chains = { workspace = true }
 cf-primitives = { workspace = true }
 cfe-events = { workspace = true }

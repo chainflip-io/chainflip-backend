@@ -9,3 +9,7 @@ license = "Apache-2.0"
 workspace = true
 
 [dependencies]
+
+# required parity deps
+codec = { workspace = true, features = ["derive"] }
+scale-info = { workspace = true, features = ["derive"] }

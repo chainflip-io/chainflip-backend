@@ -148,6 +148,7 @@ impl pallet_cf_validator::Config for Runtime {
 	type MinimumFunding = Funding;
 	type CfePeerRegistration = CfeInterface;
 	type GrandpaDelegation = Grandpa;
+	type SignerHeartbeatBlockInterval = ConstU32<HEARTBEAT_BLOCK_INTERVAL>;
 }
 
 parameter_types! {

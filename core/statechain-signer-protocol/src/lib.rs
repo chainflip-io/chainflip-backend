@@ -1,13 +1,15 @@
+#![no_std]
 #![feature(never_type)]
 
-pub type AccountId = [u8; 32];
+use cf_core_definitions::SemVer;
+
+// pub type AccountId32 = [u8; 32];
 pub type Timestamp = u64;
-pub type Version = (u8, u8, u8);
-pub type BlockHeight = u32;
+pub type Version = SemVer;
 
 pub mod statechain_signer_protocol_v1 {
 
-	use crate::{AccountId, BlockHeight, Timestamp, Version};
+	use crate::Version;
 	use cf_core_definitions::{
 		protocol::{Protocol, Wire, WireDataOf, WireIdentityOf},
 		AbstractState, AbstractStateWith, LikeBTreeMap, LikeSingle, Storage,
@@ -15,37 +17,75 @@ pub mod statechain_signer_protocol_v1 {
 	use codec::{Decode, DecodeWithMemTracking, Encode};
 	use scale_info::TypeInfo;
 
+	macro_rules! derive_common_traits {
+		($definition:item) => {
+			#[derive_where::derive_where(Clone, Debug, PartialEq;)]
+			#[derive(Encode, Decode, DecodeWithMemTracking, TypeInfo)]
+			#[codec(encode_bound())]
+			#[codec(decode_bound())]
+			#[codec(decode_with_mem_tracking_bound())]
+			#[scale_info(bounds())]
+			$definition
+		};
+	}
+
 	// ------------------------------------- //
 	// top level protocol
 	// ------------------------------------- //
 
-	struct StatechainSignerProtocolV1;
-
-	#[derive(Clone, Debug, PartialEq, Encode, Decode, DecodeWithMemTracking, TypeInfo)]
-	pub enum ToStatechain {
-		UpdateSignerPublicKeys(KeysetUpdateEnvelope),
-		HeartBeat(),
-		SetVersion(Version),
+	pub trait StatechainTypes: 'static {
+		type AccountId: core::fmt::Debug
+			+ Clone
+			+ PartialEq
+			+ Send
+			+ Encode
+			+ DecodeWithMemTracking
+			+ TypeInfo
+			+ 'static;
+		type BlockNumber: core::fmt::Debug
+			+ Clone
+			+ PartialEq
+			+ Send
+			+ Encode
+			+ DecodeWithMemTracking
+			+ TypeInfo
+			+ 'static;
 	}
 
-	pub enum ToSigner {
-		RequestAccepted { validator_id: AccountId, request_accepted: RequestAccepted },
-		RequestDenied { validator_id: AccountId, request_denied: RequestDenied },
-	}
+	pub struct StatechainSignerProtocolV1<T: StatechainTypes>(T, !);
 
-	pub enum RequestAccepted {
-		UpdateKeyset { message: KeysetUpdateMessage },
-		HeartBeat { block_height: BlockHeight },
+	derive_common_traits! {
+		#[scale_info(skip_type_params(T))]
+		pub enum ToStatechain<T: StatechainTypes> {
+			UpdateSignerPublicKeys(KeysetUpdateEnvelope<T>),
+			HeartBeat(),
+			SetVersion(Version),
+		}
+	}
+	pub struct ToStatechainWire<T: StatechainTypes>(T, !);
+
+	#[derive_where::derive_where(Clone;)]
+	pub enum ToSigner<T: StatechainTypes> {
+		RequestAccepted { validator_id: T::AccountId, request_accepted: RequestAccepted<T> },
+		RequestDenied { validator_id: T::AccountId, request_denied: RequestDenied<T> },
+	}
+	pub struct ToSignerWire<T: StatechainTypes>(T, !);
+
+	#[derive_where::derive_where(Clone;)]
+	pub enum RequestAccepted<T: StatechainTypes> {
+		UpdateKeyset { message: KeysetUpdateMessage<T> },
+		HeartBeat { block_height: T::BlockNumber },
 		SetVersion { version: Version },
 	}
 
-	pub enum RequestDenied {
-		UpdateKeysetFailure { message: KeysetUpdateMessage },
+	#[derive_where::derive_where(Clone;)]
+	pub enum RequestDenied<T: StatechainTypes> {
+		UpdateKeysetFailure { message: KeysetUpdateMessage<T> },
 	}
 
-	pub fn request_accepted_matches(
-		request: &ToStatechain,
-		accepted: &RequestAccepted,
+	pub fn request_accepted_matches<T: StatechainTypes>(
+		request: &ToStatechain<T>,
+		accepted: &RequestAccepted<T>,
 	) -> Result<(), ()> {
 		match (request, accepted) {
 			(
@@ -66,49 +106,49 @@ pub mod statechain_signer_protocol_v1 {
 	// definition of state
 	// ------------------------------------- //
 
-	pub struct State<S: Storage> {
+	pub struct State<T: StatechainTypes, S: Storage> {
 		// persistent state
-		heartbeat: S::BTreeMap<AccountId, BlockHeight>,
-		version: S::BTreeMap<AccountId, Version>,
-		keys: S::BTreeMap<AccountId, Keyset>,
+		pub heartbeat: S::BTreeMap<T::AccountId, T::BlockNumber>,
+		pub version: S::BTreeMap<T::AccountId, Version>,
+		pub keys: S::BTreeMap<T::AccountId, Keyset>,
 
 		// configuration
-		heartbeat_block_interval: S::Single<BlockHeight>,
+		pub heartbeat_block_interval: S::ConstSingle<T::BlockNumber>,
 
 		// request
-		current_request: S::Single<Option<(AccountId, ToStatechain)>>,
+		pub current_request: S::TempSingle<Option<(T::AccountId, ToStatechain<T>)>>,
 	}
-	impl AbstractState for State<!> {
-		type State<S: Storage> = State<S>;
-	}
-
-	pub struct Server<S: Storage> {
-		block_height: S::Single<BlockHeight>,
-	}
-	impl AbstractState for Server<!> {
-		type State<S: Storage> = Server<S>;
+	impl<T: StatechainTypes> AbstractState for State<T, !> {
+		type State<S: Storage> = State<T, S>;
 	}
 
-	pub struct Client<S: Storage> {
+	pub struct Server<T: StatechainTypes, S: Storage> {
+		block_height: S::Single<T::BlockNumber>,
+	}
+	impl<T: StatechainTypes> AbstractState for Server<T, !> {
+		type State<S: Storage> = Server<T, S>;
+	}
+
+	pub struct Client<T: StatechainTypes, S: Storage> {
 		version: S::Single<Version>,
-		block_height: S::Single<BlockHeight>,
+		block_height: S::Single<T::BlockNumber>,
 		keyset: S::Single<Keyset>,
 		old_keyset: S::Single<Keyset>,
 	}
-	impl AbstractState for Client<!> {
-		type State<S: Storage> = Client<S>;
+	impl<T: StatechainTypes> AbstractState for Client<T, !> {
+		type State<S: Storage> = Client<T, S>;
 	}
 
 	// ------------------------------------- //
 	// implementing the protocol traits
 	// ------------------------------------- //
 
-	impl Wire for ToStatechain {
-		type Message = ToStatechain;
+	impl<T: StatechainTypes> Wire for ToStatechainWire<T> {
+		type Message = ToStatechain<T>;
 		type SendError = ();
 		type RecvError = ();
-		type State = State<!>;
-		type WireIdentity = AccountId;
+		type State = State<T, !>;
+		type WireIdentity = T::AccountId;
 
 		fn process<S: Storage>(
 			wire_identity: &Self::WireIdentity,
@@ -116,7 +156,7 @@ pub mod statechain_signer_protocol_v1 {
 			state: &mut AbstractStateWith<Self::State, S>,
 		) -> Result<(), Self::RecvError> {
 			if state.current_request.get().is_none() {
-				state.current_request.set(&Some((*wire_identity, message)));
+				state.current_request.set(&Some((wire_identity.clone(), message)));
 				Ok(())
 			} else {
 				Err(())
@@ -124,11 +164,11 @@ pub mod statechain_signer_protocol_v1 {
 		}
 	}
 
-	impl Wire for ToSigner {
-		type Message = ToSigner;
+	impl<T: StatechainTypes> Wire for ToSignerWire<T> {
+		type Message = ToSigner<T>;
 		type SendError = ();
 		type RecvError = ();
-		type State = State<!>;
+		type State = State<T, !>;
 		type WireIdentity = ();
 
 		fn process<S: Storage>(
@@ -140,8 +180,8 @@ pub mod statechain_signer_protocol_v1 {
 				ToSigner::RequestAccepted { validator_id, request_accepted } => {
 					// update request state
 					if let Some((requester_id, request)) = state.current_request.get() {
-						if validator_id == *requester_id {
-							if request_accepted_matches(request, &request_accepted).is_ok() {
+						if validator_id == requester_id {
+							if request_accepted_matches(&request, &request_accepted).is_ok() {
 								state.current_request.set(&None);
 							}
 						}
@@ -169,13 +209,13 @@ pub mod statechain_signer_protocol_v1 {
 		}
 	}
 
-	impl Protocol for StatechainSignerProtocolV1 {
-		type SharedState = State<!>;
-		type ToServer = ToStatechain;
-		type ToClient = ToSigner;
+	impl<T: StatechainTypes> Protocol for StatechainSignerProtocolV1<T> {
+		type SharedState = State<T, !>;
+		type ToServer = ToStatechainWire<T>;
+		type ToClient = ToSignerWire<T>;
 
-		type ServerState = Server<!>;
-		type ClientState = Client<!>;
+		type ServerState = Server<T, !>;
+		type ClientState = Client<T, !>;
 
 		fn server<S: Storage>(
 			shared: &AbstractStateWith<Self::SharedState, S>,
@@ -186,8 +226,8 @@ pub mod statechain_signer_protocol_v1 {
 				.current_request
 				.get()
 				.as_ref()
-				.map(|(validator_id, message)| -> ToSigner {
-					let validator_id = *validator_id;
+				.map(|(validator_id, message)| -> ToSigner<T> {
+					let validator_id = validator_id.clone();
 					match message {
 						UpdateSignerPublicKeys(keyset_update_envelope) => {
 							// verify envelope
@@ -210,7 +250,7 @@ pub mod statechain_signer_protocol_v1 {
 						HeartBeat() => ToSigner::RequestAccepted {
 							validator_id,
 							request_accepted: RequestAccepted::HeartBeat {
-								block_height: *private.block_height.get(),
+								block_height: private.block_height.get(),
 							},
 						},
 						SetVersion(version) => ToSigner::RequestAccepted {
@@ -232,26 +272,29 @@ pub mod statechain_signer_protocol_v1 {
 			}
 
 			// ----- check version -----
-			if client.version.get() != shared.version.get(identity) {
-				return Some(ToStatechain::SetVersion(*client.version.get()))
+			if Some(client.version.get()) != shared.version.get(identity) {
+				return Some(ToStatechain::SetVersion(client.version.get()))
 			}
 
 			// ----- check keyset -----
-			if client.keyset.get() != shared.keys.get(identity) {
+			if Some(client.keyset.get()) != shared.keys.get(identity) {
 				return Some(ToStatechain::UpdateSignerPublicKeys(todo!()))
 			}
 
 			// ----- check heartbeat -----
-			const HEARTBEAT_SAFETY_MARGIN: BlockHeight = 10;
+			/*
+			const HEARTBEAT_SAFETY_MARGIN: T::BlockNumber = 10;
 			if shared
 				.heartbeat
 				.get(identity)
-				.saturating_add(*shared.heartbeat_block_interval.get())
+				.unwrap_or(0)
+				.saturating_add(shared.heartbeat_block_interval.get())
 				.saturating_add(HEARTBEAT_SAFETY_MARGIN) >
-				*client.block_height.get()
+				client.block_height.get()
 			{
 				return Some(ToStatechain::HeartBeat())
 			}
+			 */
 
 			None
 		}
@@ -272,17 +315,21 @@ pub mod statechain_signer_protocol_v1 {
 		auth_public_key: AuthPublicKey,
 	}
 
-	#[derive(Clone, Debug, PartialEq, Encode, Decode, DecodeWithMemTracking, TypeInfo)]
-	pub struct KeysetUpdateMessage {
-		validator_id: AccountId,
-		new_keyset: Keyset,
-		recent_block_height: BlockHeight,
+	derive_common_traits! {
+		#[scale_info(skip_type_params(T))]
+		pub struct KeysetUpdateMessage<T: StatechainTypes> {
+			validator_id: T::AccountId,
+			new_keyset: Keyset,
+			recent_block_height: T::BlockNumber,
+		}
 	}
 
-	#[derive(Clone, Debug, PartialEq, Encode, Decode, DecodeWithMemTracking, TypeInfo)]
-	pub struct KeysetUpdateEnvelope {
-		message: KeysetUpdateMessage,
-		current_signer_signature: Option<AuthSignature>,
-		new_signer_signature: AuthSignature,
+	derive_common_traits! {
+		#[scale_info(skip_type_params(T))]
+		pub struct KeysetUpdateEnvelope<T: StatechainTypes> {
+			message: KeysetUpdateMessage<T>,
+			current_signer_signature: Option<AuthSignature>,
+			new_signer_signature: AuthSignature,
+		}
 	}
 }

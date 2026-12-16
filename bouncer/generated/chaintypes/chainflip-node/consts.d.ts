@@ -183,6 +183,11 @@ export interface ChainConsts extends GenericChainConsts {
    **/
   validator: {
     /**
+     * The number of blocks for the time frame we would test liveliness within
+     **/
+    signerHeartbeatBlockInterval: number;
+
+    /**
      * Generic pallet constant
      **/
     [name: string]: any;
