@@ -117,7 +117,7 @@ impl Protocol for EngineSignerProtocolV1 {
 }
 
 pub mod engine_signer_protocol_v1 {
-	use std::collections::{BTreeMap, BTreeSet};
+	use std::collections::BTreeSet;
 
 	use cf_chains::{
 		btc::BitcoinCrypto, dot::PolkadotCrypto, evm::EvmCrypto, sol::SolanaCrypto, ChainCrypto,

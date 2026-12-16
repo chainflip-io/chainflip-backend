@@ -51,8 +51,7 @@ use crate::{
 	btc::rpc::BtcRpcApi,
 	dot::retry_rpc::DotRetrySigningRpcApi,
 	engine_signer_connection::engine_signer_protocol_v1::{
-		self, CeremonyStatusNotification, CeremonyStatusNotificationFor,
-		IntoCeremonyStatusNotification,
+		self, CeremonyStatusNotificationFor, IntoCeremonyStatusNotification,
 	},
 	evm::retry_rpc::EvmRetrySigningRpcApi,
 	sol::retry_rpc::SolRetryRpcApi,

@@ -1,11 +1,10 @@
-use std::{io, net::SocketAddr, time::Duration};
+use std::{io, time::Duration};
 
 use socket2::{SockRef, TcpKeepalive};
 use tokio::{
 	io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt},
 	net::TcpStream,
 	sync::mpsc,
-	time::{sleep, timeout},
 };
 
 use crate::engine_signer_connection::engine_signer_protocol_v1::ByteWireError;

@@ -183,20 +183,15 @@ impl_pallet_safe_mode!(PalletSafeMode; authority_rotation_enabled, start_bidding
 #[frame_support::pallet]
 pub mod pallet {
 	use super::*;
-	use cf_core_definitions::{
-		protocol::{server_process_message, Protocol, Wire},
-		wire_types, SingleValue,
-	};
+	use cf_core_definitions::{protocol::server_process_message, SingleValue};
 	use cf_core_statechain_signer_protocol::statechain_signer_protocol_v1::{
-		self, StatechainSignerProtocolV1, StatechainTypes, ToSigner, ToStatechain,
+		self, StatechainSignerProtocolV1, StatechainTypes,
 	};
-	use cf_primitives::frame_storage::{
-		ConstReference, FrameStorage, StorageMapFunctions, StorageReference,
-	};
+	use cf_primitives::frame_storage::{ConstReference, FrameStorage, StorageReference};
 	use cf_traits::{
 		AccountRoleRegistry, GetMinimumFunding, KeyRotationStatusOuter, RotationBroadcastsPending,
 	};
-	use frame_support::sp_runtime::{app_crypto::RuntimePublic, AccountId32};
+	use frame_support::sp_runtime::app_crypto::RuntimePublic;
 	use pallet_session::WeightInfo as SessionWeightInfo;
 
 	#[pallet::pallet]

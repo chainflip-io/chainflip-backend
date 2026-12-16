@@ -1,13 +1,13 @@
-use std::{future::Future, net::SocketAddr};
+use std::net::SocketAddr;
 
 use cf_utilities::task_scope::Scope;
 use chainflip_engine::engine_signer_connection::{
 	self, engine_signer_protocol_v1, lift_port, Port,
 };
 use engine_p2p::fair_channel::FairReceiver;
-use futures_util::{select, SinkExt, StreamExt};
+use futures_util::{SinkExt, StreamExt};
 use multisig::p2p::OutgoingMultisigStageMessages;
-use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
+use tokio::sync::mpsc::UnboundedSender;
 
 use crate::{settings::Settings, AccountId};
 

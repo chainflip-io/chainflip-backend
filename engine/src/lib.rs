@@ -46,18 +46,14 @@ use crate::{
 	evm::cached_rpc::EvmCachingClient, signer_communicator::start_signer_communicator,
 	tron::cached_rpc::TronCachingClient,
 };
-use ::multisig::{
-	bitcoin::BtcSigning, ed25519::SolSigning, eth::EthSigning, polkadot::PolkadotSigning,
-};
 use cf_primitives::CfeCompatibility;
 use engine_sc_client::{
-	chain_api::ChainApi, extrinsic_api::signed::SignedExtrinsicApi, storage_api::StorageApi,
-	CreateStateChainClientError, STATE_CHAIN_CONNECTION,
+	chain_api::ChainApi, storage_api::StorageApi, CreateStateChainClientError,
+	STATE_CHAIN_CONNECTION,
 };
 
 use self::{
 	btc::retry_rpc::BtcRetryRpcClient,
-	db::{KeyStore, PersistentKeyDB},
 	dot::{cached_rpc::DotCachingClient, retry_rpc::DotRetryRpcClient, PolkadotHash},
 	evm::{retry_rpc::EvmRetryRpcClient, rpc::EvmRpcSigningClient},
 	settings::{CommandLineOptions, Settings, DEFAULT_SETTINGS_DIR},

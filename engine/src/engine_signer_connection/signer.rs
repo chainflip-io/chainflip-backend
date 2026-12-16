@@ -28,11 +28,9 @@
 
 #![forbid(unsafe_code)]
 
-use std::{io, net::SocketAddr, time::Duration};
+use std::{io, net::SocketAddr};
 
-use socket2::{SockRef, TcpKeepalive};
 use tokio::{
-	io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt},
 	net::TcpStream,
 	sync::mpsc,
 	time::{sleep, timeout},
