@@ -1,21 +1,21 @@
-use cf_core_definitions::{LikeBTreeMap, LikeConstSingle, SingleValue, Storage};
+use cf_core_definitions::{IsMutableMap, IsReadableValue, SingleValue, Storage};
 use codec::FullCodec;
 use frame_support::StorageMap;
 
 pub struct FrameStorage;
 
 impl Storage for FrameStorage {
-	type Single<A> = !;
+	type MutableValue<A> = !;
 
-	type ConstSingle<A> = ConstValueFunctions<A>;
+	type ReadableValue<A> = ConstValueFunctions<A>;
 
-	type Vec<A> = !;
+	type MutableVec<A> = !;
 
-	type BTreeMap<A: Clone, B> = StorageMapFunctions<A, B>;
+	type MutableMap<A: Clone, B> = StorageMapFunctions<A, B>;
 
-	type TempSingle<A> = SingleValue<A>;
+	type MutableTempValue<A> = SingleValue<A>;
 
-	type TempVec<A> = !;
+	type MutableTempVec<A> = !;
 }
 
 // ------------- const references ----------------
@@ -35,7 +35,7 @@ pub struct ConstValueFunctions<A> {
 	fn_get: fn() -> A,
 }
 
-impl<A> LikeConstSingle<A> for ConstValueFunctions<A> {
+impl<A> IsReadableValue<A> for ConstValueFunctions<A> {
 	fn get(&self) -> A {
 		(self.fn_get)()
 	}
@@ -60,7 +60,7 @@ pub struct StorageMapFunctions<A, B> {
 	fn_get: fn(A) -> Option<B>,
 }
 
-impl<A: Clone, B> LikeBTreeMap<A, B> for StorageMapFunctions<A, B> {
+impl<A: Clone, B> IsMutableMap<A, B> for StorageMapFunctions<A, B> {
 	fn get(&self, key: &A) -> Option<B> {
 		(self.fn_get)(key.clone())
 	}

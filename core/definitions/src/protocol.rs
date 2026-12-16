@@ -1,4 +1,4 @@
-use crate::{AbstractState, AbstractStateWith, LikeVec, Storage};
+use crate::{IsMutableVec, StateStoredIn, Storage, StoredState};
 
 pub trait Wire: 'static {
 	type Message: 'static + Send;
@@ -7,11 +7,11 @@ pub trait Wire: 'static {
 	type WireIdentity: 'static + Send;
 
 	// state management
-	type State: AbstractState;
+	type State: StoredState;
 	fn process<S: Storage>(
 		identity: &Self::WireIdentity,
 		message: Self::Message,
-		state: &mut AbstractStateWith<Self::State, S>,
+		state: &mut StateStoredIn<Self::State, S>,
 	) -> Result<(), Self::RecvError>;
 }
 
@@ -28,21 +28,21 @@ pub trait WireCodec<Coded: Wire, Plain: Wire> {
 }
 
 pub trait Protocol {
-	type SharedState: AbstractState;
-	type ServerState: AbstractState;
-	type ClientState: AbstractState;
+	type SharedState: StoredState;
+	type ServerState: StoredState;
+	type ClientState: StoredState;
 	type ToServer: Wire<State = Self::SharedState>;
 	type ToClient: Wire<State = Self::SharedState>;
 
 	fn server<S: Storage>(
-		shared: &AbstractStateWith<Self::SharedState, S>,
-		server: &AbstractStateWith<Self::ServerState, S>,
+		shared: &StateStoredIn<Self::SharedState, S>,
+		server: &StateStoredIn<Self::ServerState, S>,
 	) -> Option<WireDataOf<Self::ToClient>>;
 
 	fn client<S: Storage>(
 		identity: &WireIdentityOf<Self::ToServer>,
-		shared: &AbstractStateWith<Self::SharedState, S>,
-		client: &AbstractStateWith<Self::ClientState, S>,
+		shared: &StateStoredIn<Self::SharedState, S>,
+		client: &StateStoredIn<Self::ClientState, S>,
 	) -> Option<WireDataOf<Self::ToServer>>;
 }
 
@@ -50,9 +50,9 @@ pub fn server_process_message<P: Protocol, S: Storage>(
 	in_identity: &WireIdentityOf<P::ToServer>,
 	out_identity: &WireIdentityOf<P::ToClient>,
 	message: WireDataOf<P::ToServer>,
-	shared: &mut AbstractStateWith<P::SharedState, S>,
-	server: &AbstractStateWith<P::ServerState, S>,
-) -> Result<S::TempVec<WireDataOf<P::ToClient>>, ()>
+	shared: &mut StateStoredIn<P::SharedState, S>,
+	server: &StateStoredIn<P::ServerState, S>,
+) -> Result<S::MutableTempVec<WireDataOf<P::ToClient>>, ()>
 where
 	WireDataOf<P::ToClient>: Clone,
 {
@@ -60,7 +60,7 @@ where
 	<P::ToServer as Wire>::process(in_identity, message, shared).map_err(|_| ())?;
 
 	// collect messages to client
-	let mut messages_to_client = S::TempVec::new();
+	let mut messages_to_client = S::MutableTempVec::new();
 
 	// produce and send messages as long as possible
 	while let Some(message) = P::server(shared, server) {

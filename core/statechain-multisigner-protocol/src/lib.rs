@@ -12,7 +12,7 @@ pub mod statechain_multisigner_protocol_v1 {
 	use crate::Version;
 	use cf_core_definitions::{
 		protocol::{Protocol, Wire, WireDataOf, WireIdentityOf},
-		AbstractState, AbstractStateWith, LikeBTreeMap, LikeSingle, Storage,
+		IsMutableMap, IsMutableValue, StateStoredIn, Storage, StoredState,
 	};
 	use codec::{Decode, DecodeWithMemTracking, Encode};
 	use scale_info::TypeInfo;
@@ -108,34 +108,34 @@ pub mod statechain_multisigner_protocol_v1 {
 
 	pub struct State<T: StatechainTypes, S: Storage> {
 		// persistent state
-		pub heartbeat: S::BTreeMap<T::AccountId, T::BlockNumber>,
-		pub version: S::BTreeMap<T::AccountId, Version>,
-		pub keys: S::BTreeMap<T::AccountId, Keyset>,
+		pub heartbeat: S::MutableMap<T::AccountId, T::BlockNumber>,
+		pub version: S::MutableMap<T::AccountId, Version>,
+		pub keys: S::MutableMap<T::AccountId, Keyset>,
 
 		// configuration
-		pub heartbeat_block_interval: S::ConstSingle<T::BlockNumber>,
+		pub heartbeat_block_interval: S::ReadableValue<T::BlockNumber>,
 
 		// request
-		pub current_request: S::TempSingle<Option<(T::AccountId, ToStatechain<T>)>>,
+		pub current_request: S::MutableTempValue<Option<(T::AccountId, ToStatechain<T>)>>,
 	}
-	impl<T: StatechainTypes> AbstractState for State<T, !> {
+	impl<T: StatechainTypes> StoredState for State<T, !> {
 		type State<S: Storage> = State<T, S>;
 	}
 
 	pub struct Server<T: StatechainTypes, S: Storage> {
-		block_height: S::Single<T::BlockNumber>,
+		block_height: S::MutableValue<T::BlockNumber>,
 	}
-	impl<T: StatechainTypes> AbstractState for Server<T, !> {
+	impl<T: StatechainTypes> StoredState for Server<T, !> {
 		type State<S: Storage> = Server<T, S>;
 	}
 
 	pub struct Client<T: StatechainTypes, S: Storage> {
-		version: S::Single<Version>,
-		block_height: S::Single<T::BlockNumber>,
-		keyset: S::Single<Keyset>,
-		old_keyset: S::Single<Keyset>,
+		version: S::MutableValue<Version>,
+		block_height: S::MutableValue<T::BlockNumber>,
+		keyset: S::MutableValue<Keyset>,
+		old_keyset: S::MutableValue<Keyset>,
 	}
-	impl<T: StatechainTypes> AbstractState for Client<T, !> {
+	impl<T: StatechainTypes> StoredState for Client<T, !> {
 		type State<S: Storage> = Client<T, S>;
 	}
 
@@ -153,7 +153,7 @@ pub mod statechain_multisigner_protocol_v1 {
 		fn process<S: Storage>(
 			wire_identity: &Self::WireIdentity,
 			message: Self::Message,
-			state: &mut AbstractStateWith<Self::State, S>,
+			state: &mut StateStoredIn<Self::State, S>,
 		) -> Result<(), Self::RecvError> {
 			if state.current_request.get().is_none() {
 				state.current_request.set(&Some((wire_identity.clone(), message)));
@@ -174,7 +174,7 @@ pub mod statechain_multisigner_protocol_v1 {
 		fn process<S: Storage>(
 			_wire_identity: &Self::WireIdentity,
 			message: Self::Message,
-			state: &mut AbstractStateWith<Self::State, S>,
+			state: &mut StateStoredIn<Self::State, S>,
 		) -> Result<(), Self::RecvError> {
 			match message {
 				ToMultisigner::RequestAccepted { validator_id, request_accepted } => {
@@ -218,8 +218,8 @@ pub mod statechain_multisigner_protocol_v1 {
 		type ClientState = Client<T, !>;
 
 		fn server<S: Storage>(
-			shared: &AbstractStateWith<Self::SharedState, S>,
-			private: &AbstractStateWith<Self::ServerState, S>,
+			shared: &StateStoredIn<Self::SharedState, S>,
+			private: &StateStoredIn<Self::ServerState, S>,
 		) -> Option<WireDataOf<Self::ToClient>> {
 			use ToStatechain::*;
 			shared.current_request.get().as_ref().map(
@@ -261,8 +261,8 @@ pub mod statechain_multisigner_protocol_v1 {
 
 		fn client<S: Storage>(
 			identity: &WireIdentityOf<Self::ToServer>,
-			shared: &AbstractStateWith<Self::SharedState, S>,
-			client: &AbstractStateWith<Self::ClientState, S>,
+			shared: &StateStoredIn<Self::SharedState, S>,
+			client: &StateStoredIn<Self::ClientState, S>,
 		) -> Option<cf_core_definitions::protocol::WireDataOf<Self::ToServer>> {
 			// ----- we only continue if there is no pending message -----
 			if shared.current_request.get().is_some() {

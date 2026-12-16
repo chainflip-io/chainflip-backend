@@ -1,52 +1,71 @@
 pub trait Storage: Sized {
-	type Single<A>: LikeSingle<A>;
-	type Vec<A>;
-	type BTreeMap<A: Clone, B>: LikeBTreeMap<A, B>;
+	type MutableValue<A>: IsMutableValue<A>;
+	type MutableVec<A>: IsMutableVec<A>;
+	type MutableMap<A: Clone, B>: IsMutableMap<A, B>;
 
-	type ConstSingle<A>: LikeConstSingle<A>;
+	type ReadableValue<A>: IsReadableValue<A>;
 
-	type TempSingle<A>: LikeSingle<A> = Self::Single<A>;
-	type TempVec<A>: LikeVec<A>;
+	type MutableTempValue<A>: IsMutableValue<A> = Self::MutableValue<A>;
+	type MutableTempVec<A>: IsMutableVec<A> = Self::MutableVec<A>;
 }
 
-pub trait LikeConstSingle<A> {
+pub trait StoredState {
+	type State<S: Storage>;
+}
+pub type StateStoredIn<A: StoredState, S: Storage> = A::State<S>;
+
+impl StoredState for () {
+	type State<S: Storage> = ();
+}
+
+// /////////////////////////////////////////
+//         invidividual traits            //
+// /////////////////////////////////////////
+
+pub trait IsReadableValue<A> {
 	fn get(&self) -> A;
 }
-impl<A> LikeConstSingle<A> for ! {
-	fn get(&self) -> A {
-		todo!()
-	}
-}
 
-pub trait LikeSingle<A> {
+// /////////////////////////////////////////
+//            mutable types               //
+// /////////////////////////////////////////
+
+pub trait IsMutableValue<A> {
 	fn get(&self) -> A;
 	fn set(&self, val: &A);
 }
-impl<A> LikeSingle<A> for ! {
-	fn get(&self) -> A {
-		todo!()
-	}
 
-	fn set(&self, val: &A) {
-		todo!()
-	}
-}
-pub struct SingleValue<A>(pub A);
-impl<A> LikeSingle<A> for SingleValue<A> {
-	fn get(&self) -> A {
-		todo!()
-	}
-
-	fn set(&self, val: &A) {
-		todo!()
-	}
-}
-
-pub trait LikeBTreeMap<A, B> {
+pub trait IsMutableMap<A, B> {
 	fn get(&self, key: &A) -> Option<B>;
 	fn insert(&mut self, key: &A, value: &B);
 }
-impl<A, B> LikeBTreeMap<A, B> for ! {
+
+pub trait IsMutableVec<A> {
+	fn new() -> Self;
+	fn push(&mut self, val: A);
+}
+
+// /////////////////////////////////////////
+//           instances for !              //
+// /////////////////////////////////////////
+
+impl<A> IsReadableValue<A> for ! {
+	fn get(&self) -> A {
+		todo!()
+	}
+}
+
+impl<A> IsMutableValue<A> for ! {
+	fn get(&self) -> A {
+		todo!()
+	}
+
+	fn set(&self, val: &A) {
+		todo!()
+	}
+}
+
+impl<A, B> IsMutableMap<A, B> for ! {
 	fn insert(&mut self, key: &A, value: &B) {
 		todo!()
 	}
@@ -56,11 +75,7 @@ impl<A, B> LikeBTreeMap<A, B> for ! {
 	}
 }
 
-pub trait LikeVec<A> {
-	fn new() -> Self;
-	fn push(&mut self, val: A);
-}
-impl<A> LikeVec<A> for ! {
+impl<A> IsMutableVec<A> for ! {
 	fn new() -> Self {
 		todo!()
 	}
@@ -70,23 +85,29 @@ impl<A> LikeVec<A> for ! {
 	}
 }
 
-impl AbstractState for () {
-	type State<S: Storage> = ();
-}
-
-pub trait AbstractState {
-	type State<S: Storage>;
-}
-pub type AbstractStateWith<A: AbstractState, S: Storage> = A::State<S>;
-
 impl Storage for ! {
-	type Single<A> = !;
-	type Vec<A> = !;
-	type BTreeMap<A: Clone, B> = !;
+	type MutableValue<A> = !;
+	type MutableVec<A> = !;
+	type MutableMap<A: Clone, B> = !;
 
-	type TempSingle<A> = Self::Single<A>;
+	type MutableTempValue<A> = Self::MutableValue<A>;
 
-	type TempVec<A> = !;
+	type MutableTempVec<A> = !;
 
-	type ConstSingle<A> = !;
+	type ReadableValue<A> = !;
+}
+
+// /////////////////////////////////////////
+//     rust value backed instances        //
+// /////////////////////////////////////////
+
+pub struct SingleValue<A>(pub A);
+impl<A> IsMutableValue<A> for SingleValue<A> {
+	fn get(&self) -> A {
+		todo!()
+	}
+
+	fn set(&self, val: &A) {
+		todo!()
+	}
 }
