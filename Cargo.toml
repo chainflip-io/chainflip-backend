@@ -14,7 +14,7 @@ members = [
 	"api/lib",
 	"core/definitions",
 	"core/engine-signer-protocol",
-	"core/statechain-signer-protocol",
+	"core/statechain-multisigner-protocol",
 	"engine",
 	"engine-proc-macros",
 	"engine-runner-bin",
@@ -323,7 +323,7 @@ state-chain-runtime = { path = "state-chain/runtime", default-features = false }
 # Chainflip Core
 cf-core-definitions = { path = "core/definitions" }
 engine-signer-protocol = { path = "core/engine-signer-protocol" }
-cf-core-statechain-signer-protocol = { path = "core/statechain-signer-protocol" }
+cf-core-statechain-multisigner-protocol = { path = "core/statechain-multisigner-protocol" }
 
 # Chainflip Engine + Api
 cf-engine-dylib = { path = "engine-dylib" }

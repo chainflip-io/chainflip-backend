@@ -1609,7 +1609,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "cf-core-statechain-signer-protocol"
+name = "cf-core-statechain-multisigner-protocol"
 version = "2.3.8"
 dependencies = [
  "cf-core-definitions",
@@ -9104,7 +9104,7 @@ name = "pallet-cf-multisigner-interface"
 version = "0.1.0"
 dependencies = [
  "cf-core-definitions",
- "cf-core-statechain-signer-protocol",
+ "cf-core-statechain-multisigner-protocol",
  "cf-primitives",
  "cf-test-utilities",
  "cf-traits",

@@ -23,7 +23,7 @@ mod mock;
 mod tests;
 
 use cf_core_definitions::{protocol::server_process_message, SingleValue};
-use cf_core_statechain_signer_protocol::statechain_multisigner_protocol_v1::{
+use cf_core_statechain_multisigner_protocol::statechain_multisigner_protocol_v1::{
 	self, StatechainMultisignerProtocolV1, StatechainTypes,
 };
 use cf_primitives::frame_storage::{ConstReference, FrameStorage, StorageReference};
