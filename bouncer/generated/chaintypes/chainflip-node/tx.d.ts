@@ -1466,6 +1466,8 @@ export interface ChainTx<
     >;
 
     /**
+     * Removed: validators register by accepting an operator's claim. Kept so that upgraded
+     * engines can still decode blocks from the previous runtime, which may contain this call.
      *
      **/
     registerAsValidator: GenericTxCall<
@@ -1481,6 +1483,9 @@ export interface ChainTx<
     >;
 
     /**
+     * Executed by a validator to deregister itself, withdrawing from the auction if it is
+     * bidding. Refused while the validator holds keys or is bonded, or while a rotation is in
+     * progress.
      *
      **/
     deregisterAsValidator: GenericTxCall<
@@ -1555,9 +1560,12 @@ export interface ChainTx<
     >;
 
     /**
-     * Executed by a operator to claim a validator. By calling this, the operator
-     * signals his wish to manage the validator in his delegated staking pool. The validator
-     * has to actively accept this invitation by calling the `accept_operator` extrinsic.
+     * Executed by an operator to claim an unregistered account as a validator. The account
+     * has to accept by calling `accept_operator`, which registers it as a validator managed by
+     * this operator.
+     *
+     * This is the only way to register a validator, so every validator is managed by an
+     * operator.
      *
      * @param {AccountId32Like} validatorId
      **/
@@ -1594,7 +1602,9 @@ export interface ChainTx<
 
     /**
      * Executed by an operator or a validator to remove the validator from the operator's
-     * delegation association.
+     * delegation association. Every validator must be managed by an operator, so this also
+     * deregisters the validator, withdrawing it from the auction if it is bidding. Refused
+     * while the validator holds keys or is bonded, or while a rotation is in progress.
      *
      * @param {AccountId32Like} validator
      **/
@@ -1679,7 +1689,9 @@ export interface ChainTx<
     >;
 
     /**
-     * Executed by an account to register as an operator.
+     * Removed: only governance can register operators, via `register_operator`. Kept so that
+     * upgraded engines can still decode blocks from the previous runtime, which may contain
+     * this call.
      *
      * @param {PalletCfValidatorDelegationOperatorSettings} settings
      * @param {BytesLike} vanityName
@@ -1704,7 +1716,41 @@ export interface ChainTx<
     >;
 
     /**
+     * Registers an account as an operator. Operators vouch for the validators they onboard, so
+     * only governance can create them.
+     *
+     * @param {AccountId32Like} accountId
+     * @param {PalletCfValidatorDelegationOperatorSettings} settings
+     * @param {BytesLike} vanityName
+     **/
+    registerOperator: GenericTxCall<
+      (
+        accountId: AccountId32Like,
+        settings: PalletCfValidatorDelegationOperatorSettings,
+        vanityName: BytesLike,
+      ) => ChainSubmittableExtrinsic<
+        {
+          pallet: 'Validator';
+          palletCall: {
+            name: 'RegisterOperator';
+            params: {
+              accountId: AccountId32Like;
+              settings: PalletCfValidatorDelegationOperatorSettings;
+              vanityName: BytesLike;
+            };
+          };
+        },
+        ChainKnownTypes
+      >
+    >;
+
+    /**
      * Executed by an operator to deregister as an operator.
+     *
+     * Every validator the operator manages is deregistered along with it: bidding validators
+     * are withdrawn from the auction and their peer mappings are revoked. All of the
+     * operator's delegators are undelegated. Refused while any managed validator holds keys,
+     * or while a rotation is in progress. Accounts keep their funds.
      *
      **/
     deregisterAsOperator: GenericTxCall<

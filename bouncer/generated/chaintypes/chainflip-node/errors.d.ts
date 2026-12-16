@@ -479,9 +479,9 @@ export interface ChainErrors extends GenericChainErrors {
     NotClaimedByOperator: GenericPalletError;
 
     /**
-     * The provided account id has not the role validator.
+     * The account already has a role, so it can't be claimed as a validator.
      **/
-    NotValidator: GenericPalletError;
+    AlreadyHasAnotherRole: GenericPalletError;
 
     /**
      * The account is not delegating.
@@ -573,6 +573,11 @@ export interface ChainErrors extends GenericChainErrors {
      * The operator's list of delegation exceptions is full.
      **/
     TooManyExceptions: GenericPalletError;
+
+    /**
+     * This call has been removed.
+     **/
+    CallRemoved: GenericPalletError;
 
     /**
      * Generic pallet error

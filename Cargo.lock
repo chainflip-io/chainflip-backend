@@ -2739,6 +2739,7 @@ dependencies = [
  "log",
  "pallet-cf-elections",
  "pallet-cf-swapping",
+ "pallet-cf-validator",
  "pallet-staking",
  "pallet-transaction-payment",
  "pallet-transaction-payment-rpc",

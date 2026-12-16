@@ -84,7 +84,10 @@ fn account_deletion_removes_relevant_storage_items() {
 			.fund_account(backup_node.clone(), min_funding);
 		testnet.move_forward_blocks(1);
 
-		network::Cli::register_as_validator(&backup_node);
+		network::Cli::register_as_validator(
+			&backup_node,
+			&network::register_operator_for(&backup_node),
+		);
 
 		network::setup_peer_mapping(&backup_node);
 		let (peer_id, _, _) = AccountPeerMapping::<Runtime>::get(&backup_node).unwrap();
@@ -191,7 +194,7 @@ fn lp_deregistration_keeps_refund_addresses_and_clears_pending_withdrawal_change
 }
 
 #[test]
-fn operator_deregistration_releases_validators_and_delegators() {
+fn operator_deregistration_deregisters_validators_and_releases_delegators() {
 	use pallet_cf_validator::{
 		DelegationAcceptance, DelegationAmount, DelegationChoice, ManagedValidators,
 		OperatorChoice, OperatorSettings, OperatorSettingsLookup,
@@ -201,50 +204,55 @@ fn operator_deregistration_releases_validators_and_delegators() {
 	const VALIDATOR: AccountId = AccountId::new([0x44; 32]);
 	const DELEGATOR: AccountId = AccountId::new([0x45; 32]);
 
-	genesis::with_test_defaults()
-		.with_additional_accounts(&[(VALIDATOR, AccountRole::Validator, 5 * FLIPPERINOS_PER_FLIP)])
-		.build()
-		.execute_with(|| {
-			network::new_account(&OPERATOR, AccountRole::Operator);
-			assert_ok!(Validator::update_operator_settings(
-				RuntimeOrigin::signed(OPERATOR),
-				OperatorSettings {
-					fee_bps: 2000,
-					delegation_acceptance: DelegationAcceptance::Allow
-				},
-			));
-			assert_ok!(Validator::claim_validator(RuntimeOrigin::signed(OPERATOR), VALIDATOR));
-			assert_ok!(Validator::accept_operator(RuntimeOrigin::signed(VALIDATOR), OPERATOR));
-			Funding::fund_account(
-				DELEGATOR,
-				MinimumFunding::<Runtime>::get(),
-				FundingSource::EthTransaction {
-					tx_hash: Default::default(),
-					funder: Default::default(),
-				},
-			);
-			assert_ok!(Validator::delegate(
-				RuntimeOrigin::signed(DELEGATOR),
-				OPERATOR,
-				DelegationAmount::Max
-			));
+	genesis::with_test_defaults().build().execute_with(|| {
+		network::new_account(&OPERATOR, AccountRole::Operator);
+		assert_ok!(Validator::update_operator_settings(
+			RuntimeOrigin::signed(OPERATOR),
+			OperatorSettings { fee_bps: 2000, delegation_acceptance: DelegationAcceptance::Allow },
+		));
+		Funding::fund_account(
+			VALIDATOR,
+			genesis::GENESIS_BALANCE,
+			FundingSource::EthTransaction {
+				tx_hash: Default::default(),
+				funder: Default::default(),
+			},
+		);
+		network::Cli::register_as_validator(&VALIDATOR, &OPERATOR);
+		Funding::fund_account(
+			DELEGATOR,
+			MinimumFunding::<Runtime>::get(),
+			FundingSource::EthTransaction {
+				tx_hash: Default::default(),
+				funder: Default::default(),
+			},
+		);
+		assert_ok!(Validator::delegate(
+			RuntimeOrigin::signed(DELEGATOR),
+			OPERATOR,
+			DelegationAmount::Max
+		));
 
-			assert_ok!(Validator::deregister_as_operator(RuntimeOrigin::signed(OPERATOR)));
+		assert_ok!(Validator::deregister_as_operator(RuntimeOrigin::signed(OPERATOR)));
 
-			assert_eq!(
-				pallet_cf_account_roles::AccountRoles::<Runtime>::get(&OPERATOR),
-				Some(AccountRole::Unregistered)
-			);
-			assert_eq!(OperatorChoice::<Runtime>::get(&VALIDATOR), None);
-			assert!(ManagedValidators::<Runtime>::get(&OPERATOR).is_empty());
-			assert!(OperatorSettingsLookup::<Runtime>::get(&OPERATOR).is_none());
-			assert!(DelegationChoice::<Runtime>::get(&DELEGATOR).is_none());
-			// Losing the operator doesn't deregister the delegator.
-			assert_eq!(
-				pallet_cf_account_roles::AccountRoles::<Runtime>::get(&DELEGATOR),
-				Some(AccountRole::LiquidityProvider)
-			);
-		});
+		assert_eq!(
+			pallet_cf_account_roles::AccountRoles::<Runtime>::get(&OPERATOR),
+			Some(AccountRole::Unregistered)
+		);
+		assert_eq!(
+			pallet_cf_account_roles::AccountRoles::<Runtime>::get(&VALIDATOR),
+			Some(AccountRole::Unregistered)
+		);
+		assert_eq!(OperatorChoice::<Runtime>::get(&VALIDATOR), None);
+		assert!(ManagedValidators::<Runtime>::get(&OPERATOR).is_empty());
+		assert!(OperatorSettingsLookup::<Runtime>::get(&OPERATOR).is_none());
+		assert!(DelegationChoice::<Runtime>::get(&DELEGATOR).is_none());
+		// Losing the operator doesn't deregister the delegator.
+		assert_eq!(
+			pallet_cf_account_roles::AccountRoles::<Runtime>::get(&DELEGATOR),
+			Some(AccountRole::LiquidityProvider)
+		);
+	});
 }
 
 #[test]
@@ -256,11 +264,17 @@ fn validator_deregistration_clears_peer_mapping_operator_and_max_bid() {
 
 	genesis::with_test_defaults().build().execute_with(|| {
 		network::new_account(&OPERATOR, AccountRole::Operator);
-		network::new_account(&VALIDATOR, AccountRole::Validator);
+		Funding::fund_account(
+			VALIDATOR,
+			genesis::GENESIS_BALANCE,
+			FundingSource::EthTransaction {
+				tx_hash: Default::default(),
+				funder: Default::default(),
+			},
+		);
+		network::Cli::register_as_validator(&VALIDATOR, &OPERATOR);
 		network::setup_peer_mapping(&VALIDATOR);
 		let (peer_id, _, _) = AccountPeerMapping::<Runtime>::get(&VALIDATOR).unwrap();
-		assert_ok!(Validator::claim_validator(RuntimeOrigin::signed(OPERATOR), VALIDATOR));
-		assert_ok!(Validator::accept_operator(RuntimeOrigin::signed(VALIDATOR), OPERATOR));
 		assert_ok!(Validator::set_validator_max_bid(
 			RuntimeOrigin::signed(VALIDATOR),
 			Some(u128::MAX),
