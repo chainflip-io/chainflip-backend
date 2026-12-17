@@ -22,7 +22,6 @@ use sp_runtime::DispatchError;
 #[cfg(feature = "try-runtime")]
 use sp_std::vec::Vec;
 
-pub mod incident_recovery;
 pub mod liveness_election_state;
 pub mod reap_old_accounts;
 pub mod solana_remove_unused_channels_state;
@@ -33,10 +32,6 @@ pub type Migration = (
 	// Can be removed once Solana address re-use is activated.
 	solana_remove_unused_channels_state::SolanaRemoveUnusedChannelsState,
 	liveness_election_state::LivenessElectionStateMigration,
-	// Before the incident recovery, so its sweep picks up the restored LP withdrawals.
-	super::recovery::Migration,
-	// Berghain only, and only once: remove after the 2.3 release.
-	incident_recovery::IncidentRecovery,
 );
 
 pub struct NetworkSpecificHousekeeping;

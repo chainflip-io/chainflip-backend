@@ -435,7 +435,6 @@ pub type AllMigrations = (
 	PalletMigrations,
 	migrations::housekeeping::Migration,
 	MigrationsForV2_3,
-	migrations::fee_swap_cleanup::Migration,
 );
 
 /// All the pallet-specific migrations and migrations that depend on pallet migration order. Do not
