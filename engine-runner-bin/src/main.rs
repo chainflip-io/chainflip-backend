@@ -17,7 +17,7 @@
 use anyhow::bail;
 use engine_upgrade_utils::{CStrArray, NEW_VERSION};
 
-#[engine_proc_macros::link_engine_library_version("2.3.11")]
+#[engine_proc_macros::link_engine_library_version("2.3.12")]
 extern "C" {
 	fn cfe_entrypoint(
 		c_args: engine_upgrade_utils::CStrArray,

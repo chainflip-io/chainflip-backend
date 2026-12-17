@@ -2,6 +2,16 @@
 
 All notable changes included in each Chainflip release will be documented in this file.
 
+## [2.3.12] - 2026-12-17
+
+### Fixes
+
+- Recover rotations from key verification failures that blame nobody: retry the key verification, and restart from keygen when key handover fails with no offenders ([#7168](https://github.com/chainflip-io/chainflip-backend/issues/7168))
+
+### Chores
+
+- Remove the incident recovery accounting migrations, which ran in 2.3.11, so they can't run again
+
 ## [2.3.11] - 2026-12-16
 
 ### Features
