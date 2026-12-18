@@ -22,10 +22,10 @@ use super::*;
 /// exact literals (rather than derived from `Price`, which would round-trip through f64) so tests
 /// can express simulated prices relative to them. Kept honest by
 /// [`hard_coded_price_constants_mirror_production`].
-const FLIP_PRICE_CENTS: u128 = 40;
-const DOT_PRICE_CENTS: u128 = 100;
-const TRX_PRICE_CENTS: u128 = 30;
-const ETH_PRICE_CENTS: u128 = 250_000;
+const FLIP_PRICE_CENTS: u128 = 20;
+const DOT_PRICE_CENTS: u128 = 60;
+const TRX_PRICE_CENTS: u128 = 28;
+const ETH_PRICE_CENTS: u128 = 145_000;
 
 #[test]
 fn hard_coded_price_constants_mirror_production() {
@@ -532,7 +532,7 @@ fn test_calculate_input_for_desired_output_using_swap_simulation() {
 				false,
 				false
 			),
-			1_250_000_000_000_001 /* 1000 Usdc-fine of Flip at 2x $0.40, plus a small rounding
+			2_500_000_000_000_001 /* 1000 Usdc-fine of Flip at 2x $0.20, plus a small rounding
 			                       * error */
 		);
 
@@ -544,7 +544,7 @@ fn test_calculate_input_for_desired_output_using_swap_simulation() {
 				true,
 				false
 			),
-			1_262_626_262_500_001 // Same as above + 1% network fee
+			2_525_252_525_000_001 // Same as above + 1% network fee
 		);
 
 		assert_eq!(
@@ -555,8 +555,9 @@ fn test_calculate_input_for_desired_output_using_swap_simulation() {
 				false,
 				false
 			),
-			// 2 leg swap: 1000 Dot-fine at 3x $1, paid in Flip at 2x $0.40, plus a rounding error
-			375_000_000_004
+			// 2 leg swap: 1000 Dot-fine at 3x $0.60, paid in Flip at 2x $0.20, plus a rounding
+			// error
+			450_000_000_001
 		);
 
 		assert_eq!(
@@ -567,7 +568,7 @@ fn test_calculate_input_for_desired_output_using_swap_simulation() {
 				false,
 				false
 			),
-			1667 // 1000 Usdc-fine of Trx at 2x $0.30
+			1786 // 1000 Usdc-fine of Trx at 2x $0.28
 		);
 
 		assert_eq!(
@@ -578,7 +579,7 @@ fn test_calculate_input_for_desired_output_using_swap_simulation() {
 				true,
 				false
 			),
-			1683 // Same as above + 1% network fee
+			1804 // Same as above + 1% network fee
 		);
 
 		// Using a combination of swap simulation (flip) and hard coded price (Eth).
@@ -591,9 +592,9 @@ fn test_calculate_input_for_desired_output_using_swap_simulation() {
 				false,
 				false
 			),
-			// The hard-coded Eth price divided by the simulated Flip price (2x $0.40), plus a
+			// The hard-coded Eth price divided by the simulated Flip price (2x $0.20), plus a
 			// small rounding error
-			3125 * 10_u128.pow(18) + 1
+			3625 * 10_u128.pow(18) + 1
 		);
 	});
 }
@@ -615,7 +616,7 @@ fn test_calculate_input_for_desired_output_using_hard_coded_prices() {
 				false,
 				false
 			),
-			12_500 * 10u128.pow(18) + 1 // 2 ETH ~= 12500 FLIP plus small rounding error
+			14_500 * 10u128.pow(18) + 1 // 2 ETH ~= 14500 FLIP plus small rounding error
 		);
 
 		assert_eq!(
@@ -626,7 +627,7 @@ fn test_calculate_input_for_desired_output_using_hard_coded_prices() {
 				false,
 				false
 			),
-			3334 // 1000 USDC at hard-coded $0.30/TRX = 3333.33... TRX, ceiling to 3334
+			3572 // 1000 USDC at hard-coded $0.28/TRX = 3571.43... TRX, ceiling to 3572
 		);
 
 		// Also fallback to hard coded prices when oracle is unavailable (This should never
@@ -639,7 +640,7 @@ fn test_calculate_input_for_desired_output_using_hard_coded_prices() {
 				false,
 				false
 			),
-			6_250_000 // 2 ETH == 0.0625 BTC
+			6_444_445 // 2 ETH ($2,900) == 0.06444... BTC, ceiling
 		);
 
 		// Make sure the network fee is also taken into account when using hard coded prices
@@ -651,7 +652,7 @@ fn test_calculate_input_for_desired_output_using_hard_coded_prices() {
 				true, // With network fee
 				false
 			),
-			6_313_131 // Same as above + 1% network fee
+			6_509_540 // Same as above + 1% network fee
 		);
 	});
 }
@@ -701,7 +702,7 @@ mod price_estimate_circuit_breaker {
 		new_test_ext().execute_with(|| {
 			assert_eq!(
 				estimate_flip_price(FLIP_PRICE_CENTS / 2, Side::Sell),
-				Price::from_usd_cents(Asset::Flip, 20)
+				Price::from_usd_cents(Asset::Flip, (FLIP_PRICE_CENTS / 2) as u32)
 			);
 		});
 	}
@@ -711,7 +712,7 @@ mod price_estimate_circuit_breaker {
 		new_test_ext().execute_with(|| {
 			assert_eq!(
 				estimate_flip_price(FLIP_PRICE_CENTS * 2, Side::Sell),
-				Price::from_usd_cents(Asset::Flip, 80)
+				Price::from_usd_cents(Asset::Flip, (FLIP_PRICE_CENTS * 2) as u32)
 			);
 		});
 	}
@@ -785,7 +786,7 @@ fn test_calculate_input_for_desired_output_using_oracle_prices() {
 				false,
 				false
 			),
-			300_000_000_000 + 1_200_000_000 + 1 // 300 SOL + 40bps plus small rounding error
+			547_636_363_637 // ($30k + 40bps) / $55 = 547.63... SOL, ceiling
 		);
 
 		// Using both Swap Simulation (Flip) and an oracle price (Btc)
@@ -798,8 +799,8 @@ fn test_calculate_input_for_desired_output_using_oracle_prices() {
 				false,
 				false
 			),
-			// $30k of Btc at the simulated Flip price (2x $0.40), + 40bps + rounding error
-			(37_500 + 150) * 10u128.pow(Asset::Flip.decimals()) + 1
+			// $30k of Btc at the simulated Flip price (2x $0.20), + 40bps + rounding error
+			(75_000 + 300) * 10u128.pow(Asset::Flip.decimals()) + 1
 		);
 
 		// Check that the network fee is still applied when using the same asset as the input and
@@ -1320,12 +1321,12 @@ fn test_refund_fee_calculation() {
 		assert_eq!(take_refund_fee(u128::MAX, Asset::Usdc, false), (u128::MAX - 10, 10));
 
 		// Conversion needed. At 2x the hard-coded Flip price, the 10 Usdc-fine minimum is
-		// 1.25e13 Flip-fine.
+		// 2.5e13 Flip-fine.
 		MockSwappingApi::set_asset_price_usd_cents(Asset::Flip, FLIP_PRICE_CENTS * 2);
 		const ONE_FLIP: AssetAmount = 10u128.pow(18);
 		assert_eq!(
 			take_refund_fee(ONE_FLIP, Asset::Flip, false),
-			(ONE_FLIP - 12_500_000_000_001, 12_500_000_000_001)
+			(ONE_FLIP - 25_000_000_000_001, 25_000_000_000_001)
 		);
 		assert_eq!(take_refund_fee(0, Asset::Flip, false), (0, 0));
 		// Less than the fee, so the whole amount is taken.
@@ -1339,7 +1340,7 @@ fn test_refund_fee_calculation() {
 		assert_eq!(take_refund_fee(1000, Asset::Usdc, true), (970, 30));
 		assert_eq!(
 			take_refund_fee(ONE_FLIP, Asset::Flip, true),
-			(ONE_FLIP - 37_500_000_000_001, 37_500_000_000_001)
+			(ONE_FLIP - 75_000_000_000_001, 75_000_000_000_001)
 		);
 	});
 }
