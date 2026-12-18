@@ -1,3 +1,5 @@
+#![feature(never_type)]
+
 use std::{
 	net::Ipv4Addr,
 	path::PathBuf,
@@ -23,6 +25,7 @@ use crate::{
 	statechain_communicator::start_statechain_communicator,
 };
 
+mod auth_processor;
 mod engine_communicator;
 mod engine_connection;
 mod settings;
@@ -96,6 +99,8 @@ async fn run_main(settings: Settings) -> anyhow::Result<()> {
 				)
 				.await?;
 
+			// ------------ get version support and compare -----------------
+
 			let supported_protocol_versions =
 				statechain_communicator::supported_statechain_multisigner_protocol_versions(
 					state_chain_client.as_ref(),
@@ -106,6 +111,10 @@ async fn run_main(settings: Settings) -> anyhow::Result<()> {
 				?supported_protocol_versions,
 				"Statechain multisigner protocol versions"
 			);
+
+			// if we don't support the required versions, exit
+
+			// ----------- get version support and compare ------------------
 
 			/*
 			if let Some(health_check_settings) = &settings.health_check {

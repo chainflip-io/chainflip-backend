@@ -70,3 +70,15 @@ where
 
 	Ok(messages_to_client)
 }
+
+// pub fn client_process_message<P: Protocol, S: Storage>(
+// 	in_identity: &WireIdentityOf<P::ToServer>,
+// 	out_identity: &WireIdentityOf<P::ToClient>,
+// 	message: WireDataOf<P::ToServer>,
+// 	shared: &mut StateStoredIn<P::SharedState, S>,
+// 	server: &StateStoredIn<P::ServerState, S>,
+// ) -> Result<S::MutableTempVec<WireDataOf<P::ToClient>>, ()>
+// where
+// 	WireDataOf<P::ToClient>: Clone,
+// {
+// }

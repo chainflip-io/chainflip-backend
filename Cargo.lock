@@ -1622,6 +1622,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "cf-core-with-std"
+version = "2.3.8"
+dependencies = [
+ "cf-core-definitions",
+ "futures",
+]
+
+[[package]]
 name = "cf-engine-dylib"
 version = "2.3.8"
 dependencies = [

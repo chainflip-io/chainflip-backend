@@ -1,7 +1,12 @@
 #![no_std]
 #![feature(never_type)]
 
-use cf_core_definitions::SemVer;
+pub mod comm_key_store;
+pub mod supported_versions;
+
+use cf_core_definitions::{SemVer, Storage};
+
+// ------------- actual statechain-multisigner protocol ----------------
 
 // pub type AccountId32 = [u8; 32];
 pub type Timestamp = u64;
@@ -313,4 +318,6 @@ pub mod statechain_multisigner_protocol_v1 {
 		current_signer_signature: Option<AuthSignature>,
 		new_signer_signature: AuthSignature,
 	}
+
+	pub struct SupportedProtocolVersions {}
 }
