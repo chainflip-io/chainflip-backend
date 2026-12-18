@@ -128,6 +128,7 @@ mod tests {
 	use std::net::Ipv4Addr;
 
 	use super::*;
+	use cf_utilities::assert_ok;
 	use engine_sc_client::{
 		extrinsic_api::signed::{MockUntilFinalized, MockUntilInBlock},
 		mocks::MockStateChainClient,
@@ -204,15 +205,16 @@ mod tests {
 			});
 
 		// The IPv4 address is registered as IPv4-mapped IPv6.
-		ensure_peer_info_registered(
-			&key,
-			&Arc::new(state_chain_client),
-			IpAddr::V4(Ipv4Addr::new(1, 2, 3, 4)),
-			PORT,
-			registered(&key, ip(), PORT + 1),
-		)
-		.await
-		.unwrap();
+		assert_ok!(
+			ensure_peer_info_registered(
+				&key,
+				&Arc::new(state_chain_client),
+				IpAddr::V4(Ipv4Addr::new(1, 2, 3, 4)),
+				PORT,
+				registered(&key, ip(), PORT + 1),
+			)
+			.await
+		);
 	}
 
 	#[tokio::test]
@@ -220,14 +222,15 @@ mod tests {
 		let key = P2PKey::new(&[7; 32]);
 
 		// Any call to the client would fail the test: the mock has no expectations.
-		ensure_peer_info_registered(
-			&key,
-			&Arc::new(MockStateChainClient::new()),
-			IpAddr::V6(ip()),
-			PORT,
-			registered(&key, ip(), PORT),
-		)
-		.await
-		.unwrap();
+		assert_ok!(
+			ensure_peer_info_registered(
+				&key,
+				&Arc::new(MockStateChainClient::new()),
+				IpAddr::V6(ip()),
+				PORT,
+				registered(&key, ip(), PORT),
+			)
+			.await
+		);
 	}
 }
