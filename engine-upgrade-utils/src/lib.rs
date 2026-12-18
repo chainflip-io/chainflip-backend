@@ -28,7 +28,7 @@ pub mod build_helpers;
 // Should also check that the compatibility function below `args_compatible_with_old` is correct.
 // OLD_VERSION is the version the upgrade test upgrades from. The runner doesn't bundle its engine.
 pub const OLD_VERSION: &str = "2.3.6";
-pub const NEW_VERSION: &str = "2.3.11";
+pub const NEW_VERSION: &str = "2.3.12";
 
 pub const ENGINE_LIB_PREFIX: &str = "chainflip_engine_v";
 pub const ENGINE_ENTRYPOINT_PREFIX: &str = "cfe_entrypoint_v";
