@@ -1550,7 +1550,7 @@ dependencies = [
 [[package]]
 name = "binary-merkle-tree"
 version = "16.1.2"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "hash-db",
  "log",
@@ -2678,7 +2678,7 @@ dependencies = [
  "sha2 0.10.9",
  "sol-prim",
  "sp-core",
- "sp-crypto-hashing 0.1.0 (git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0)",
+ "sp-crypto-hashing 0.1.0 (git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1)",
  "sp-rpc",
  "sp-runtime",
  "sp-version",
@@ -3466,7 +3466,7 @@ dependencies = [
 [[package]]
 name = "cumulus-client-parachain-inherent"
 version = "0.30.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "async-trait",
  "cumulus-primitives-core",
@@ -3477,7 +3477,7 @@ dependencies = [
  "sc-client-api",
  "sc-consensus-babe",
  "sc-network-types",
- "sp-crypto-hashing 0.1.0 (git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0)",
+ "sp-crypto-hashing 0.1.0 (git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1)",
  "sp-inherents",
  "sp-runtime",
  "sp-state-machine",
@@ -3488,7 +3488,7 @@ dependencies = [
 [[package]]
 name = "cumulus-pallet-parachain-system"
 version = "0.32.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "array-bytes 6.2.3",
  "bytes",
@@ -3514,7 +3514,7 @@ dependencies = [
  "sp-api",
  "sp-consensus-babe",
  "sp-core",
- "sp-crypto-hashing 0.1.0 (git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0)",
+ "sp-crypto-hashing 0.1.0 (git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1)",
  "sp-externalities",
  "sp-inherents",
  "sp-io",
@@ -3531,7 +3531,7 @@ dependencies = [
 [[package]]
 name = "cumulus-pallet-parachain-system-proc-macro"
 version = "0.6.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
@@ -3542,7 +3542,7 @@ dependencies = [
 [[package]]
 name = "cumulus-primitives-core"
 version = "0.27.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "parity-scale-codec",
  "polkadot-core-primitives",
@@ -3559,7 +3559,7 @@ dependencies = [
 [[package]]
 name = "cumulus-primitives-parachain-inherent"
 version = "0.27.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "async-trait",
  "cumulus-primitives-core",
@@ -3573,7 +3573,7 @@ dependencies = [
 [[package]]
 name = "cumulus-primitives-proof-size-hostfunction"
 version = "0.21.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "sp-externalities",
  "sp-runtime-interface",
@@ -3583,7 +3583,7 @@ dependencies = [
 [[package]]
 name = "cumulus-relay-chain-interface"
 version = "0.36.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "async-trait",
  "cumulus-primitives-core",
@@ -3604,7 +3604,7 @@ dependencies = [
 [[package]]
 name = "cumulus-test-relay-sproof-builder"
 version = "0.28.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "cumulus-primitives-core",
  "parity-scale-codec",
@@ -3931,8 +3931,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e7c1832837b905bbfb5101e07cc24c8deddf52f93225eee6ead5f4d63d53ddcb"
 dependencies = [
  "const-oid 0.9.6",
- "der_derive",
- "flagset",
  "pem-rfc7468",
  "zeroize",
 ]
@@ -3963,17 +3961,6 @@ dependencies = [
  "num-bigint",
  "num-traits",
  "rusticata-macros",
-]
-
-[[package]]
-name = "der_derive"
-version = "0.7.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8034092389675178f570469e6c3b0465d3d30b4505c294a6550db47f3c17ad18"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 2.0.117",
 ]
 
 [[package]]
@@ -4120,21 +4107,6 @@ dependencies = [
  "block-buffer 0.12.1",
  "const-oid 0.10.2",
  "crypto-common 0.2.2",
-]
-
-[[package]]
-name = "dimpl"
-version = "0.7.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7fa936d6931067b24f3467ae6d1747a7985b5713aec477aacea2d1d8995234e8"
-dependencies = [
- "arrayvec 0.7.6",
- "log",
- "nom 8.0.0",
- "once_cell",
- "rand 0.9.4",
- "subtle 2.6.1",
- "time",
 ]
 
 [[package]]
@@ -4383,7 +4355,6 @@ dependencies = [
  "ff",
  "generic-array 0.14.7",
  "group",
- "pem-rfc7468",
  "pkcs8",
  "rand_core 0.6.4",
  "sec1",
@@ -4502,7 +4473,7 @@ dependencies = [
  "sc-transaction-pool-api",
  "serde_json",
  "sp-core",
- "sp-crypto-hashing 0.1.0 (git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0)",
+ "sp-crypto-hashing 0.1.0 (git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1)",
  "sp-rpc",
  "sp-runtime",
  "sp-version",
@@ -4946,12 +4917,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1d674e81391d1e1ab681a28d99df07927c6d4aa5b027d7da16ba32d1d21ecd99"
 
 [[package]]
-name = "flagset"
-version = "0.4.7"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b7ac824320a75a52197e8f2d787f6a38b6718bb6897a35142d749af3c0e8f4fe"
-
-[[package]]
 name = "float-cmp"
 version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4996,7 +4961,7 @@ checksum = "00b0228411908ca8685dba7fc2cdd70ec9990a6e753e89b6ac91a84c40fbaf4b"
 [[package]]
 name = "fork-tree"
 version = "12.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "parity-scale-codec",
 ]
@@ -5023,7 +4988,7 @@ dependencies = [
 [[package]]
 name = "fp-coretime"
 version = "0.2.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "parity-scale-codec",
  "scale-info",
@@ -5040,7 +5005,7 @@ checksum = "28dd6caf6059519a65843af8fe2a3ae298b14b80179855aeb4adc2c1934ee619"
 [[package]]
 name = "frame-benchmarking"
 version = "50.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "anyhow",
  "frame-support",
@@ -5065,7 +5030,7 @@ dependencies = [
 [[package]]
 name = "frame-benchmarking-cli"
 version = "64.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "Inflector",
  "anyhow",
@@ -5109,7 +5074,7 @@ dependencies = [
  "sp-block-builder",
  "sp-blockchain",
  "sp-core",
- "sp-crypto-hashing 0.1.0 (git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0)",
+ "sp-crypto-hashing 0.1.0 (git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1)",
  "sp-database",
  "sp-externalities",
  "sp-genesis-builder",
@@ -5167,7 +5132,7 @@ dependencies = [
 [[package]]
 name = "frame-election-provider-solution-type"
 version = "13.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
@@ -5178,7 +5143,7 @@ dependencies = [
 [[package]]
 name = "frame-election-provider-support"
 version = "49.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "frame-election-provider-solution-type",
  "frame-support",
@@ -5195,7 +5160,7 @@ dependencies = [
 [[package]]
 name = "frame-executive"
 version = "49.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "aquamarine",
  "frame-support",
@@ -5225,7 +5190,7 @@ dependencies = [
 [[package]]
 name = "frame-metadata-hash-extension"
 version = "0.17.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "array-bytes 6.2.3",
  "const-hex",
@@ -5241,7 +5206,7 @@ dependencies = [
 [[package]]
 name = "frame-storage-access-test-runtime"
 version = "0.13.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "cumulus-pallet-parachain-system",
  "parity-scale-codec",
@@ -5255,7 +5220,7 @@ dependencies = [
 [[package]]
 name = "frame-support"
 version = "49.0.1"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "aquamarine",
  "array-bytes 6.2.3",
@@ -5297,7 +5262,7 @@ dependencies = [
 [[package]]
 name = "frame-support-procedural"
 version = "41.0.1"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "Inflector",
  "cfg-expr",
@@ -5310,14 +5275,14 @@ dependencies = [
  "proc-macro-warning",
  "proc-macro2",
  "quote",
- "sp-crypto-hashing 0.1.0 (git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0)",
+ "sp-crypto-hashing 0.1.0 (git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1)",
  "syn 2.0.117",
 ]
 
 [[package]]
 name = "frame-support-procedural-tools"
 version = "10.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "frame-support-procedural-tools-derive",
  "proc-macro-crate",
@@ -5329,7 +5294,7 @@ dependencies = [
 [[package]]
 name = "frame-support-procedural-tools-derive"
 version = "11.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -5339,7 +5304,7 @@ dependencies = [
 [[package]]
 name = "frame-system"
 version = "49.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "cfg-if",
  "docify",
@@ -5358,7 +5323,7 @@ dependencies = [
 [[package]]
 name = "frame-system-benchmarking"
 version = "50.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "frame-benchmarking",
  "frame-support",
@@ -5372,7 +5337,7 @@ dependencies = [
 [[package]]
 name = "frame-system-rpc-runtime-api"
 version = "44.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "docify",
  "parity-scale-codec",
@@ -5382,7 +5347,7 @@ dependencies = [
 [[package]]
 name = "frame-try-runtime"
 version = "0.55.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "frame-support",
  "parity-scale-codec",
@@ -6755,19 +6720,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "is"
-version = "0.11.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d08f9118d003d441f79c1070e84d0a2a89f35721ca8ae0cd5e1f9026dc4a2517"
-dependencies = [
- "crc",
- "serde",
- "str0m-proto",
- "subtle 2.6.1",
- "tracing",
-]
-
-[[package]]
 name = "is-terminal"
 version = "0.4.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7905,7 +7857,6 @@ dependencies = [
  "pin-project",
  "prost 0.13.5",
  "prost-build 0.14.4",
- "quinn-udp 0.6.3",
  "rand 0.8.5",
  "ring 0.17.14",
  "serde",
@@ -7914,7 +7865,6 @@ dependencies = [
  "smallvec",
  "snow",
  "socket2 0.5.10",
- "str0m",
  "thiserror 2.0.18",
  "tokio",
  "tokio-stream",
@@ -8890,15 +8840,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7c87def4c32ab89d880effc9e097653c8da5d6ef28e6b539d313baaacfbafcbe"
 
 [[package]]
-name = "openssl-src"
-version = "300.6.1+3.6.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "46eb8fb9fb3b61ce1c0f8a026c4c1a0714d3a9e138e7fbde78753ce2babc3846"
-dependencies = [
- "cc",
-]
-
-[[package]]
 name = "openssl-sys"
 version = "0.9.117"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8906,7 +8847,6 @@ checksum = "b47e7e6bb2c38cd930d25a23b40fa52e068c10e85f3e03a7f5ba5aaca5713695"
 dependencies = [
  "cc",
  "libc",
- "openssl-src",
  "pkg-config",
  "vcpkg",
 ]
@@ -9033,21 +8973,9 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b15813163c1d831bf4a13c3610c05c0d03b39feb07f7e09fa234dac9b15aaf39"
 
 [[package]]
-name = "p256"
-version = "0.13.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c9863ad85fa8f4460f9c48cb909d38a0d689dba1f6f6988a5e3e0d31071bcd4b"
-dependencies = [
- "ecdsa",
- "elliptic-curve",
- "primeorder",
- "sha2 0.10.9",
-]
-
-[[package]]
 name = "pallet-accumulate-and-forward"
 version = "0.5.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "frame-benchmarking",
  "frame-support",
@@ -9061,7 +8989,7 @@ dependencies = [
 [[package]]
 name = "pallet-asset-conversion"
 version = "33.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "frame-benchmarking",
  "frame-support",
@@ -9079,7 +9007,7 @@ dependencies = [
 [[package]]
 name = "pallet-aura"
 version = "49.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "frame-support",
  "frame-system",
@@ -9095,7 +9023,7 @@ dependencies = [
 [[package]]
 name = "pallet-authority-discovery"
 version = "50.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "frame-support",
  "frame-system",
@@ -9110,7 +9038,7 @@ dependencies = [
 [[package]]
 name = "pallet-authorship"
 version = "49.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "frame-support",
  "frame-system",
@@ -9123,7 +9051,7 @@ dependencies = [
 [[package]]
 name = "pallet-babe"
 version = "50.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "frame-benchmarking",
  "frame-support",
@@ -9146,7 +9074,7 @@ dependencies = [
 [[package]]
 name = "pallet-balances"
 version = "51.0.2"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "docify",
  "frame-benchmarking",
@@ -9162,7 +9090,7 @@ dependencies = [
 [[package]]
 name = "pallet-broker"
 version = "0.30.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "fp-coretime",
  "frame-benchmarking",
@@ -9732,7 +9660,7 @@ dependencies = [
 [[package]]
 name = "pallet-grandpa"
 version = "50.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "frame-benchmarking",
  "frame-support",
@@ -9754,7 +9682,7 @@ dependencies = [
 [[package]]
 name = "pallet-message-queue"
 version = "53.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "environmental",
  "frame-benchmarking",
@@ -9773,7 +9701,7 @@ dependencies = [
 [[package]]
 name = "pallet-mmr"
 version = "50.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "log",
  "parity-scale-codec",
@@ -9785,7 +9713,7 @@ dependencies = [
 [[package]]
 name = "pallet-session"
 version = "50.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "frame-support",
  "frame-system",
@@ -9807,7 +9735,7 @@ dependencies = [
 [[package]]
 name = "pallet-session-benchmarking"
 version = "50.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "frame-benchmarking",
  "frame-support",
@@ -9823,7 +9751,7 @@ dependencies = [
 [[package]]
 name = "pallet-staking"
 version = "50.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "frame-benchmarking",
  "frame-election-provider-support",
@@ -9845,7 +9773,7 @@ dependencies = [
 [[package]]
 name = "pallet-timestamp"
 version = "49.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "docify",
  "frame-benchmarking",
@@ -9863,7 +9791,7 @@ dependencies = [
 [[package]]
 name = "pallet-transaction-payment"
 version = "50.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "frame-benchmarking",
  "frame-support",
@@ -9879,7 +9807,7 @@ dependencies = [
 [[package]]
 name = "pallet-transaction-payment-rpc"
 version = "53.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "jsonrpsee",
  "pallet-transaction-payment-rpc-runtime-api",
@@ -9895,7 +9823,7 @@ dependencies = [
 [[package]]
 name = "pallet-transaction-payment-rpc-runtime-api"
 version = "50.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "pallet-transaction-payment",
  "parity-scale-codec",
@@ -10246,7 +10174,7 @@ dependencies = [
 [[package]]
 name = "polkadot-core-primitives"
 version = "25.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "parity-scale-codec",
  "scale-info",
@@ -10257,7 +10185,7 @@ dependencies = [
 [[package]]
 name = "polkadot-node-metrics"
 version = "34.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "bs58",
  "futures",
@@ -10274,7 +10202,7 @@ dependencies = [
 [[package]]
 name = "polkadot-node-network-protocol"
 version = "36.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "async-channel 1.9.0",
  "async-trait",
@@ -10299,7 +10227,7 @@ dependencies = [
 [[package]]
 name = "polkadot-node-primitives"
 version = "28.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "bitvec",
  "bounded-vec",
@@ -10324,7 +10252,7 @@ dependencies = [
 [[package]]
 name = "polkadot-node-subsystem-types"
 version = "36.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "async-trait",
  "derive_more 0.99.20",
@@ -10352,7 +10280,7 @@ dependencies = [
 [[package]]
 name = "polkadot-overseer"
 version = "36.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "async-trait",
  "futures",
@@ -10372,7 +10300,7 @@ dependencies = [
 [[package]]
 name = "polkadot-parachain-primitives"
 version = "24.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "array-bytes 6.2.3",
  "bounded-collections",
@@ -10389,7 +10317,7 @@ dependencies = [
 [[package]]
 name = "polkadot-primitives"
 version = "26.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "bitvec",
  "bounded-collections",
@@ -10418,7 +10346,7 @@ dependencies = [
 [[package]]
 name = "polkadot-runtime-metrics"
 version = "30.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "bs58",
  "frame-benchmarking",
@@ -10430,7 +10358,7 @@ dependencies = [
 [[package]]
 name = "polkadot-runtime-parachains"
 version = "30.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "bitflags 1.3.2",
  "bitvec",
@@ -10479,7 +10407,7 @@ dependencies = [
 [[package]]
 name = "polkadot-sdk-frame"
 version = "0.19.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "docify",
  "frame-benchmarking",
@@ -10499,7 +10427,7 @@ dependencies = [
  "sp-consensus-aura",
  "sp-consensus-grandpa",
  "sp-core",
- "sp-crypto-hashing 0.1.0 (git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0)",
+ "sp-crypto-hashing 0.1.0 (git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1)",
  "sp-genesis-builder",
  "sp-inherents",
  "sp-io",
@@ -10515,7 +10443,7 @@ dependencies = [
 [[package]]
 name = "polkadot-statement-table"
 version = "27.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "parity-scale-codec",
  "polkadot-primitives",
@@ -10746,15 +10674,6 @@ checksum = "479ca8adacdd7ce8f1fb39ce9ecccbfe93a3f1344b3d0d97f20bc0196208f62b"
 dependencies = [
  "proc-macro2",
  "syn 2.0.117",
-]
-
-[[package]]
-name = "primeorder"
-version = "0.13.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "353e1ca18966c16d9deb1c69278edbc5f194139612772bd9537af60ac231e1e6"
-dependencies = [
- "elliptic-curve",
 ]
 
 [[package]]
@@ -11200,7 +11119,7 @@ dependencies = [
  "futures-io",
  "pin-project-lite",
  "quinn-proto",
- "quinn-udp 0.5.16",
+ "quinn-udp",
  "rustc-hash 2.1.1",
  "rustls",
  "socket2 0.6.5",
@@ -11244,19 +11163,6 @@ dependencies = [
  "socket2 0.6.5",
  "tracing",
  "windows-sys 0.60.2",
-]
-
-[[package]]
-name = "quinn-udp"
-version = "0.6.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "47091c86514c2e11452cb228dee77037334b99d92a23e4c69aa5982261f39247"
-dependencies = [
- "cfg_aliases 0.2.1",
- "libc",
- "socket2 0.6.5",
- "tracing",
- "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -12029,7 +11935,7 @@ checksum = "3fc4972f129a0ea378b69fa7c186d63255606e362ad00795f00b869dea5265eb"
 [[package]]
 name = "sc-allocator"
 version = "23.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "log",
  "sp-core",
@@ -12040,7 +11946,7 @@ dependencies = [
 [[package]]
 name = "sc-authority-discovery"
 version = "0.61.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "async-trait",
  "futures",
@@ -12072,7 +11978,7 @@ dependencies = [
 [[package]]
 name = "sc-basic-authorship"
 version = "0.57.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "futures",
  "log",
@@ -12095,7 +12001,7 @@ dependencies = [
 [[package]]
 name = "sc-block-builder"
 version = "0.52.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "parity-scale-codec",
  "sp-api",
@@ -12110,7 +12016,7 @@ dependencies = [
 [[package]]
 name = "sc-chain-spec"
 version = "53.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "array-bytes 6.2.3",
  "docify",
@@ -12125,7 +12031,7 @@ dependencies = [
  "serde_json",
  "sp-blockchain",
  "sp-core",
- "sp-crypto-hashing 0.1.0 (git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0)",
+ "sp-crypto-hashing 0.1.0 (git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1)",
  "sp-genesis-builder",
  "sp-io",
  "sp-runtime",
@@ -12136,7 +12042,7 @@ dependencies = [
 [[package]]
 name = "sc-chain-spec-derive"
 version = "11.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
@@ -12147,7 +12053,7 @@ dependencies = [
 [[package]]
 name = "sc-cli"
 version = "0.63.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "array-bytes 6.2.3",
  "bip39",
@@ -12189,7 +12095,7 @@ dependencies = [
 [[package]]
 name = "sc-client-api"
 version = "48.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "fnv",
  "futures",
@@ -12215,7 +12121,7 @@ dependencies = [
 [[package]]
 name = "sc-client-db"
 version = "0.55.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "hash-db",
  "kvdb",
@@ -12243,7 +12149,7 @@ dependencies = [
 [[package]]
 name = "sc-consensus"
 version = "0.59.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "async-trait",
  "futures",
@@ -12266,7 +12172,7 @@ dependencies = [
 [[package]]
 name = "sc-consensus-aura"
 version = "0.60.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "async-trait",
  "fork-tree",
@@ -12297,7 +12203,7 @@ dependencies = [
 [[package]]
 name = "sc-consensus-babe"
 version = "0.60.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "async-trait",
  "fork-tree",
@@ -12322,7 +12228,7 @@ dependencies = [
  "sp-consensus-babe",
  "sp-consensus-slots",
  "sp-core",
- "sp-crypto-hashing 0.1.0 (git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0)",
+ "sp-crypto-hashing 0.1.0 (git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1)",
  "sp-inherents",
  "sp-keystore",
  "sp-runtime",
@@ -12334,7 +12240,7 @@ dependencies = [
 [[package]]
 name = "sc-consensus-epochs"
 version = "0.59.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "fork-tree",
  "parity-scale-codec",
@@ -12347,7 +12253,7 @@ dependencies = [
 [[package]]
 name = "sc-consensus-grandpa"
 version = "0.45.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "ahash 0.8.12",
  "array-bytes 6.2.3",
@@ -12382,7 +12288,7 @@ dependencies = [
  "sp-consensus",
  "sp-consensus-grandpa",
  "sp-core",
- "sp-crypto-hashing 0.1.0 (git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0)",
+ "sp-crypto-hashing 0.1.0 (git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1)",
  "sp-keystore",
  "sp-runtime",
  "substrate-prometheus-endpoint",
@@ -12392,7 +12298,7 @@ dependencies = [
 [[package]]
 name = "sc-consensus-grandpa-rpc"
 version = "0.46.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "finality-grandpa",
  "futures",
@@ -12412,7 +12318,7 @@ dependencies = [
 [[package]]
 name = "sc-consensus-slots"
 version = "0.59.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "async-trait",
  "futures",
@@ -12436,7 +12342,7 @@ dependencies = [
 [[package]]
 name = "sc-executor"
 version = "0.51.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "parity-scale-codec",
  "parking_lot 0.12.5",
@@ -12459,7 +12365,7 @@ dependencies = [
 [[package]]
 name = "sc-executor-common"
 version = "0.29.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "polkavm",
  "sc-allocator",
@@ -12472,7 +12378,7 @@ dependencies = [
 [[package]]
 name = "sc-executor-polkavm"
 version = "0.29.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "log",
  "polkavm",
@@ -12484,7 +12390,7 @@ dependencies = [
 [[package]]
 name = "sc-executor-wasmtime"
 version = "0.29.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "anyhow",
  "log",
@@ -12500,7 +12406,7 @@ dependencies = [
 [[package]]
 name = "sc-informant"
 version = "0.59.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "console",
  "futures",
@@ -12516,7 +12422,7 @@ dependencies = [
 [[package]]
 name = "sc-keystore"
 version = "43.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "array-bytes 6.2.3",
  "parking_lot 0.12.5",
@@ -12530,7 +12436,7 @@ dependencies = [
 [[package]]
 name = "sc-mixnet"
 version = "0.30.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "array-bytes 6.2.3",
  "arrayvec 0.7.6",
@@ -12558,7 +12464,7 @@ dependencies = [
 [[package]]
 name = "sc-network"
 version = "0.60.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "array-bytes 6.2.3",
  "async-channel 1.9.0",
@@ -12570,14 +12476,12 @@ dependencies = [
  "fnv",
  "futures",
  "futures-timer",
- "hmac 0.12.1",
  "ip_network",
  "libp2p",
  "linked_hash_set",
  "litep2p",
  "log",
  "mockall",
- "p256",
  "parity-scale-codec",
  "parking_lot 0.12.5",
  "partial_sort",
@@ -12604,14 +12508,13 @@ dependencies = [
  "unsigned-varint 0.7.2",
  "void",
  "wasm-timer",
- "x509-cert",
  "zeroize",
 ]
 
 [[package]]
 name = "sc-network-bitswap"
 version = "0.38.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "async-trait",
  "bytes",
@@ -12635,7 +12538,7 @@ dependencies = [
 [[package]]
 name = "sc-network-common"
 version = "0.56.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "bitflags 1.3.2",
  "parity-scale-codec",
@@ -12645,7 +12548,7 @@ dependencies = [
 [[package]]
 name = "sc-network-gossip"
 version = "0.60.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "ahash 0.8.12",
  "futures",
@@ -12664,7 +12567,7 @@ dependencies = [
 [[package]]
 name = "sc-network-light"
 version = "0.59.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "array-bytes 6.2.3",
  "async-channel 1.9.0",
@@ -12685,7 +12588,7 @@ dependencies = [
 [[package]]
 name = "sc-network-statement"
 version = "0.43.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "array-bytes 6.2.3",
  "async-channel 1.9.0",
@@ -12709,7 +12612,7 @@ dependencies = [
 [[package]]
 name = "sc-network-sync"
 version = "0.59.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "array-bytes 6.2.3",
  "async-channel 1.9.0",
@@ -12743,7 +12646,7 @@ dependencies = [
 [[package]]
 name = "sc-network-transactions"
 version = "0.59.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "array-bytes 6.2.3",
  "futures",
@@ -12762,7 +12665,7 @@ dependencies = [
 [[package]]
 name = "sc-network-types"
 version = "0.23.2"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "bs58",
  "bytes",
@@ -12783,7 +12686,7 @@ dependencies = [
 [[package]]
 name = "sc-offchain"
 version = "55.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "bytes",
  "fnv",
@@ -12817,7 +12720,7 @@ dependencies = [
 [[package]]
 name = "sc-proposer-metrics"
 version = "0.17.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "log",
  "substrate-prometheus-endpoint",
@@ -12826,7 +12729,7 @@ dependencies = [
 [[package]]
 name = "sc-rpc"
 version = "56.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "async-channel 1.9.0",
  "futures",
@@ -12860,7 +12763,7 @@ dependencies = [
 [[package]]
 name = "sc-rpc-api"
 version = "0.60.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "jsonrpsee",
  "parity-scale-codec",
@@ -12881,7 +12784,7 @@ dependencies = [
 [[package]]
 name = "sc-rpc-server"
 version = "33.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "dyn-clone",
  "forwarded-header-value",
@@ -12908,7 +12811,7 @@ dependencies = [
 [[package]]
 name = "sc-rpc-spec-v2"
 version = "0.61.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "array-bytes 6.2.3",
  "cid",
@@ -12946,13 +12849,13 @@ dependencies = [
 [[package]]
 name = "sc-runtime-utilities"
 version = "0.11.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "parity-scale-codec",
  "sc-executor",
  "sc-executor-common",
  "sp-core",
- "sp-crypto-hashing 0.1.0 (git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0)",
+ "sp-crypto-hashing 0.1.0 (git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1)",
  "sp-state-machine",
  "sp-wasm-interface",
  "thiserror 1.0.69",
@@ -12961,7 +12864,7 @@ dependencies = [
 [[package]]
 name = "sc-service"
 version = "0.62.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "async-trait",
  "directories",
@@ -13026,7 +12929,7 @@ dependencies = [
 [[package]]
 name = "sc-state-db"
 version = "0.30.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "log",
  "parity-scale-codec",
@@ -13037,7 +12940,7 @@ dependencies = [
 [[package]]
 name = "sc-statement-store"
 version = "32.0.1"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "async-channel 1.9.0",
  "futures",
@@ -13064,7 +12967,7 @@ dependencies = [
 [[package]]
 name = "sc-sysinfo"
 version = "51.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "derive_more 0.99.20",
  "futures",
@@ -13077,14 +12980,14 @@ dependencies = [
  "serde",
  "serde_json",
  "sp-core",
- "sp-crypto-hashing 0.1.0 (git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0)",
+ "sp-crypto-hashing 0.1.0 (git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1)",
  "sp-io",
 ]
 
 [[package]]
 name = "sc-telemetry"
 version = "34.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "chrono",
  "futures",
@@ -13103,7 +13006,7 @@ dependencies = [
 [[package]]
 name = "sc-tracing"
 version = "48.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "chrono",
  "console",
@@ -13131,7 +13034,7 @@ dependencies = [
 [[package]]
 name = "sc-tracing-proc-macro"
 version = "11.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
@@ -13142,7 +13045,7 @@ dependencies = [
 [[package]]
 name = "sc-transaction-pool"
 version = "48.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "async-trait",
  "futures",
@@ -13159,7 +13062,7 @@ dependencies = [
  "sp-api",
  "sp-blockchain",
  "sp-core",
- "sp-crypto-hashing 0.1.0 (git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0)",
+ "sp-crypto-hashing 0.1.0 (git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1)",
  "sp-runtime",
  "sp-tracing",
  "sp-transaction-pool",
@@ -13174,7 +13077,7 @@ dependencies = [
 [[package]]
 name = "sc-transaction-pool-api"
 version = "47.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "async-trait",
  "futures",
@@ -13192,7 +13095,7 @@ dependencies = [
 [[package]]
 name = "sc-utils"
 version = "24.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "async-channel 1.9.0",
  "futures",
@@ -13206,7 +13109,7 @@ dependencies = [
 [[package]]
 name = "sc-virtualization"
 version = "0.1.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "log",
  "polkavm",
@@ -13496,21 +13399,6 @@ dependencies = [
  "pbkdf2 0.12.2",
  "salsa20",
  "sha2 0.10.9",
-]
-
-[[package]]
-name = "sctp-proto"
-version = "0.10.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a22cbe1d867f74fc377b9e63ac74457ea7dcfda23a0deaba6af083ad7e060019"
-dependencies = [
- "bytes",
- "crc",
- "log",
- "rand 0.9.4",
- "rustc-hash 2.1.1",
- "slab",
- "thiserror 2.0.18",
 ]
 
 [[package]]
@@ -14377,7 +14265,7 @@ dependencies = [
 [[package]]
 name = "sp-api"
 version = "44.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "docify",
  "hash-db",
@@ -14399,7 +14287,7 @@ dependencies = [
 [[package]]
 name = "sp-api-proc-macro"
 version = "15.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "Inflector",
  "blake2 0.10.6",
@@ -14413,7 +14301,7 @@ dependencies = [
 [[package]]
 name = "sp-application-crypto"
 version = "49.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "parity-scale-codec",
  "scale-info",
@@ -14425,7 +14313,7 @@ dependencies = [
 [[package]]
 name = "sp-arithmetic"
 version = "29.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "docify",
  "integer-sqrt",
@@ -14439,7 +14327,7 @@ dependencies = [
 [[package]]
 name = "sp-authority-discovery"
 version = "44.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "parity-scale-codec",
  "scale-info",
@@ -14451,7 +14339,7 @@ dependencies = [
 [[package]]
 name = "sp-block-builder"
 version = "44.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "parity-scale-codec",
  "sp-api",
@@ -14462,7 +14350,7 @@ dependencies = [
 [[package]]
 name = "sp-blockchain"
 version = "47.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "futures",
  "parity-scale-codec",
@@ -14481,7 +14369,7 @@ dependencies = [
 [[package]]
 name = "sp-consensus"
 version = "0.50.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "async-trait",
  "futures",
@@ -14498,7 +14386,7 @@ dependencies = [
 [[package]]
 name = "sp-consensus-aura"
 version = "0.50.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "async-trait",
  "parity-scale-codec",
@@ -14514,7 +14402,7 @@ dependencies = [
 [[package]]
 name = "sp-consensus-babe"
 version = "0.50.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "async-trait",
  "parity-scale-codec",
@@ -14532,7 +14420,7 @@ dependencies = [
 [[package]]
 name = "sp-consensus-grandpa"
 version = "31.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "finality-grandpa",
  "log",
@@ -14549,7 +14437,7 @@ dependencies = [
 [[package]]
 name = "sp-consensus-slots"
 version = "0.50.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "parity-scale-codec",
  "scale-info",
@@ -14560,7 +14448,7 @@ dependencies = [
 [[package]]
 name = "sp-core"
 version = "28.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "ark-vrf",
  "array-bytes 6.2.3",
@@ -14591,7 +14479,7 @@ dependencies = [
  "secrecy 0.8.0",
  "serde",
  "sha2 0.10.9",
- "sp-crypto-hashing 0.1.0 (git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0)",
+ "sp-crypto-hashing 0.1.0 (git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1)",
  "sp-debug-derive",
  "sp-externalities",
  "sp-std",
@@ -14621,7 +14509,7 @@ dependencies = [
 [[package]]
 name = "sp-crypto-hashing"
 version = "0.1.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "blake2b_simd",
  "byteorder",
@@ -14634,17 +14522,17 @@ dependencies = [
 [[package]]
 name = "sp-crypto-hashing-proc-macro"
 version = "0.1.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "quote",
- "sp-crypto-hashing 0.1.0 (git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0)",
+ "sp-crypto-hashing 0.1.0 (git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1)",
  "syn 2.0.117",
 ]
 
 [[package]]
 name = "sp-database"
 version = "10.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "kvdb",
  "kvdb-rocksdb",
@@ -14654,7 +14542,7 @@ dependencies = [
 [[package]]
 name = "sp-debug-derive"
 version = "14.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "proc-macro-warning",
  "proc-macro2",
@@ -14665,7 +14553,7 @@ dependencies = [
 [[package]]
 name = "sp-externalities"
 version = "0.25.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "environmental",
  "parity-scale-codec",
@@ -14675,7 +14563,7 @@ dependencies = [
 [[package]]
 name = "sp-genesis-builder"
 version = "0.25.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "parity-scale-codec",
  "scale-info",
@@ -14687,7 +14575,7 @@ dependencies = [
 [[package]]
 name = "sp-inherents"
 version = "44.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "async-trait",
  "impl-trait-for-tuples",
@@ -14700,7 +14588,7 @@ dependencies = [
 [[package]]
 name = "sp-io"
 version = "49.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "bytes",
  "docify",
@@ -14712,7 +14600,7 @@ dependencies = [
  "rustversion",
  "secp256k1 0.28.2",
  "sp-core",
- "sp-crypto-hashing 0.1.0 (git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0)",
+ "sp-crypto-hashing 0.1.0 (git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1)",
  "sp-externalities",
  "sp-keystore",
  "sp-runtime-interface",
@@ -14726,7 +14614,7 @@ dependencies = [
 [[package]]
 name = "sp-keyring"
 version = "49.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "sp-core",
  "sp-runtime",
@@ -14736,7 +14624,7 @@ dependencies = [
 [[package]]
 name = "sp-keystore"
 version = "0.34.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "parity-scale-codec",
  "parking_lot 0.12.5",
@@ -14747,7 +14635,7 @@ dependencies = [
 [[package]]
 name = "sp-maybe-compressed-blob"
 version = "11.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "thiserror 1.0.69",
  "zstd 0.12.4",
@@ -14756,7 +14644,7 @@ dependencies = [
 [[package]]
 name = "sp-metadata-ir"
 version = "0.6.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "derive-where",
  "frame-metadata",
@@ -14767,7 +14655,7 @@ dependencies = [
 [[package]]
 name = "sp-mixnet"
 version = "0.22.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "parity-scale-codec",
  "scale-info",
@@ -14778,7 +14666,7 @@ dependencies = [
 [[package]]
 name = "sp-mmr-primitives"
 version = "44.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "log",
  "parity-scale-codec",
@@ -14795,7 +14683,7 @@ dependencies = [
 [[package]]
 name = "sp-npos-elections"
 version = "44.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "parity-scale-codec",
  "scale-info",
@@ -14808,7 +14696,7 @@ dependencies = [
 [[package]]
 name = "sp-offchain"
 version = "44.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "sp-api",
  "sp-core",
@@ -14818,7 +14706,7 @@ dependencies = [
 [[package]]
 name = "sp-panic-handler"
 version = "13.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "backtrace",
  "regex",
@@ -14827,7 +14715,7 @@ dependencies = [
 [[package]]
 name = "sp-rpc"
 version = "26.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "rustc-hash 1.1.0",
  "serde",
@@ -14837,7 +14725,7 @@ dependencies = [
 [[package]]
 name = "sp-runtime"
 version = "49.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "binary-merkle-tree",
  "bytes",
@@ -14868,7 +14756,7 @@ dependencies = [
 [[package]]
 name = "sp-runtime-interface"
 version = "37.0.1"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "bytes",
  "impl-trait-for-tuples",
@@ -14885,7 +14773,7 @@ dependencies = [
 [[package]]
 name = "sp-runtime-interface-proc-macro"
 version = "17.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "Inflector",
  "expander",
@@ -14898,7 +14786,7 @@ dependencies = [
 [[package]]
 name = "sp-session"
 version = "46.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "parity-scale-codec",
  "scale-info",
@@ -14912,7 +14800,7 @@ dependencies = [
 [[package]]
 name = "sp-staking"
 version = "46.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "impl-trait-for-tuples",
  "parity-scale-codec",
@@ -14925,7 +14813,7 @@ dependencies = [
 [[package]]
 name = "sp-state-machine"
 version = "0.54.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "hash-db",
  "log",
@@ -14945,7 +14833,7 @@ dependencies = [
 [[package]]
 name = "sp-statement-store"
 version = "29.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "aes-gcm",
  "curve25519-dalek",
@@ -14960,7 +14848,7 @@ dependencies = [
  "sp-api",
  "sp-application-crypto",
  "sp-core",
- "sp-crypto-hashing 0.1.0 (git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0)",
+ "sp-crypto-hashing 0.1.0 (git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1)",
  "sp-externalities",
  "sp-runtime",
  "sp-runtime-interface",
@@ -14971,12 +14859,12 @@ dependencies = [
 [[package]]
 name = "sp-std"
 version = "14.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 
 [[package]]
 name = "sp-storage"
 version = "19.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "impl-serde",
  "parity-scale-codec",
@@ -14988,7 +14876,7 @@ dependencies = [
 [[package]]
 name = "sp-timestamp"
 version = "44.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "async-trait",
  "parity-scale-codec",
@@ -15000,7 +14888,7 @@ dependencies = [
 [[package]]
 name = "sp-tracing"
 version = "16.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "parity-scale-codec",
  "regex",
@@ -15012,7 +14900,7 @@ dependencies = [
 [[package]]
 name = "sp-transaction-pool"
 version = "44.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "sp-api",
  "sp-runtime",
@@ -15021,14 +14909,14 @@ dependencies = [
 [[package]]
 name = "sp-transaction-storage-proof"
 version = "44.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "async-trait",
  "parity-scale-codec",
  "scale-info",
  "sp-api",
  "sp-core",
- "sp-crypto-hashing 0.1.0 (git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0)",
+ "sp-crypto-hashing 0.1.0 (git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1)",
  "sp-inherents",
  "sp-runtime",
  "sp-trie",
@@ -15037,7 +14925,7 @@ dependencies = [
 [[package]]
 name = "sp-trie"
 version = "47.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "ahash 0.8.12",
  "foldhash 0.1.5",
@@ -15062,7 +14950,7 @@ dependencies = [
 [[package]]
 name = "sp-version"
 version = "47.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "impl-serde",
  "parity-scale-codec",
@@ -15080,7 +14968,7 @@ dependencies = [
 [[package]]
 name = "sp-version-proc-macro"
 version = "13.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "parity-scale-codec",
  "proc-macro-warning",
@@ -15092,7 +14980,7 @@ dependencies = [
 [[package]]
 name = "sp-virtualization"
 version = "1.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "log",
  "num_enum",
@@ -15106,7 +14994,7 @@ dependencies = [
 [[package]]
 name = "sp-wasm-interface"
 version = "20.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "anyhow",
  "impl-trait-for-tuples",
@@ -15118,7 +15006,7 @@ dependencies = [
 [[package]]
 name = "sp-weights"
 version = "37.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "bounded-collections",
  "parity-scale-codec",
@@ -15184,7 +15072,7 @@ checksum = "6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596"
 [[package]]
 name = "staging-xcm"
 version = "25.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "array-bytes 6.2.3",
  "bounded-collections",
@@ -15205,7 +15093,7 @@ dependencies = [
 [[package]]
 name = "staging-xcm-builder"
 version = "31.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "environmental",
  "frame-support",
@@ -15230,7 +15118,7 @@ dependencies = [
 [[package]]
 name = "staging-xcm-executor"
 version = "29.0.1"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "environmental",
  "frame-benchmarking",
@@ -15367,55 +15255,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "str0m"
-version = "0.23.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8522aa06c731cfdc1488e32de7fcebcfc8d9d86d49a6ecc95a64779fe7b545f2"
-dependencies = [
- "arrayvec 0.7.6",
- "base64ct",
- "combine",
- "dimpl",
- "fastrand",
- "is",
- "sctp-proto",
- "serde",
- "str0m-openssl",
- "str0m-proto",
- "subtle 2.6.1",
- "time",
- "tracing",
-]
-
-[[package]]
-name = "str0m-openssl"
-version = "0.6.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ae33ce33dcd4dd2d9b6c01e7e425b604be9b811f69511b4387e76d5a36fe606b"
-dependencies = [
- "libc",
- "openssl",
- "openssl-sys",
- "str0m-proto",
- "tracing",
-]
-
-[[package]]
-name = "str0m-proto"
-version = "0.7.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e8f3d99f2cf6c76a502e45feb896ea71e54787ede8744bcdb215acfbfcb905dd"
-dependencies = [
- "base64ct",
- "dimpl",
- "fastrand",
- "openssl",
- "serde",
- "subtle 2.6.1",
- "time",
-]
-
-[[package]]
 name = "strsim"
 version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -15465,7 +15304,7 @@ dependencies = [
 [[package]]
 name = "substrate-bip39"
 version = "0.4.7"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "hmac 0.12.1",
  "pbkdf2 0.12.2",
@@ -15477,12 +15316,12 @@ dependencies = [
 [[package]]
 name = "substrate-build-script-utils"
 version = "11.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 
 [[package]]
 name = "substrate-frame-rpc-system"
 version = "55.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "docify",
  "frame-system-rpc-runtime-api",
@@ -15502,7 +15341,7 @@ dependencies = [
 [[package]]
 name = "substrate-prometheus-endpoint"
 version = "0.17.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "http-body-util",
  "hyper 1.8.1",
@@ -15516,7 +15355,7 @@ dependencies = [
 [[package]]
 name = "substrate-wasm-builder"
 version = "35.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "array-bytes 6.2.3",
  "build-helper",
@@ -16236,27 +16075,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1f3ccbac311fea05f86f61904b462b55fb3df8837a366dfc601a0161d0532f20"
 
 [[package]]
-name = "tls_codec"
-version = "0.4.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0de2e01245e2bb89d6f05801c564fa27624dbd7b1846859876c7dad82e90bf6b"
-dependencies = [
- "tls_codec_derive",
- "zeroize",
-]
-
-[[package]]
-name = "tls_codec_derive"
-version = "0.4.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2d2e76690929402faae40aebdda620a2c0e25dd6d3b9afe48867dfd95991f4bd"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 2.0.117",
-]
-
-[[package]]
 name = "tokio"
 version = "1.51.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -16601,7 +16419,7 @@ dependencies = [
 [[package]]
 name = "tracing-gum"
 version = "27.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "coarsetime",
  "polkadot-primitives",
@@ -16612,7 +16430,7 @@ dependencies = [
 [[package]]
 name = "tracing-gum-proc-macro"
 version = "5.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "expander",
  "proc-macro-crate",
@@ -18335,18 +18153,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "x509-cert"
-version = "0.2.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1301e935010a701ae5f8655edc0ad17c44bad3ac5ce8c39185f75453b720ae94"
-dependencies = [
- "const-oid 0.9.6",
- "der",
- "spki",
- "tls_codec",
-]
-
-[[package]]
 name = "x509-parser"
 version = "0.16.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -18383,7 +18189,7 @@ dependencies = [
 [[package]]
 name = "xcm-procedural"
 version = "7.0.0"
-source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.0#dfeea126d0ae81ce8925cd184606c486217c5974"
+source = "git+https://github.com/chainflip-io/polkadot-sdk.git?tag=chainflip-substrate-stable2609-2.4.1#9394eaee79b9b2f7be514de129a24154a1acfc09"
 dependencies = [
  "Inflector",
  "proc-macro2",
