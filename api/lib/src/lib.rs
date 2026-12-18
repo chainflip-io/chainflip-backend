@@ -24,7 +24,7 @@ use cf_chains::{
 	TransactionInId,
 };
 pub use cf_primitives::{AccountRole, Affiliates, Asset, BasisPoints, ChannelId, SemVer};
-use cf_primitives::{DcaParameters, ForeignChain};
+use cf_primitives::{DcaParameters, FlipBalance, ForeignChain};
 use cf_rpc_apis::grandpa::GrandpaExtApiClient;
 use cf_rpc_types::{RebalanceOutcome, RedemptionAmount, RedemptionOutcome, RefundParametersRpc};
 use codec::{Decode, Encode};
@@ -158,6 +158,16 @@ impl StateChainApi {
 		scope: &Scope<'_, anyhow::Error>,
 		state_chain_settings: settings::StateChain,
 	) -> Result<Self, anyhow::Error> {
+		Self::connect_with_tip(scope, state_chain_settings, 0).await
+	}
+
+	/// Every extrinsic submitted through this connection carries `tip`, which is charged on top of
+	/// the fee and raises the extrinsic's priority in the transaction pool.
+	pub async fn connect_with_tip(
+		scope: &Scope<'_, anyhow::Error>,
+		state_chain_settings: settings::StateChain,
+		tip: FlipBalance,
+	) -> Result<Self, anyhow::Error> {
 		let (.., state_chain_client) = StateChainClient::connect_with_account(
 			scope,
 			&state_chain_settings.ws_endpoint,
@@ -166,6 +176,7 @@ impl StateChainApi {
 			false,
 			false,
 			None,
+			tip,
 		)
 		.await?;
 
