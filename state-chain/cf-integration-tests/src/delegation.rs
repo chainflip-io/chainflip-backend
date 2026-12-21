@@ -725,6 +725,7 @@ fn validator_onboarding_and_exit_through_an_operator() {
 				RuntimeOrigin::signed(operator.clone()),
 				validator.clone()
 			));
+			frame_system::Pallet::<Runtime>::reset_events();
 			assert_ok!(Validator::accept_operator(
 				RuntimeOrigin::signed(validator.clone()),
 				operator.clone()
@@ -732,6 +733,35 @@ fn validator_onboarding_and_exit_through_an_operator() {
 			assert_eq!(
 				<AccountRoles as AccountRoleRegistry<Runtime>>::account_role(&validator),
 				AccountRole::Validator
+			);
+			// Indexers depend on this order.
+			assert_eq!(
+				frame_system::Pallet::<Runtime>::events()
+					.into_iter()
+					.filter_map(|record| match record.event {
+						e @ (RuntimeEvent::AccountRoles(
+							pallet_cf_account_roles::Event::AccountRoleRegistered { .. },
+						) |
+						RuntimeEvent::Validator(
+							pallet_cf_validator::Event::OperatorAcceptedByValidator { .. },
+						)) => Some(e),
+						_ => None,
+					})
+					.collect::<Vec<_>>(),
+				vec![
+					RuntimeEvent::AccountRoles(
+						pallet_cf_account_roles::Event::AccountRoleRegistered {
+							account_id: validator.clone(),
+							role: AccountRole::Validator,
+						}
+					),
+					RuntimeEvent::Validator(
+						pallet_cf_validator::Event::OperatorAcceptedByValidator {
+							validator: validator.clone(),
+							operator: operator.clone(),
+						}
+					),
+				]
 			);
 
 			// It sets up its session keys and peer id, starts bidding and wins a seat.
