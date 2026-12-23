@@ -82,6 +82,7 @@ pallet-cf-witnesser = { workspace = true, default-features = true }
 pallet-cf-cfe-interface = { workspace = true, default-features = true }
 state-chain-runtime = { workspace = true, default-features = true }
 cf-utilities = { workspace = true, default-features = true }
+cf-core-std-tokio-utils = { workspace = true }
 sol-prim = { workspace = true, features = ["pda", "str", "serde", "scale"] }
 
 # substrate deps
@@ -119,8 +120,6 @@ mockall = { workspace = true, optional = true }
 # New dependencies for the engine-signer-connection
 # ----------------------------------------- #
 
-# Already a dependency of tokio's `net` feature; `all` exposes TCP_USER_TIMEOUT.
-socket2 = { version = "0.6", features = ["all"] }
 tokio-util = { version = "0.7" }
 # tokio = { version = "1", features = ["rt", "net", "time", "sync", "macros", "io-util"] }
 

@@ -1,0 +1,26 @@
+[package]
+authors = ["Chainflip team <https://github.com/chainflip-io>"]
+edition = "2021"
+name = "cf-core-std-tokio-utils"
+version = "2.3.8"
+license = "Apache-2.0"
+
+[lints]
+workspace = true
+
+[dependencies]
+
+# std deps
+futures = { workspace = true }
+# Already a dependency of tokio's `net` feature; `all` exposes TCP_USER_TIMEOUT.
+socket2 = { version = "0.6", features = ["all"] }
+tokio = { workspace = true, features = ["io-util", "macros", "net", "sync", "time"] }
+tokio-stream = { workspace = true, features = ["sync"] }
+tokio-util = { version = "0.7" }
+
+# cf deps
+cf-core-definitions = { workspace = true }
+cf-core-std-protocols = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }

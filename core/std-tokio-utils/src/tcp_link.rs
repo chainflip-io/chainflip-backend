@@ -1,32 +1,68 @@
+//! Minimal point-to-point TCP link between two fixed peers, e.g. over an OS-managed WireGuard
+//! tunnel.
+//!
+//! Frames with plain `Vec<u8>` and tokio's read/write helpers, so peer-controlled bytes never
+//! pass through `bytes` or `tokio-util` codecs.
+//!
+//! The client connects out with [`client::run`], so it has no listening socket. The server
+//! listens with [`server::serve`]. Both sides share the framing, relay loop and socket
+//! configuration below.
+//!
+//! The link only frames bytes: it adds no cryptography and does no verification, so inbound
+//! frames are opaque, unverified bytes. Access control (WireGuard peer, firewall) and liveness
+//! (TCP keepalive, `TCP_USER_TIMEOUT`) are left to the kernel.
+//!
+//! Wire format, both directions: u32 big-endian length, then the body. Bodies are opaque to
+//! this module; any routing header is part of the body chosen by the caller.
+//!
+//! Delivery is best effort with no replay: frames still queued when a connection ends, or
+//! enqueued while disconnected, are dropped. Callers must tolerate lost messages.
+//!
+//! There are no application-level rate limits or read deadlines. Memory is bounded by the two
+//! channel capacities times the maximum frame size; reads wait on the inbound channel, which
+//! pushes back on the peer via TCP.
+//!
+//! The inbound channel carries `Result<Vec<u8>, E>` so that it can feed a port whose wire has
+//! an error type; the link itself only ever sends `Ok`.
+
+#![forbid(unsafe_code)]
+
+pub mod client;
+pub mod server;
+
 use std::{io, time::Duration};
 
+use cf_core_definitions::protocol2::{Interface, Role};
+use cf_core_std_protocols::{
+	byte_wire::{ByteInterface, ByteWire, ByteWireError},
+	port::AsyncPort,
+};
+use futures::{future, SinkExt, StreamExt};
 use socket2::{SockRef, TcpKeepalive};
 use tokio::{
 	io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt},
 	net::TcpStream,
 	sync::mpsc,
 };
+use tokio_stream::wrappers::ReceiverStream;
+use tokio_util::sync::PollSender;
 
-use crate::engine_signer_connection::engine_signer_protocol_v1::ByteWireError;
-
-/// Maximum body length in either direction: the engine's current 2 MiB ZMQ message limit, plus
-/// room for a 32-byte routing header.
+/// Maximum body length in either direction: 2 MiB of payload plus room for a 32-byte routing
+/// header.
 pub const MAX_FRAME_BYTES: usize = 2 * 1024 * 1024 + 32;
 
-// Illustrative values; choose them alongside ceremony stage deadlines.
+// Illustrative values; choose them alongside the deadlines of the protocol running on top.
 pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 pub const RECONNECT_DELAY: Duration = Duration::from_secs(1);
 pub const KEEPALIVE_IDLE: Duration = Duration::from_secs(10);
 pub const KEEPALIVE_INTERVAL: Duration = Duration::from_secs(5);
 pub const USER_TIMEOUT: Duration = Duration::from_secs(30);
 
-pub type CodedReceiveError = ByteWireError;
-
 /// Applies the shared socket options, then relays until either direction ends.
-pub async fn relay_tcp(
+pub async fn relay_tcp<E>(
 	stream: TcpStream,
 	outbound: &mut mpsc::Receiver<Vec<u8>>,
-	inbound: &mpsc::Sender<Result<Vec<u8>, CodedReceiveError>>,
+	inbound: &mpsc::Sender<Result<Vec<u8>, E>>,
 ) -> io::Result<()> {
 	stream.set_nodelay(true)?;
 	let socket = SockRef::from(&stream);
@@ -42,10 +78,10 @@ pub async fn relay_tcp(
 }
 
 /// Returns when either direction ends; dropping the stream closes the connection.
-async fn relay(
+async fn relay<E>(
 	stream: impl AsyncRead + AsyncWrite,
 	outbound: &mut mpsc::Receiver<Vec<u8>>,
-	inbound: &mpsc::Sender<Result<Vec<u8>, CodedReceiveError>>,
+	inbound: &mpsc::Sender<Result<Vec<u8>, E>>,
 ) -> io::Result<()> {
 	let (mut reader, mut writer) = tokio::io::split(stream);
 
@@ -104,4 +140,34 @@ pub fn oversized() -> io::Error {
 
 pub fn drain(outbound: &mut mpsc::Receiver<Vec<u8>>) {
 	while outbound.try_recv().is_ok() {}
+}
+
+/// The link's ends of an inbound and an outbound channel, each with capacity `limit`, and an
+/// [`AsyncPort`] over the opposite ends.
+fn byte_port<R: Role>(
+	limit: usize,
+) -> (
+	mpsc::Sender<Result<Vec<u8>, ByteWireError>>,
+	mpsc::Receiver<Vec<u8>>,
+	AsyncPort<R, ByteInterface>,
+)
+where
+	ByteInterface: Interface<R, Incoming = ByteWire, Outgoing = ByteWire>,
+{
+	let (inbound_sender, inbound_receiver) = mpsc::channel(limit);
+	let (outbound_sender, outbound_receiver) = mpsc::channel(limit);
+
+	let port = AsyncPort {
+		incoming: Box::pin(
+			ReceiverStream::new(inbound_receiver)
+				.map(|frame: Result<Vec<u8>, ByteWireError>| frame.map(|data| ByteWire { data })),
+		),
+		outgoing: Box::pin(
+			PollSender::new(outbound_sender)
+				.sink_map_err(|_| ByteWireError::Closed)
+				.with(|wire: ByteWire| future::ready(Ok::<_, ByteWireError>(wire.data))),
+		),
+	};
+
+	(inbound_sender, outbound_receiver, port)
 }

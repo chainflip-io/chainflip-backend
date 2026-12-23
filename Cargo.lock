@@ -1636,6 +1636,16 @@ dependencies = [
  "parity-scale-codec",
  "scale-info",
  "serde",
+]
+
+[[package]]
+name = "cf-core-std-tokio-utils"
+version = "2.3.8"
+dependencies = [
+ "cf-core-definitions",
+ "cf-core-std-protocols",
+ "futures",
+ "socket2 0.6.5",
  "tokio",
  "tokio-stream",
  "tokio-util",
@@ -2129,6 +2139,7 @@ dependencies = [
  "bs58",
  "cf-amm",
  "cf-chains",
+ "cf-core-std-tokio-utils",
  "cf-node-client",
  "cf-primitives",
  "cf-traits",
@@ -2188,7 +2199,6 @@ dependencies = [
  "serde_json",
  "serde_path_to_error",
  "sha2 0.10.9",
- "socket2 0.6.5",
  "sol-prim",
  "sp-core",
  "sp-rpc",
@@ -2243,6 +2253,7 @@ dependencies = [
  "cf-core-definitions",
  "cf-core-statechain-protocols",
  "cf-core-std-protocols",
+ "cf-core-std-tokio-utils",
  "chainflip-engine",
  "engine-p2p",
  "engine-sc-client",

@@ -1,5 +1,6 @@
 use cf_core_definitions::protocol2::Client;
 use cf_core_std_protocols::{byte_wire::ByteInterface, port::*};
+use cf_core_std_tokio_utils::port::new_bounded_async_port;
 use cf_utilities::task_scope::Scope;
 use chainflip_engine::engine_signer_connection::engine_signer_protocol_v1;
 use std::net::SocketAddr;
@@ -23,14 +24,14 @@ pub fn start_engine_communicator<'env>(
 	UnboundedSender<engine_signer_protocol_v1::ToEngine>,
 ) {
 	// todo better limit
-	let (s, r, coded_port) = AsyncPort::<Client, ByteInterface>::new_bounded(1000000);
+	let (s, r, coded_port) = new_bounded_async_port::<Client, ByteInterface>(1000000);
 
 	scope.spawn(
 		// the low level communication task that talks over tcp
 		async move {
 			let socket_address: SocketAddr =
 				SocketAddr::new(settings.engine.ip_address, settings.engine.port);
-			engine_signer_connection::signer::run(socket_address, r, &s).await;
+			cf_core_std_tokio_utils::tcp_link::client::run(socket_address, r, &s).await;
 
 			Ok(())
 		},

@@ -15,6 +15,7 @@ members = [
 	"core/definitions",
 	"core/statechain-protocols",
 	"core/std-protocols",
+	"core/std-tokio-utils",
 	"engine",
 	"engine-proc-macros",
 	"engine-runner-bin",
@@ -324,6 +325,7 @@ state-chain-runtime = { path = "state-chain/runtime", default-features = false }
 cf-core-definitions = { path = "core/definitions" }
 cf-core-statechain-protocols = { path = "core/statechain-protocols" }
 cf-core-std-protocols = { path = "core/std-protocols" }
+cf-core-std-tokio-utils = { path = "core/std-tokio-utils" }
 
 # Chainflip Engine + Api
 cf-engine-dylib = { path = "engine-dylib" }
