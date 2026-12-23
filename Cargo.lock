@@ -2085,10 +2085,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "chainflip-core-engine-signer-protocol"
-version = "2.3.8"
-
-[[package]]
 name = "chainflip-elections-tracker"
 version = "0.1.0"
 dependencies = [

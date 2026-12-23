@@ -13,7 +13,6 @@ members = [
 	"api/cf-node-client",
 	"api/lib",
 	"core/definitions",
-	"core/engine-signer-protocol",
 	"core/statechain-protocols",
 	"core/protocols-with-std",
 	"engine",
@@ -323,7 +322,6 @@ state-chain-runtime = { path = "state-chain/runtime", default-features = false }
 
 # Chainflip Core
 cf-core-definitions = { path = "core/definitions" }
-engine-signer-protocol = { path = "core/engine-signer-protocol" }
 cf-core-statechain-protocols = { path = "core/statechain-protocols" }
 cf-core-protocols-with-std = { path = "core/protocols-with-std" }
 
