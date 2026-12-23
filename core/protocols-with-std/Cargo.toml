@@ -23,4 +23,4 @@ futures = { workspace = true }
 # cf deps
 cf-proc-macros = { workspace = true }
 cf-core-definitions = { workspace = true }
-cf-core-multisigner-protocols = { workspace = true }
+cf-core-statechain-protocols = { workspace = true }

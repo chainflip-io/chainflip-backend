@@ -4,7 +4,7 @@ pub mod v1 {
 		types::StdStatechainTypes,
 	};
 	use cf_core_definitions::protocol2::{Wire, WireCodec};
-	use cf_core_multisigner_protocols::statechain_multisigner_protocol_v1 as scms;
+	use cf_core_statechain_protocols::statechain_multisigner_protocol_v1 as scms;
 	use serde::{Deserialize, Serialize};
 
 	// ------------ logical encoding --------------
