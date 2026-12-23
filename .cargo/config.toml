@@ -112,6 +112,8 @@ tree --no-default-features --depth 1 --edges=features,normal
 # - RUSTSEC-2026-0639: Wasmtime `memory.copy`/`memory.fill` lack Spectre guards. A Spectre attack needs hostile guest code; the only guest is the governance-controlled runtime. Same pinned version as above.
 # - RUSTSEC-2026-0640: Wasmtime GC `OwnedRooted`/`ManuallyRooted` downcasts return invalid roots. Embedder API that neither substrate nor our code calls, and the Wasm GC proposal isn't enabled. Same pinned version as above.
 # - RUSTSEC-2026-0642: Wasmtime stale stack limit when a store re-enters Wasm from another thread. Substrate's host functions never call back into Wasm, let alone from another thread. Same pinned version as above.
+# - RUSTSEC-2026-0691: Wasmtime nested Wasm entry on an async fiber gets a fresh stack limit. Substrate doesn't enable `async_support`, so Wasm never runs on a fiber. Fixed only in 36.0.25+; 35.0.0 is pinned by substrate.
+# - RUSTSEC-2026-0693: Wasmtime GC on another thread misses Wasm stack roots. Substrate doesn't enable the Wasm GC proposal (`wasm_gc`), and the only guest is the governance-controlled runtime. Same pinned version as above.
 
 #
 cf-audit = '''
@@ -218,6 +220,8 @@ audit -D unmaintained -D unsound
 	--ignore RUSTSEC-2026-0642
 	--ignore RUSTSEC-2026-0646
 	--ignore RUSTSEC-2026-0648
+	--ignore RUSTSEC-2026-0691
+	--ignore RUSTSEC-2026-0693
 '''
 
 [build]
