@@ -1093,18 +1093,18 @@ pub mod pallet {
 				validators.insert(validator_id.clone());
 			});
 
-			Self::deposit_event(Event::OperatorAcceptedByValidator {
-				validator: validator_id.clone(),
-				operator,
-			});
-
 			ensure!(
 				T::FundingInfo::total_balance_of(&validator_id) >=
 					MinimumValidatorStake::<T>::get(),
 				Error::<T>::NotEnoughFunds
 			);
 			ensure!(!DelegationChoice::<T>::contains_key(&validator_id), Error::<T>::NotAuthorized);
-			T::AccountRoleRegistry::register_as_validator(&validator_id)
+			T::AccountRoleRegistry::register_as_validator(&validator_id)?;
+			Self::deposit_event(Event::OperatorAcceptedByValidator {
+				validator: validator_id.clone(),
+				operator,
+			});
+			Ok(())
 		}
 
 		/// Executed by an operator or a validator to remove the validator from the operator's
