@@ -2,13 +2,6 @@
 
 use cf_proc_macros::derive_common_traits;
 
-pub mod wire_types {
-	use cf_proc_macros::derive_common_traits;
-
-	#[derive_common_traits]
-	pub struct AccountId32(pub [u8; 32]);
-}
-
 #[derive_common_traits]
 #[derive(Copy)]
 pub struct SemVer {
@@ -24,4 +17,24 @@ pub struct ProtocolVersion(pub u16);
 pub struct ProtocolVersionRange {
 	min: ProtocolVersion,
 	max: ProtocolVersion,
+}
+
+// --------------- the types on the statechain -------------------
+
+use codec::{DecodeWithMemTracking, Encode};
+use scale_info::TypeInfo;
+
+pub trait CommonTraits = core::fmt::Debug
+	+ Clone
+	+ PartialEq
+	+ Send
+	+ Encode
+	+ DecodeWithMemTracking
+	+ TypeInfo
+	+ 'static;
+
+pub trait StatechainTypes: 'static {
+	type AccountId: CommonTraits;
+	type ValidatorId: CommonTraits;
+	type BlockNumber: CommonTraits;
 }

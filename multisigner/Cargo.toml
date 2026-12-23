@@ -44,7 +44,7 @@ multisig = { workspace = true, default-features = true }
 #######################################
 
 cf-core-definitions = { workspace = true }
-cf-core-statechain-multisigner-protocol = { workspace = true }
+cf-core-multisigner-protocols = { workspace = true }
 
 #######################################
 # Allowed external dependencies

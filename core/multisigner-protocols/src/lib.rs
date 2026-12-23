@@ -17,7 +17,7 @@ pub mod statechain_multisigner_protocol_v1 {
 	use crate::Version;
 	use cf_core_definitions::{
 		protocol::{Protocol, Wire, WireDataOf, WireIdentityOf},
-		IsMutableMap, IsMutableValue, StateStoredIn, Storage, StoredState,
+		IsMutableMap, IsMutableValue, StateStoredIn, StatechainTypes, Storage, StoredState,
 	};
 	use cf_proc_macros::derive_common_traits;
 	use codec::{Decode, DecodeWithMemTracking, Encode};
@@ -26,25 +26,6 @@ pub mod statechain_multisigner_protocol_v1 {
 	// ------------------------------------- //
 	// top level protocol
 	// ------------------------------------- //
-
-	pub trait StatechainTypes: 'static {
-		type AccountId: core::fmt::Debug
-			+ Clone
-			+ PartialEq
-			+ Send
-			+ Encode
-			+ DecodeWithMemTracking
-			+ TypeInfo
-			+ 'static;
-		type BlockNumber: core::fmt::Debug
-			+ Clone
-			+ PartialEq
-			+ Send
-			+ Encode
-			+ DecodeWithMemTracking
-			+ TypeInfo
-			+ 'static;
-	}
 
 	pub struct StatechainMultisignerProtocolV1<T: StatechainTypes>(T, !);
 

@@ -18,7 +18,7 @@ workspace = true
 [dependencies]
 # Internal dependencies
 cf-core-definitions = { workspace = true }
-cf-core-statechain-multisigner-protocol = { workspace = true }
+cf-core-multisigner-protocols = { workspace = true }
 cf-traits = { workspace = true }
 cf-primitives = { workspace = true }
 
