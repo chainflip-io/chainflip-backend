@@ -3,9 +3,11 @@ pub mod v1 {
 		byte_wire::ByteWire, multisigner_multisigner_protocol::v1 as msms,
 		types::StdStatechainTypes,
 	};
-	use cf_core_definitions::protocol2::{Wire, WireCodec};
+	use cf_core_definitions::protocol2::{Client, Interface, Wire, WireCodec};
 	use cf_core_statechain_protocols::statechain_multisigner_protocol_v1 as scms;
 	use serde::{Deserialize, Serialize};
+
+	pub struct EngineMultisignerProtocolV1;
 
 	// ------------ logical encoding --------------
 
@@ -31,7 +33,11 @@ pub mod v1 {
 		type Error = Error;
 	}
 
-	pub struct EngineMultisignerProtocolV1;
+	impl Interface<Client> for EngineMultisignerProtocolV1 {
+		type Incoming = ToMultisigner;
+		type Outgoing = ToEngine;
+	}
+
 	impl WireCodec<ToMultisigner, ByteWire> for EngineMultisignerProtocolV1 {
 		fn encode(plain: ToMultisigner) -> Result<ByteWire, <ToMultisigner as Wire>::Error> {
 			// todo add version
@@ -43,6 +49,10 @@ pub mod v1 {
 		fn decode(coded: ByteWire) -> Result<ToMultisigner, <ToMultisigner as Wire>::Error> {
 			// todo add version
 			bincode::deserialize(&coded.data).map_err(|_| Error::Serialization)
+		}
+
+		fn decode_error(error: <ByteWire as Wire>::Error) -> <ToMultisigner as Wire>::Error {
+			todo!()
 		}
 	}
 }

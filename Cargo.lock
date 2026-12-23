@@ -1636,6 +1636,9 @@ dependencies = [
  "parity-scale-codec",
  "scale-info",
  "serde",
+ "tokio",
+ "tokio-stream",
+ "tokio-util",
 ]
 
 [[package]]
@@ -2239,6 +2242,7 @@ dependencies = [
  "bytes",
  "cf-core-definitions",
  "cf-core-statechain-protocols",
+ "cf-core-std-protocols",
  "chainflip-engine",
  "engine-p2p",
  "engine-sc-client",

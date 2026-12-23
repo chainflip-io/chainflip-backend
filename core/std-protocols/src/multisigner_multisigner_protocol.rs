@@ -1,6 +1,6 @@
 pub mod v1 {
 	use crate::types::*;
-	use cf_core_definitions::protocol2::{ServerClientInterface, Wire};
+	use cf_core_definitions::protocol2::{Client, Interface, Wire};
 	use serde::{Deserialize, Serialize};
 
 	pub struct Incoming {
@@ -19,9 +19,9 @@ pub mod v1 {
 	}
 
 	pub struct MultisignerMultisigner;
-	impl ServerClientInterface for MultisignerMultisigner {
-		type ClientIncoming = Incoming;
-		type ClientOutgoing = Outgoing;
+	impl Interface<Client> for MultisignerMultisigner {
+		type Incoming = Incoming;
+		type Outgoing = Outgoing;
 	}
 	impl Wire for Incoming {
 		type Error = Error;

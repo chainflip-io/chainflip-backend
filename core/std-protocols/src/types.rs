@@ -4,7 +4,7 @@ use cf_core_definitions::BasicTypes;
 use cf_proc_macros::derive_common_traits;
 use serde::{Deserialize, Serialize};
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, Eq, PartialOrd, Ord)]
 #[derive_common_traits]
 pub struct AccountId(pub [u8; 32]);
 

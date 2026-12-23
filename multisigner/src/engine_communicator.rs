@@ -1,17 +1,17 @@
-use std::net::SocketAddr;
-
+use cf_core_definitions::protocol2::Client;
+use cf_core_std_protocols::{byte_wire::ByteInterface, port::*};
 use cf_utilities::task_scope::Scope;
-use chainflip_engine::engine_signer_connection::{
-	self, engine_signer_protocol_v1, lift_port, Port,
-};
+use chainflip_engine::engine_signer_connection::engine_signer_protocol_v1;
+use std::net::SocketAddr;
+// use chainflip_engine::engine_signer_connection::{
+// 	self, engine_signer_protocol_v1, lift_port, Port,
+// };
 use engine_p2p::fair_channel::FairReceiver;
 use futures_util::{SinkExt, StreamExt};
 use multisig::p2p::OutgoingMultisigStageMessages;
 use tokio::sync::mpsc::UnboundedSender;
 
 use crate::{settings::Settings, AccountId};
-
-use engine_signer_protocol_v1::*;
 
 // This implements engine-signer-protocol v1
 pub fn start_engine_communicator<'env>(
@@ -23,7 +23,7 @@ pub fn start_engine_communicator<'env>(
 	UnboundedSender<engine_signer_protocol_v1::ToEngine>,
 ) {
 	// todo better limit
-	let (s, r, coded_port) = Port::<ByteWire, ByteWire>::new_bounded(1000000);
+	let (s, r, coded_port) = AsyncPort::<Client, ByteInterface>::new_bounded(1000000);
 
 	scope.spawn(
 		// the low level communication task that talks over tcp

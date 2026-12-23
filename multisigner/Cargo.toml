@@ -45,6 +45,7 @@ multisig = { workspace = true, default-features = true }
 
 cf-core-definitions = { workspace = true }
 cf-core-statechain-protocols = { workspace = true }
+cf-core-std-protocols = { workspace = true }
 
 #######################################
 # Allowed external dependencies

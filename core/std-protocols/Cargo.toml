@@ -19,6 +19,9 @@ derive-where = { workspace = true }
 bincode = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 futures = { workspace = true }
+tokio = { workspace = true, features = ["sync"] }
+tokio-stream = { workspace = true, features = ["sync"] }
+tokio-util = { version = "0.7" }
 
 # cf deps
 cf-proc-macros = { workspace = true }

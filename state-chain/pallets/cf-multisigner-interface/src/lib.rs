@@ -24,7 +24,7 @@ mod tests;
 
 use cf_core_definitions::{protocol::server_process_message, SingleValue};
 use cf_core_statechain_protocols::statechain_multisigner_protocol_v1::{
-	self, StatechainMultisignerProtocolV1, StatechainTypes,
+	self, StatechainMultisignerProtocolV1,
 };
 use cf_primitives::frame_storage::{ConstReference, FrameStorage, StorageReference};
 use cf_traits::{AccountRoleRegistry, Chainflip};
@@ -37,7 +37,7 @@ pub const STORAGE_VERSION: StorageVersion = StorageVersion::new(0);
 #[frame_support::pallet]
 pub mod pallet {
 
-	use cf_core_definitions::ProtocolVersionRange;
+	use cf_core_definitions::{BasicTypes, ProtocolVersionRange};
 
 	use super::*;
 
@@ -117,9 +117,10 @@ pub mod pallet {
 	}
 
 	pub struct ConfiguredStatechainTypes<T: Config>(sp_std::marker::PhantomData<T>);
-	impl<T: Config> StatechainTypes for ConfiguredStatechainTypes<T> {
+	impl<T: Config> BasicTypes for ConfiguredStatechainTypes<T> {
 		type AccountId = T::AccountId;
 		type BlockNumber = BlockNumberFor<T>;
+		type ValidatorId = T::ValidatorId;
 	}
 
 	const STATECHAIN_MULTISIGNER_PROTOCOL_V1_STATE<T: Config>: statechain_multisigner_protocol_v1::State<ConfiguredStatechainTypes<T>, FrameStorage> =

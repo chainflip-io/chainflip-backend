@@ -39,5 +39,4 @@ pub trait BasicTypes: 'static {
 	type AccountId: CommonTraits;
 	type ValidatorId: CommonTraits + Ord;
 	type BlockNumber: CommonTraits;
-	type BTreeSet<A: CommonTraits>: CommonTraits;
 }
