@@ -5,6 +5,8 @@
 #![feature(trait_alias)]
 #![no_std]
 
+extern crate alloc;
+
 pub mod imports;
 pub mod protocol;
 pub mod protocol2;

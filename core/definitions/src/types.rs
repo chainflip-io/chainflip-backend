@@ -1,6 +1,9 @@
 // Wire definitions of types that are required to communicate with the chainflip protocol
 
-use cf_proc_macros::derive_common_traits;
+pub mod ceremony;
+pub mod crypto;
+
+use crate::imports::*;
 
 #[derive_common_traits]
 #[derive(Copy)]
@@ -21,9 +24,6 @@ pub struct ProtocolVersionRange {
 
 // --------------- the types on the statechain -------------------
 
-use codec::{DecodeWithMemTracking, Encode};
-use scale_info::TypeInfo;
-
 pub trait CommonTraits = core::fmt::Debug
 	+ Clone
 	+ PartialEq
@@ -31,10 +31,13 @@ pub trait CommonTraits = core::fmt::Debug
 	+ Encode
 	+ DecodeWithMemTracking
 	+ TypeInfo
+	+ Serialize
+	+ for<'d> Deserialize<'d>
 	+ 'static;
 
-pub trait StatechainTypes: 'static {
+pub trait BasicTypes: 'static {
 	type AccountId: CommonTraits;
-	type ValidatorId: CommonTraits;
+	type ValidatorId: CommonTraits + Ord;
 	type BlockNumber: CommonTraits;
+	type BTreeSet<A: CommonTraits>: CommonTraits;
 }

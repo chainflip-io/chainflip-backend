@@ -16,8 +16,9 @@ pub mod statechain_multisigner_protocol_v1 {
 
 	use crate::Version;
 	use cf_core_definitions::{
+		ceremony::CeremonyOutcome,
 		protocol::{Protocol, Wire, WireDataOf, WireIdentityOf},
-		IsMutableMap, IsMutableValue, StateStoredIn, StatechainTypes, Storage, StoredState,
+		BasicTypes, IsMutableMap, IsMutableValue, StateStoredIn, Storage, StoredState,
 	};
 	use cf_proc_macros::derive_common_traits;
 	use codec::{Decode, DecodeWithMemTracking, Encode};
@@ -27,36 +28,37 @@ pub mod statechain_multisigner_protocol_v1 {
 	// top level protocol
 	// ------------------------------------- //
 
-	pub struct StatechainMultisignerProtocolV1<T: StatechainTypes>(T, !);
+	pub struct StatechainMultisignerProtocolV1<T: BasicTypes>(T, !);
 
 	#[derive_common_traits]
-	pub enum ToStatechain<T: StatechainTypes> {
+	pub enum ToStatechain<T: BasicTypes> {
 		UpdateSignerPublicKeys(KeysetUpdateEnvelope<T>),
 		HeartBeat(),
 		SetVersion(Version),
+		CeremonyOutcome(CeremonyOutcome<T>),
 	}
-	pub struct ToStatechainWire<T: StatechainTypes>(T, !);
+	pub struct ToStatechainWire<T: BasicTypes>(T, !);
 
 	#[derive_where::derive_where(Clone;)]
-	pub enum ToMultisigner<T: StatechainTypes> {
+	pub enum ToMultisigner<T: BasicTypes> {
 		RequestAccepted { validator_id: T::AccountId, request_accepted: RequestAccepted<T> },
 		RequestDenied { validator_id: T::AccountId, request_denied: RequestDenied<T> },
 	}
-	pub struct ToMultisignerWire<T: StatechainTypes>(T, !);
+	pub struct ToMultisignerWire<T: BasicTypes>(T, !);
 
 	#[derive_where::derive_where(Clone;)]
-	pub enum RequestAccepted<T: StatechainTypes> {
+	pub enum RequestAccepted<T: BasicTypes> {
 		UpdateKeyset { message: KeysetUpdateMessage<T> },
 		HeartBeat { block_height: T::BlockNumber },
 		SetVersion { version: Version },
 	}
 
 	#[derive_where::derive_where(Clone;)]
-	pub enum RequestDenied<T: StatechainTypes> {
+	pub enum RequestDenied<T: BasicTypes> {
 		UpdateKeysetFailure { message: KeysetUpdateMessage<T> },
 	}
 
-	pub fn request_accepted_matches<T: StatechainTypes>(
+	pub fn request_accepted_matches<T: BasicTypes>(
 		request: &ToStatechain<T>,
 		accepted: &RequestAccepted<T>,
 	) -> Result<(), ()> {
@@ -79,7 +81,7 @@ pub mod statechain_multisigner_protocol_v1 {
 	// definition of state
 	// ------------------------------------- //
 
-	pub struct State<T: StatechainTypes, S: Storage> {
+	pub struct State<T: BasicTypes, S: Storage> {
 		// persistent state
 		pub heartbeat: S::MutableMap<T::AccountId, T::BlockNumber>,
 		pub version: S::MutableMap<T::AccountId, Version>,
@@ -91,24 +93,24 @@ pub mod statechain_multisigner_protocol_v1 {
 		// request
 		pub current_request: S::MutableTempValue<Option<(T::AccountId, ToStatechain<T>)>>,
 	}
-	impl<T: StatechainTypes> StoredState for State<T, !> {
+	impl<T: BasicTypes> StoredState for State<T, !> {
 		type State<S: Storage> = State<T, S>;
 	}
 
-	pub struct Server<T: StatechainTypes, S: Storage> {
+	pub struct Server<T: BasicTypes, S: Storage> {
 		block_height: S::MutableValue<T::BlockNumber>,
 	}
-	impl<T: StatechainTypes> StoredState for Server<T, !> {
+	impl<T: BasicTypes> StoredState for Server<T, !> {
 		type State<S: Storage> = Server<T, S>;
 	}
 
-	pub struct Client<T: StatechainTypes, S: Storage> {
+	pub struct Client<T: BasicTypes, S: Storage> {
 		version: S::MutableValue<Version>,
 		block_height: S::MutableValue<T::BlockNumber>,
 		keyset: S::MutableValue<Keyset>,
 		old_keyset: S::MutableValue<Keyset>,
 	}
-	impl<T: StatechainTypes> StoredState for Client<T, !> {
+	impl<T: BasicTypes> StoredState for Client<T, !> {
 		type State<S: Storage> = Client<T, S>;
 	}
 
@@ -116,7 +118,7 @@ pub mod statechain_multisigner_protocol_v1 {
 	// implementing the protocol traits
 	// ------------------------------------- //
 
-	impl<T: StatechainTypes> Wire for ToStatechainWire<T> {
+	impl<T: BasicTypes> Wire for ToStatechainWire<T> {
 		type Message = ToStatechain<T>;
 		type SendError = ();
 		type RecvError = ();
@@ -137,7 +139,7 @@ pub mod statechain_multisigner_protocol_v1 {
 		}
 	}
 
-	impl<T: StatechainTypes> Wire for ToMultisignerWire<T> {
+	impl<T: BasicTypes> Wire for ToMultisignerWire<T> {
 		type Message = ToMultisigner<T>;
 		type SendError = ();
 		type RecvError = ();
@@ -182,7 +184,7 @@ pub mod statechain_multisigner_protocol_v1 {
 		}
 	}
 
-	impl<T: StatechainTypes> Protocol for StatechainMultisignerProtocolV1<T> {
+	impl<T: BasicTypes> Protocol for StatechainMultisignerProtocolV1<T> {
 		type SharedState = State<T, !>;
 		type ToServer = ToStatechainWire<T>;
 		type ToClient = ToMultisignerWire<T>;
@@ -226,6 +228,9 @@ pub mod statechain_multisigner_protocol_v1 {
 						SetVersion(version) => ToMultisigner::RequestAccepted {
 							validator_id,
 							request_accepted: RequestAccepted::SetVersion { version: *version },
+						},
+						CeremonyOutcome(by_crypto) => {
+							todo!()
 						},
 					}
 				},
@@ -287,14 +292,14 @@ pub mod statechain_multisigner_protocol_v1 {
 	}
 
 	#[derive_common_traits]
-	pub struct KeysetUpdateMessage<T: StatechainTypes> {
+	pub struct KeysetUpdateMessage<T: BasicTypes> {
 		validator_id: T::AccountId,
 		new_keyset: Keyset,
 		recent_block_height: T::BlockNumber,
 	}
 
 	#[derive_common_traits]
-	pub struct KeysetUpdateEnvelope<T: StatechainTypes> {
+	pub struct KeysetUpdateEnvelope<T: BasicTypes> {
 		message: KeysetUpdateMessage<T>,
 		current_signer_signature: Option<AuthSignature>,
 		new_signer_signature: AuthSignature,
