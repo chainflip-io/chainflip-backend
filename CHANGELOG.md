@@ -8,6 +8,10 @@ All notable changes included in each Chainflip release will be documented in thi
 
 - Emit `OperatorAcceptedByValidator` after `AccountRoleRegistered` when a validator registers by accepting an operator, so that indexers see the registration first ([#7190](https://github.com/chainflip-io/chainflip-backend/issues/7190))
 
+### Chores
+
+- Update the Assethub metadata used by the engine to 2.7.2
+
 ## [2.3.12] - 2026-12-17
 
 ### Fixes
