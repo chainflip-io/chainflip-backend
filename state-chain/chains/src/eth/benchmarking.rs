@@ -18,22 +18,19 @@
 
 use crate::{
 	benchmarking_value::BenchmarkValue,
-	evm::{
-		api::{
-			set_agg_key_with_agg_key::SetAggKeyWithAggKey, EvmReplayProtection,
-			EvmTransactionBuilder,
-		},
-		AggKey,
-	},
+	evm::api::{EvmReplayProtection, EvmTransactionBuilder},
 };
 
-use super::{api::EthereumApi, EthereumTrackedData};
+use super::{
+	api::{update_flip_supply::UpdateFlipSupply, EthereumApi},
+	EthereumTrackedData,
+};
 
 impl<E> BenchmarkValue for EthereumApi<E> {
 	fn benchmark_value() -> Self {
 		EvmTransactionBuilder::new_unsigned(
 			EvmReplayProtection::default(),
-			SetAggKeyWithAggKey::new(AggKey::from_pubkey_compressed([2u8; 33])),
+			UpdateFlipSupply::new(1000000u128, 1u64),
 		)
 		.into()
 	}

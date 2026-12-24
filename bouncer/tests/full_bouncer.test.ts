@@ -3,7 +3,7 @@ import { testBtcUtxoConsolidation } from 'tests/btc_utxo_consolidation';
 import { testRotatesThroughBtcSwap } from 'tests/rotates_through_btc_swap';
 import { testRotationBarrier } from 'tests/rotation_barrier';
 import { testSolanaVaultSettingsGovernance } from 'tests/solana_vault_settings_governance';
-import { testFlipRewardDistribution } from 'tests/flip_reward_distribution';
+import { testFlipRewardActivation } from 'tests/flip_reward_activation';
 import { serialTest } from 'shared/utils/vitest';
 import { testMinimumDeposit } from 'tests/minimum_deposit';
 import { testSwapAfterDisconnection } from 'tests/swap_after_temp_disconnecting_chains';
@@ -18,7 +18,7 @@ describe('SerialTests2', () => {
   // Waiting for `finalized` on localnet adds ~12s per broadcast round trip; lower back to 120 once
   // localnet runs Alpenglow (PRO-3336).
   serialTest('SolanaVaultSettingsGovernance', testSolanaVaultSettingsGovernance, 180);
-  serialTest('FlipRewardDistribution', testFlipRewardDistribution, 900);
+  serialTest('FlipRewardActivation', testFlipRewardActivation, 900);
 
   if (process.env.LOCALNET) {
     serialTest('SwapAfterDisconnection', testSwapAfterDisconnection, 250);

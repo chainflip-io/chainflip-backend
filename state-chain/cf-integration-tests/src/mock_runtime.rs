@@ -50,13 +50,15 @@ use state_chain_runtime::{
 	test_runner::*,
 	AccountId, AccountRolesConfig, ArbitrumChainTrackingConfig, ArbitrumElectionsConfig,
 	AssethubChainTrackingConfig, AssethubElectionsConfig, BitcoinChainTrackingConfig,
-	BitcoinElectionsConfig, BscChainTrackingConfig, BscElectionsConfig, EnvironmentConfig,
-	EthereumChainTrackingConfig, EthereumElectionsConfig, EthereumVaultConfig,
+	BitcoinElectionsConfig, BscChainTrackingConfig, BscElectionsConfig, EmissionsConfig,
+	EnvironmentConfig, EthereumChainTrackingConfig, EthereumElectionsConfig, EthereumVaultConfig,
 	EvmThresholdSignerConfig, FlipConfig, FundingConfig, GenericElectionsConfig, GovernanceConfig,
 	PolkadotChainTrackingConfig, ReputationConfig, SessionConfig, SolanaChainTrackingConfig,
 	SolanaElectionsConfig, TronChainTrackingConfig, TronElectionsConfig, ValidatorConfig,
 };
 
+pub const CURRENT_AUTHORITY_EMISSION_INFLATION_PERBILL: u32 = 28;
+pub const SUPPLY_UPDATE_INTERVAL_DEFAULT: u32 = 14_400;
 pub const MIN_FUNDING: FlipBalance = 10 * FLIPPERINOS_PER_FLIP;
 
 pub const ACCRUAL_RATIO: (i32, u32) = (1, 1);
@@ -274,6 +276,11 @@ impl ExtBuilder {
 				chain_initialized: true,
 			},
 
+			emissions: EmissionsConfig {
+				current_authority_emission_inflation: CURRENT_AUTHORITY_EMISSION_INFLATION_PERBILL,
+				supply_update_interval: SUPPLY_UPDATE_INTERVAL_DEFAULT,
+				..Default::default()
+			},
 			account_roles: AccountRolesConfig {
 				// Genesis validators are registered by accepting their operator's claim.
 				initial_account_roles: genesis_accounts
