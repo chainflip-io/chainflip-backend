@@ -22,7 +22,7 @@ libc = "0.2.15"
 
 [build-dependencies]
 metadeps = "1"
-# Patched libzmq: see the zeromq-src history in this repository.
+# libzmq is built from the copy in ../zeromq-src/vendor: see ../VENDORED.md.
 zeromq-src = { version = "0.1.10", path = "../zeromq-src", optional = true }
 
 [package.metadata.pkg-config]

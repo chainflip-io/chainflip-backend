@@ -28,7 +28,8 @@
 
     Modified by Chainflip Labs GmbH on 2026-11-21: stop the heartbeat
     interval timer and PONG replies from writing to an engine that has hit
-    an I/O error (libzmq issues #4364 and #4841). The modified file is
+    an I/O error (libzmq issues #4364 and #4841). Modified on 2026-11-25:
+    ignore a PING that lacks the mandatory TTL. The modified file is
     distributed under the same license and special exception as above.
 */
 
@@ -517,6 +518,11 @@ int zmq::zmtp_engine_t::process_heartbeat_message (msg_t *msg_)
         const size_t ping_ttl_len = msg_t::ping_cmd_name_size + 2;
         const size_t ping_max_ctx_len = 16;
         uint16_t remote_heartbeat_ttl;
+
+        //  The TTL is mandatory (ZMTP 3.1): a PING too short to carry it is
+        //  malformed and is ignored.
+        if (msg_->size () < ping_ttl_len)
+            return 0;
 
         // Get the remote heartbeat TTL to setup the timer
         memcpy (&remote_heartbeat_ttl,
