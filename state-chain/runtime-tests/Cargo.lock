@@ -6052,6 +6052,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "pallet-cf-emissions"
+version = "0.1.0"
+dependencies = [
+ "cf-chains",
+ "cf-primitives",
+ "cf-runtime-utilities",
+ "cf-traits",
+ "frame-benchmarking",
+ "frame-support",
+ "frame-system",
+ "log",
+ "pallet-authorship",
+ "parity-scale-codec",
+ "scale-info",
+ "serde",
+ "sp-arithmetic",
+ "sp-std",
+]
+
+[[package]]
 name = "pallet-cf-environment"
 version = "0.1.0"
 dependencies = [
@@ -9557,6 +9577,7 @@ dependencies = [
  "pallet-cf-cfe-interface",
  "pallet-cf-chain-tracking",
  "pallet-cf-elections",
+ "pallet-cf-emissions",
  "pallet-cf-environment",
  "pallet-cf-flip",
  "pallet-cf-funding",
