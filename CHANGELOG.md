@@ -2,6 +2,12 @@
 
 All notable changes included in each Chainflip release will be documented in this file.
 
+## [2.3.13] - 2026-12-24
+
+### Fixes
+
+- Emit `OperatorAcceptedByValidator` after `AccountRoleRegistered` when a validator registers by accepting an operator, so that indexers see the registration first ([#7190](https://github.com/chainflip-io/chainflip-backend/issues/7190))
+
 ## [2.3.12] - 2026-12-17
 
 ### Fixes
