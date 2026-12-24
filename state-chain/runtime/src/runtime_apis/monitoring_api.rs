@@ -23,7 +23,7 @@ use types::*;
 
 // Monitoring uses the current runtime API types without historical compatibility.
 decl_runtime_apis!(
-	#[api_version(6)]
+	#[api_version(5)]
 	pub trait MonitoringRuntimeApi {
 		fn cf_authorities() -> AuthoritiesInfo;
 		fn cf_external_chains_block_height() -> ExternalChainsBlockHeight;

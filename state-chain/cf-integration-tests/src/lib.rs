@@ -53,9 +53,9 @@ use pallet_cf_funding::EthTransactionHash;
 use sp_consensus_grandpa::AuthorityId as GrandpaId;
 use sp_core::crypto::Pair;
 use state_chain_runtime::{
-	constants::common::*, opaque::SessionKeys, AccountId, BitcoinVault, EthereumVault, Flip,
-	Funding, PolkadotVault, Reputation, Runtime, RuntimeCall, RuntimeOrigin, SolanaVault, System,
-	Timestamp, Validator, Weight, Witnesser,
+	constants::common::*, opaque::SessionKeys, AccountId, BitcoinVault, Emissions, EthereumVault,
+	Flip, Funding, PolkadotVault, Reputation, Runtime, RuntimeCall, RuntimeOrigin, SolanaVault,
+	System, Timestamp, Validator, Weight, Witnesser,
 };
 
 type NodeId = AccountId32;
