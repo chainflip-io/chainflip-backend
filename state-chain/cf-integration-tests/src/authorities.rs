@@ -57,12 +57,23 @@ pub fn fund_authorities_and_join_auction(
 	testnet.move_forward_blocks(2);
 
 	for node in &init_backup_nodes {
-		network::Cli::register_as_validator(node);
+		network::Cli::register_as_validator(node, &network::register_operator_for(node));
 		network::setup_account_and_peer_mapping(node);
 		network::Cli::start_bidding(node);
 	}
 
 	(testnet, genesis_authorities, init_backup_nodes)
+}
+
+/// The nodes taking part in the ongoing rotation's ceremonies. Not necessarily the backup nodes
+/// created by [fund_authorities_and_join_auction]: the genesis operator pools the stake of its
+/// validators, so one of them can keep its seat.
+fn rotation_candidates() -> BTreeSet<AccountId32> {
+	match Validator::current_rotation_phase() {
+		RotationPhase::KeygensInProgress(state) | RotationPhase::KeyHandoversInProgress(state) =>
+			state.authority_candidates(),
+		phase => panic!("No key ceremonies in progress, rotation phase: {phase:?}"),
+	}
 }
 
 /// Tests that Validator and Vaults work together to complete a Authority Rotation
@@ -267,7 +278,7 @@ fn authority_rotation_can_recover_after_keygen_fails() {
 		.max_authorities(MAX_AUTHORITIES)
 		.build()
 		.execute_with(|| {
-			let (mut testnet, _, backup_nodes) = fund_authorities_and_join_auction(MAX_AUTHORITIES);
+			let (mut testnet, _, _) = fund_authorities_and_join_auction(MAX_AUTHORITIES);
 
 			testnet.set_active_all_nodes(false);
 
@@ -280,7 +291,7 @@ fn authority_rotation_can_recover_after_keygen_fails() {
 				RotationPhase::KeygensInProgress(..)
 			);
 			assert_eq!(AllVaults::status(), AsyncResult::Pending);
-			backup_nodes.iter().for_each(|validator| {
+			rotation_candidates().iter().for_each(|validator| {
 				assert_ok!(EvmThresholdSigner::report_keygen_outcome(
 					RuntimeOrigin::signed(validator.clone()),
 					EvmThresholdSigner::ceremony_id_counter(),
@@ -320,7 +331,7 @@ fn authority_rotation_can_recover_after_key_handover_fails() {
 		.max_authorities(MAX_AUTHORITIES)
 		.build()
 		.execute_with(|| {
-			let (mut testnet, _, backup_nodes) = fund_authorities_and_join_auction(MAX_AUTHORITIES);
+			let (mut testnet, _, _) = fund_authorities_and_join_auction(MAX_AUTHORITIES);
 			// Rotate authority at least once to ensure epoch keys are set.
 			testnet.move_to_the_next_epoch();
 			assert_eq!(GENESIS_EPOCH + 1, Validator::epoch_index(), "We should be in a new epoch");
@@ -334,7 +345,7 @@ fn authority_rotation_can_recover_after_key_handover_fails() {
 			testnet.set_active_all_nodes(false);
 
 			testnet.move_forward_blocks(1);
-			backup_nodes.iter().for_each(|validator| {
+			rotation_candidates().iter().for_each(|validator| {
 				assert_ok!(BitcoinThresholdSigner::report_key_handover_outcome(
 					RuntimeOrigin::signed(validator.clone()),
 					BitcoinThresholdSigner::ceremony_id_counter(),

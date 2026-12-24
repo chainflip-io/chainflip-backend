@@ -238,7 +238,11 @@ impl<T: Config> Redemption<T> {
 		Ok(Redemption {
 			redeem_amount,
 			redemption_fee: applied_fee,
-			restricted_redeem_amount: restricted_debit_amount.saturating_sub(applied_fee),
+			// The bond or required stake can cap a `Max` redemption below the restricted balance:
+			// only the restricted funds actually debited are restored if the redemption expires.
+			restricted_redeem_amount: restricted_debit_amount
+				.min(debit_amount)
+				.saturating_sub(applied_fee),
 			account_id: account_id.clone(),
 			redemption_address: redemption_address.cloned(),
 			empties_account: remaining_balance.is_zero(),

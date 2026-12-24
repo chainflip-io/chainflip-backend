@@ -550,8 +550,8 @@ pub mod pallet {
 		NotAuthorized,
 		/// The validator is not claimed by any operator.
 		NotClaimedByOperator,
-		/// The provided account id has not the role validator.
-		NotValidator,
+		/// The account already has a role, so it can't be claimed as a validator.
+		AlreadyHasAnotherRole,
 		/// The account is not delegating.
 		AccountIsNotDelegating,
 		/// Delegation is not available to validators or operators.
@@ -589,6 +589,8 @@ pub mod pallet {
 		StillDelegating,
 		/// The operator's list of delegation exceptions is full.
 		TooManyExceptions,
+		/// This call has been removed.
+		CallRemoved,
 	}
 
 	/// Pallet implements [`Hooks`] trait
@@ -866,8 +868,6 @@ pub mod pallet {
 			ip_address: Ipv6Addr,
 			signature: Ed25519Signature,
 		) -> DispatchResult {
-			// TODO Consider ensuring is non-private IP / valid IP
-
 			let account_id = T::AccountRoleRegistry::ensure_validator(origin)?;
 
 			// Note: this signature is necessary to prevent "rogue key" attacks (by ensuring
@@ -944,23 +944,22 @@ pub mod pallet {
 			})
 		}
 
+		/// Removed: validators register by accepting an operator's claim. Kept so that upgraded
+		/// engines can still decode blocks from the previous runtime, which may contain this call.
 		#[pallet::call_index(6)]
-		#[pallet::weight(T::ValidatorWeightInfo::register_as_validator())]
-		pub fn register_as_validator(origin: OriginFor<T>) -> DispatchResult {
-			let account_id: T::AccountId = ensure_signed(origin)?;
-			ensure!(
-				T::FundingInfo::total_balance_of(&account_id) >= MinimumValidatorStake::<T>::get(),
-				Error::<T>::NotEnoughFunds
-			);
-			ensure!(!DelegationChoice::<T>::contains_key(&account_id), Error::<T>::NotAuthorized);
-			T::AccountRoleRegistry::register_as_validator(&account_id)
+		#[pallet::weight(Weight::zero())]
+		pub fn register_as_validator(_origin: OriginFor<T>) -> DispatchResult {
+			Err(Error::<T>::CallRemoved.into())
 		}
 
+		/// Executed by a validator to deregister itself, withdrawing from the auction if it is
+		/// bidding. Refused while the validator holds keys or is bonded, or while a rotation is in
+		/// progress.
 		#[pallet::call_index(7)]
 		#[pallet::weight(T::ValidatorWeightInfo::deregister_as_validator())]
 		pub fn deregister_as_validator(origin: OriginFor<T>) -> DispatchResult {
 			let account_id = T::AccountRoleRegistry::ensure_validator(origin)?;
-			T::AccountRoleRegistry::deregister_as_validator(&account_id)
+			Self::deregister_validator(&account_id)
 		}
 
 		/// Signals a non-bidding node's intent to start bidding, and participate in the
@@ -981,17 +980,8 @@ pub mod pallet {
 		#[pallet::call_index(9)]
 		#[pallet::weight(T::ValidatorWeightInfo::stop_bidding())]
 		pub fn stop_bidding(origin: OriginFor<T>) -> DispatchResult {
-			ensure!(T::SafeMode::get().stop_bidding_enabled, Error::<T>::StopBiddingDisabled);
-
 			let account_id = T::AccountRoleRegistry::ensure_validator(origin)?;
-
-			ensure!(!Self::is_auction_phase(), Error::<T>::AuctionPhase);
-
-			ActiveBidder::<T>::try_mutate(|bidders| {
-				bidders.remove(&account_id).then_some(()).ok_or(Error::<T>::AlreadyNotBidding)
-			})?;
-			Self::deposit_event(Event::StoppedBidding { account_id });
-			Ok(())
+			Self::deactivate_bidding(&account_id)
 		}
 
 		/// Sets the maximum bid used for this validator in the next auction.
@@ -1029,20 +1019,32 @@ pub mod pallet {
 			Ok(())
 		}
 
-		/// Executed by a operator to claim a validator. By calling this, the operator
-		/// signals his wish to manage the validator in his delegated staking pool. The validator
-		/// has to actively accept this invitation by calling the `accept_operator` extrinsic.
+		/// Executed by an operator to claim an unregistered account as a validator. The account
+		/// has to accept by calling `accept_operator`, which registers it as a validator managed by
+		/// this operator.
+		///
+		/// This is the only way to register a validator, so every validator is managed by an
+		/// operator.
 		#[pallet::call_index(10)]
 		#[pallet::weight(T::ValidatorWeightInfo::claim_validator())]
 		pub fn claim_validator(origin: OriginFor<T>, validator_id: T::AccountId) -> DispatchResult {
 			let operator = T::AccountRoleRegistry::ensure_operator(origin)?;
+			// `account_role` reports missing accounts as unregistered, and a claim on one would
+			// never be cleaned up: no account lifecycle exists to remove it.
+			ensure!(
+				frame_system::Pallet::<T>::account_exists(&validator_id),
+				Error::<T>::AccountDoesNotExist
+			);
 			ensure!(
 				!OperatorChoice::<T>::contains_key(&validator_id),
 				Error::<T>::AlreadyManagedByOperator
 			);
 			ensure!(
-				T::AccountRoleRegistry::has_account_role(&validator_id, AccountRole::Validator),
-				Error::<T>::NotValidator
+				matches!(
+					T::AccountRoleRegistry::account_role(&validator_id),
+					AccountRole::Unregistered
+				),
+				Error::<T>::AlreadyHasAnotherRole
 			);
 			ensure!(
 				ManagedValidators::<T>::get(&operator).len() < MAX_VALIDATORS_PER_OPERATOR,
@@ -1063,7 +1065,7 @@ pub mod pallet {
 		#[pallet::call_index(11)]
 		#[pallet::weight(T::ValidatorWeightInfo::accept_operator())]
 		pub fn accept_operator(origin: OriginFor<T>, operator: T::AccountId) -> DispatchResult {
-			let validator_id = T::AccountRoleRegistry::ensure_validator(origin)?;
+			let validator_id = ensure_signed(origin)?;
 			ensure!(
 				!OperatorChoice::<T>::contains_key(&validator_id),
 				Error::<T>::AlreadyManagedByOperator
@@ -1091,16 +1093,24 @@ pub mod pallet {
 				validators.insert(validator_id.clone());
 			});
 
+			ensure!(
+				T::FundingInfo::total_balance_of(&validator_id) >=
+					MinimumValidatorStake::<T>::get(),
+				Error::<T>::NotEnoughFunds
+			);
+			ensure!(!DelegationChoice::<T>::contains_key(&validator_id), Error::<T>::NotAuthorized);
+			T::AccountRoleRegistry::register_as_validator(&validator_id)?;
 			Self::deposit_event(Event::OperatorAcceptedByValidator {
-				validator: validator_id,
+				validator: validator_id.clone(),
 				operator,
 			});
-
 			Ok(())
 		}
 
 		/// Executed by an operator or a validator to remove the validator from the operator's
-		/// delegation association.
+		/// delegation association. Every validator must be managed by an operator, so this also
+		/// deregisters the validator, withdrawing it from the auction if it is bidding. Refused
+		/// while the validator holds keys or is bonded, or while a rotation is in progress.
 		#[pallet::call_index(12)]
 		#[pallet::weight(T::ValidatorWeightInfo::remove_validator())]
 		pub fn remove_validator(origin: OriginFor<T>, validator: T::AccountId) -> DispatchResult {
@@ -1108,9 +1118,7 @@ pub mod pallet {
 			let operator =
 				OperatorChoice::<T>::get(&validator).ok_or(Error::<T>::ValidatorDoesNotExist)?;
 			ensure!(account_id == operator || account_id == validator, Error::<T>::NotAuthorized);
-			Self::do_remove_from_operator(validator);
-
-			Ok(())
+			Self::deregister_validator(&validator)
 		}
 
 		/// Executed by an operator to update its operator settings.
@@ -1121,38 +1129,7 @@ pub mod pallet {
 			settings: OperatorSettings,
 		) -> DispatchResult {
 			let operator = T::AccountRoleRegistry::ensure_operator(origin)?;
-
-			ensure!(
-				settings.fee_bps >= MinimumOperatorFee::<T>::get(),
-				Error::<T>::OperatorFeeTooLow
-			);
-			ensure!(settings.fee_bps <= MAX_OPERATOR_FEE, Error::<T>::OperatorFeeTooHigh);
-
-			if let Some(current_settings) = OperatorSettingsLookup::<T>::get(&operator) {
-				match (current_settings.delegation_acceptance, settings.delegation_acceptance) {
-					(DelegationAcceptance::Allow, DelegationAcceptance::Deny) => {
-						Exceptions::<T>::try_mutate(&operator, |allowed| {
-							allowed.clear();
-							// Any existing delegators need be added to the allowed list.
-							for delegator in DelegatorsByOperator::<T>::iter_key_prefix(&operator) {
-								allowed
-									.try_insert(delegator)
-									.map_err(|_| Error::<T>::TooManyExceptions)?;
-							}
-							Ok::<_, Error<T>>(())
-						})?;
-					},
-					(DelegationAcceptance::Deny, DelegationAcceptance::Allow) => {
-						Exceptions::<T>::remove(&operator);
-					},
-					_ => {},
-				}
-			}
-
-			OperatorSettingsLookup::<T>::insert(&operator, settings.clone());
-
-			Self::deposit_event(Event::OperatorSettingsUpdated { operator, settings });
-			Ok(())
+			Self::set_operator_settings(operator, settings)
 		}
 
 		/// Block a delegator.
@@ -1257,15 +1234,30 @@ pub mod pallet {
 			Ok(())
 		}
 
-		/// Executed by an account to register as an operator.
+		/// Removed: only governance can register operators, via `register_operator`. Kept so that
+		/// upgraded engines can still decode blocks from the previous runtime, which may contain
+		/// this call.
 		#[pallet::call_index(16)]
-		#[pallet::weight(T::ValidatorWeightInfo::register_as_operator())]
+		#[pallet::weight(Weight::zero())]
 		pub fn register_as_operator(
+			_origin: OriginFor<T>,
+			_settings: OperatorSettings,
+			_vanity_name: VanityName,
+		) -> DispatchResult {
+			Err(Error::<T>::CallRemoved.into())
+		}
+
+		/// Registers an account as an operator. Operators vouch for the validators they onboard, so
+		/// only governance can create them.
+		#[pallet::call_index(24)]
+		#[pallet::weight(T::ValidatorWeightInfo::register_operator())]
+		pub fn register_operator(
 			origin: OriginFor<T>,
+			account_id: T::AccountId,
 			settings: OperatorSettings,
 			vanity_name: VanityName,
 		) -> DispatchResult {
-			let account_id = ensure_signed(origin.clone())?;
+			T::EnsureGovernance::ensure_origin(origin)?;
 			ensure!(
 				settings.fee_bps >= MinimumOperatorFee::<T>::get(),
 				Error::<T>::OperatorFeeTooLow
@@ -1275,16 +1267,20 @@ pub mod pallet {
 
 			T::AccountRoleRegistry::register_as_operator(&account_id)?;
 			T::AccountRoleRegistry::set_vanity_name(&account_id, vanity_name)?;
-			Self::update_operator_settings(origin, settings)?;
-			Ok(())
+			Self::set_operator_settings(account_id, settings)
 		}
 
 		/// Executed by an operator to deregister as an operator.
+		///
+		/// Every validator the operator manages is deregistered along with it: bidding validators
+		/// are withdrawn from the auction and their peer mappings are revoked. All of the
+		/// operator's delegators are undelegated. Refused while any managed validator holds keys,
+		/// or while a rotation is in progress. Accounts keep their funds.
 		#[pallet::call_index(17)]
 		#[pallet::weight(T::ValidatorWeightInfo::deregister_as_operator())]
 		pub fn deregister_as_operator(origin: OriginFor<T>) -> DispatchResult {
 			let operator = T::AccountRoleRegistry::ensure_operator(origin)?;
-			T::AccountRoleRegistry::deregister_as_operator(&operator)
+			Self::deregister_operator(&operator)
 		}
 
 		#[pallet::call_index(18)]
@@ -1517,7 +1513,11 @@ pub mod pallet {
 
 	#[pallet::genesis_config]
 	pub struct GenesisConfig<T: Config> {
-		pub genesis_authorities: BTreeSet<ValidatorIdOf<T>>,
+		/// Genesis authorities, grouped by operator. Operators must already have the operator
+		/// role, and their validators must be funded and unregistered: each validator is onboarded
+		/// with `claim_validator` and `accept_operator`, subject to the same checks as at runtime.
+		pub genesis_authority_operators:
+			Vec<(T::AccountId, OperatorSettings, BTreeSet<T::AccountId>)>,
 		pub epoch_duration: BlockNumberFor<T>,
 		pub bond: T::Amount,
 		pub redemption_period_as_percentage: Percent,
@@ -1529,7 +1529,7 @@ pub mod pallet {
 	impl<T: Config> Default for GenesisConfig<T> {
 		fn default() -> Self {
 			Self {
-				genesis_authorities: Default::default(),
+				genesis_authority_operators: Default::default(),
 				epoch_duration: Zero::zero(),
 				bond: Default::default(),
 				redemption_period_as_percentage: Zero::zero(),
@@ -1562,14 +1562,52 @@ pub mod pallet {
 			Pallet::<T>::try_update_auction_parameters(self.auction_parameters)
 				.expect("we should provide valid auction parameters at genesis");
 
-			self.genesis_authorities.iter().for_each(|v| {
-				Pallet::<T>::activate_bidding(ValidatorIdOf::<T>::into_ref(v))
-					.expect("The account was just created so this can't fail.")
-			});
+			for (operator, settings, validators) in &self.genesis_authority_operators {
+				// In the runtime, account-roles genesis registers the operators first. The mock
+				// role registry has no genesis, so the pallet's own tests do it here.
+				#[cfg(test)]
+				{
+					use frame_support::traits::HandleLifetime;
+					for account_id in core::iter::once(operator).chain(validators) {
+						frame_system::Provider::<T>::created(account_id).unwrap();
+					}
+					T::AccountRoleRegistry::register_as_operator(operator).unwrap();
+				}
+				Pallet::<T>::set_operator_settings(operator.clone(), settings.clone())
+					.expect("Genesis operator settings must be valid.");
+				// The genesis epoch has no auction to produce the snapshot that later epochs use
+				// for reward and slash distribution. Each validator bids exactly the genesis bond.
+				let mut snapshot = DelegationSnapshot::init(operator, settings.fee_bps);
+				for validator in validators {
+					Pallet::<T>::claim_validator(
+						frame_system::RawOrigin::Signed(operator.clone()).into(),
+						validator.clone(),
+					)
+					.expect("Genesis operators must be able to claim their validators.");
+					Pallet::<T>::accept_operator(
+						frame_system::RawOrigin::Signed(validator.clone()).into(),
+						operator.clone(),
+					)
+					.expect("Genesis validators must be able to accept their operator.");
+					Pallet::<T>::activate_bidding(validator)
+						.expect("The account was just registered so this can't fail.");
+					snapshot.validators.insert(validator.clone(), self.bond);
+				}
+				if !validators.is_empty() {
+					snapshot.register_for_epoch::<T>(GENESIS_EPOCH);
+				}
+			}
 
 			Pallet::<T>::initialise_new_epoch(
 				GENESIS_EPOCH,
-				&self.genesis_authorities.iter().cloned().collect(),
+				&self
+					.genesis_authority_operators
+					.iter()
+					.flat_map(|(_, _, validators)| validators)
+					.map(|validator| ValidatorIdOf::<T>::from_ref(validator).clone())
+					.collect::<BTreeSet<_>>()
+					.into_iter()
+					.collect(),
 				self.bond,
 			);
 		}
@@ -1686,6 +1724,108 @@ impl<T: Config> Pallet<T> {
 			});
 			Self::deposit_event(Event::ValidatorRemovedFromOperator { validator, operator });
 		}
+	}
+
+	fn set_operator_settings(operator: T::AccountId, settings: OperatorSettings) -> DispatchResult {
+		ensure!(settings.fee_bps >= MinimumOperatorFee::<T>::get(), Error::<T>::OperatorFeeTooLow);
+		ensure!(settings.fee_bps <= MAX_OPERATOR_FEE, Error::<T>::OperatorFeeTooHigh);
+
+		if let Some(current_settings) = OperatorSettingsLookup::<T>::get(&operator) {
+			match (current_settings.delegation_acceptance, settings.delegation_acceptance) {
+				(DelegationAcceptance::Allow, DelegationAcceptance::Deny) => {
+					Exceptions::<T>::try_mutate(&operator, |allowed| {
+						allowed.clear();
+						// Any existing delegators need be added to the allowed list.
+						for delegator in DelegatorsByOperator::<T>::iter_key_prefix(&operator) {
+							allowed
+								.try_insert(delegator)
+								.map_err(|_| Error::<T>::TooManyExceptions)?;
+						}
+						Ok::<_, Error<T>>(())
+					})?;
+				},
+				(DelegationAcceptance::Deny, DelegationAcceptance::Allow) => {
+					Exceptions::<T>::remove(&operator);
+				},
+				_ => {},
+			}
+		}
+
+		OperatorSettingsLookup::<T>::insert(&operator, settings.clone());
+
+		Self::deposit_event(Event::OperatorSettingsUpdated { operator, settings });
+		Ok(())
+	}
+
+	/// Removes the account's peer mapping and tells the engines to drop the peer. Returns whether
+	/// a mapping existed.
+	pub fn revoke_peer_mapping(account_id: &T::AccountId) -> bool {
+		if let Some((peer_id, _, _)) = AccountPeerMapping::<T>::take(account_id) {
+			MappedPeers::<T>::remove(peer_id);
+			T::CfePeerRegistration::peer_deregistered(
+				ValidatorIdOf::<T>::from_ref(account_id).clone(),
+				peer_id,
+			);
+			true
+		} else {
+			false
+		}
+	}
+
+	/// Withdraws a validator from future auctions. Refused during the auction phase, so that bids
+	/// stay put until the auction resolves, and while safe mode disables it.
+	fn deactivate_bidding(account_id: &T::AccountId) -> DispatchResult {
+		ensure!(T::SafeMode::get().stop_bidding_enabled, Error::<T>::StopBiddingDisabled);
+		ensure!(!Self::is_auction_phase(), Error::<T>::AuctionPhase);
+
+		ActiveBidder::<T>::try_mutate(|bidders| {
+			bidders.remove(account_id).then_some(()).ok_or(Error::<T>::AlreadyNotBidding)
+		})?;
+		Self::deposit_event(Event::StoppedBidding { account_id: account_id.clone() });
+		Ok(())
+	}
+
+	/// Deregisters a validator, withdrawing it from the auction first under the same rules as
+	/// `stop_bidding`. Key holders are refused, and so is any change mid-rotation, when the
+	/// validator may be part of the incoming authority set. The usual deregistration checks still
+	/// apply. The account keeps its funds.
+	///
+	/// Changes are not reverted on error: call from a transactional context.
+	pub fn deregister_validator(account_id: &T::AccountId) -> DispatchResult {
+		ensure!(
+			CurrentRotationPhase::<T>::get() == RotationPhase::Idle,
+			Error::<T>::RotationInProgress
+		);
+		ensure!(
+			!EpochHistory::<T>::is_keyholder(ValidatorIdOf::<T>::from_ref(account_id)),
+			Error::<T>::StillKeyHolder
+		);
+		if Self::is_bidding(account_id) {
+			Self::deactivate_bidding(account_id)?;
+		}
+		T::AccountRoleRegistry::deregister_as_validator(account_id)
+	}
+
+	/// An operator is active while any validator it manages holds keys: deregistering the
+	/// operator deregisters its validators, which would break signing with those keys.
+	pub fn is_active_operator(operator: &T::AccountId) -> bool {
+		ManagedValidators::<T>::get(operator).iter().any(|validator| {
+			EpochHistory::<T>::is_keyholder(ValidatorIdOf::<T>::from_ref(validator))
+		})
+	}
+
+	/// Deregisters the operator along with every validator it manages, and undelegates all of its
+	/// delegators. Bidding validators are withdrawn from the auction. Refused while any managed
+	/// validator holds keys, or during a rotation, when they may be part of the incoming authority
+	/// set. Accounts keep their funds.
+	///
+	/// Changes are not reverted on error: call from a transactional context.
+	pub fn deregister_operator(operator: &T::AccountId) -> DispatchResult {
+		ValidatorDeregistrationHooks::<T>::check(operator)?;
+		for validator in ManagedValidators::<T>::get(operator) {
+			Self::deregister_validator(&validator)?;
+		}
+		T::AccountRoleRegistry::deregister_as_operator(operator)
 	}
 
 	/// Makes the transition to the next epoch.
@@ -2624,12 +2764,7 @@ impl<T: Config> DeregistrationHooks for ValidatorDeregistrationHooks<T> {
 				CurrentRotationPhase::<T>::get() == RotationPhase::Idle,
 				Error::<T>::RotationInProgress
 			);
-			ensure!(
-				((Pallet::<T>::last_expired_epoch() + 1)..=Pallet::<T>::current_epoch()).all(
-					|epoch_index| !DelegationSnapshots::<T>::contains_key(epoch_index, account_id)
-				),
-				Error::<T>::OperatorStillActive,
-			);
+			ensure!(!Pallet::<T>::is_active_operator(account_id), Error::<T>::OperatorStillActive);
 		}
 
 		Ok(())
@@ -2659,11 +2794,7 @@ impl<T: Config> ValidatorDeregistrationHooks<T> {
 			frame_system::RawOrigin::Signed(account_id.clone()).into(),
 		);
 
-		if let Some((peer_id, _, _)) = AccountPeerMapping::<T>::take(account_id) {
-			MappedPeers::<T>::remove(peer_id);
-			T::CfePeerRegistration::peer_deregistered(validator_id.clone(), peer_id);
-		}
-
+		Pallet::<T>::revoke_peer_mapping(account_id);
 		Pallet::<T>::do_remove_from_operator(account_id.clone());
 
 		ClaimedValidators::<T>::remove(account_id);
@@ -2722,6 +2853,8 @@ pub struct DelegatedAccountCleanup<T>(PhantomData<T>);
 
 impl<T: Config> OnKilledAccount<T::AccountId> for DelegatedAccountCleanup<T> {
 	fn on_killed_account(account_id: &T::AccountId) {
+		// Unregistered accounts can be claimed, so the claim may outlive the account.
+		ClaimedValidators::<T>::remove(account_id);
 		if let Some((operator, max_bid)) = Pallet::<T>::take_delegation_choice(account_id) {
 			Pallet::<T>::deposit_event(Event::Undelegated {
 				delegator: account_id.clone(),

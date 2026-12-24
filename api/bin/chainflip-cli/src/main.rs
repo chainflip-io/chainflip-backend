@@ -169,10 +169,6 @@ async fn run_cli() -> Result<()> {
 					},
 				},
 				Validator(subcommand) => match subcommand {
-					ValidatorSubcommands::RegisterAccount => {
-						api.validator_api().register_account().await?;
-						println!("Validator account successfully registered.");
-					},
 					ValidatorSubcommands::DeregisterAccount => {
 						api.validator_api().deregister_account().await?;
 						println!("Validator account successfully deregistered.");

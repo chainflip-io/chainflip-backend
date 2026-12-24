@@ -156,9 +156,9 @@ pub enum WhitelistSubcommands {
 
 #[derive(clap::Subcommand, Clone, Debug)]
 pub enum ValidatorSubcommands {
-	/// Register this account as a validator account.
-	RegisterAccount,
-	/// De-register this validator account.
+	/// De-register this validator account, leaving its operator. Refused while the validator
+	/// holds keys or is bonded, during the auction phase while it is bidding, or during a
+	/// rotation.
 	DeregisterAccount,
 	/// Rotate your session keys.
 	RotateKeys,
@@ -172,12 +172,15 @@ pub enum ValidatorSubcommands {
 		/// Maximum bid in FLIP. Up to 6 decimal places; additional precision is rounded.
 		max_bid: Option<f64>,
 	},
-	/// Accept an operator's claim to manage this validator.
+	/// Accept an operator's claim to manage this validator. This is the only way to become a
+	/// validator: the operator must first claim this account, which must not have a role yet and
+	/// must hold at least the minimum validator stake.
 	AcceptOperator {
 		/// The operator account ID to accept
 		operator_id: String,
 	},
-	/// Remove the operator from managing this validator.
+	/// Remove the operator from managing this validator. Every validator must have an operator, so
+	/// this also de-registers the validator, with the same restrictions as `deregister-account`.
 	RemoveOperator,
 }
 

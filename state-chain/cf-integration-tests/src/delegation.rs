@@ -21,13 +21,16 @@ use sp_std::collections::btree_set::BTreeSet;
 
 use crate::{
 	genesis::GENESIS_BALANCE,
-	network::{self, new_account, Network},
+	network::{self, Network},
 	AccountId, AuthorityCount, RuntimeOrigin,
 };
 
 use cf_primitives::{AccountRole, FlipBalance};
-use cf_traits::{AccountInfo, AccountRoleRegistry, EpochInfo, FundAccount, FundingSource};
+use cf_traits::{
+	AccountInfo, AccountRoleRegistry, EpochInfo, FundAccount, FundingSource, HistoricalEpoch,
+};
 use frame_support::{assert_noop, assert_ok};
+use pallet_cf_funding::RedemptionAmount;
 use pallet_cf_validator::{DelegationAcceptance, OperatorSettings};
 use sp_runtime::{traits::Zero, PerU16};
 use state_chain_runtime::{
@@ -42,16 +45,12 @@ pub(crate) fn setup_delegation(
 	operator_cut: u32,
 	delegators: BTreeMap<AccountId, Balance>,
 ) {
-	new_account(&operator, AccountRole::Operator);
-
-	assert_ok!(Validator::claim_validator(
-		RuntimeOrigin::signed(operator.clone()),
-		validator.clone()
-	));
-	assert_ok!(Validator::accept_operator(
-		RuntimeOrigin::signed(validator.clone()),
-		operator.clone(),
-	));
+	// Validators can only join an operator while unregistered, so genesis validators are linked
+	// to their operator at genesis (see `ExtBuilder::with_operator`).
+	assert_eq!(
+		pallet_cf_validator::OperatorChoice::<Runtime>::get(&validator),
+		Some(operator.clone())
+	);
 	assert_ok!(Validator::update_operator_settings(
 		RuntimeOrigin::signed(operator.clone()),
 		OperatorSettings {
@@ -60,10 +59,6 @@ pub(crate) fn setup_delegation(
 		},
 	));
 
-	assert_eq!(
-		pallet_cf_validator::OperatorChoice::<Runtime>::get(&validator),
-		Some(operator.clone())
-	);
 	assert!(pallet_cf_validator::OperatorSettingsLookup::<Runtime>::get(operator.clone()).is_some());
 
 	let delegators: BTreeMap<_, _> = delegators
@@ -107,11 +102,10 @@ fn block_author_rewards_are_distributed_among_delegators() {
 	super::genesis::with_test_defaults()
 		.epoch_duration(EPOCH_DURATION_BLOCKS)
 		.max_authorities(MAX_AUTHORITIES)
-		.with_additional_accounts(&[(
-			managed_validator.clone(),
-			AccountRole::Validator,
-			GENESIS_BALANCE / 5,
-		)])
+		.with_operator(
+			AccountId::from([0xe1; 32]),
+			[(managed_validator.clone(), GENESIS_BALANCE / 5)],
+		)
 		.build()
 		.execute_with(|| {
 			let (mut testnet, _, _) = network::fund_authorities_and_join_auction(MAX_AUTHORITIES);
@@ -200,11 +194,10 @@ fn slashings_are_distributed_among_delegators() {
 	super::genesis::with_test_defaults()
 		.epoch_duration(EPOCH_DURATION_BLOCKS)
 		.max_authorities(MAX_AUTHORITIES)
-		.with_additional_accounts(&[(
-			managed_validator.clone(),
-			AccountRole::Validator,
-			GENESIS_BALANCE / 5,
-		)])
+		.with_operator(
+			AccountId::from([0xe1; 32]),
+			[(managed_validator.clone(), GENESIS_BALANCE / 5)],
+		)
 		.build()
 		.execute_with(|| {
 			let (mut testnet, _, _) = network::fund_authorities_and_join_auction(MAX_AUTHORITIES);
@@ -294,11 +287,10 @@ fn delegator_stays_bonded_until_rotation_after_undelegating() {
 	let managed_validator: AccountId = AccountId::from([0xcf; 32]);
 	super::genesis::with_test_defaults()
 		.max_authorities(MAX_AUTHORITIES)
-		.with_additional_accounts(&[(
-			managed_validator.clone(),
-			AccountRole::Validator,
-			GENESIS_BALANCE / 5,
-		)])
+		.with_operator(
+			AccountId::from([0xe1; 32]),
+			[(managed_validator.clone(), GENESIS_BALANCE / 5)],
+		)
 		.build()
 		.execute_with(|| {
 			let (mut testnet, _, _) = network::fund_authorities_and_join_auction(MAX_AUTHORITIES);
@@ -345,11 +337,10 @@ fn pending_delegator_cannot_become_broker_during_rotation() {
 	let managed_validator: AccountId = AccountId::from([0xcf; 32]);
 	super::genesis::with_test_defaults()
 		.max_authorities(MAX_AUTHORITIES)
-		.with_additional_accounts(&[(
-			managed_validator.clone(),
-			AccountRole::Validator,
-			GENESIS_BALANCE / 5,
-		)])
+		.with_operator(
+			AccountId::from([0xe1; 32]),
+			[(managed_validator.clone(), GENESIS_BALANCE / 5)],
+		)
 		.build()
 		.execute_with(|| {
 			let (mut testnet, _, _) = network::fund_authorities_and_join_auction(MAX_AUTHORITIES);
@@ -418,5 +409,135 @@ fn pending_delegator_cannot_become_broker_during_rotation() {
 
 			testnet.move_to_the_next_epoch();
 			assert!(!Flip::bond(&late_delegator).is_zero());
+		});
+}
+
+/// The full lifecycle of a validator: an operator onboards it, it wins a seat, leaves the authority
+/// set, and is deregistered with its operator once it no longer holds keys, after which it can
+/// redeem.
+#[test]
+fn validator_onboarding_and_exit_through_an_operator() {
+	const EPOCH_DURATION_BLOCKS: u32 = 200;
+	const MAX_AUTHORITIES: AuthorityCount = 4;
+	const OPERATOR_FEE_BPS: u32 = 2000;
+	let operator = AccountId::from([0xe1; 32]);
+	let delegator = AccountId::from([0xa0; 32]);
+	let fund = |account_id: &AccountId, amount: FlipBalance| {
+		Funding::fund_account(
+			account_id.clone(),
+			amount,
+			FundingSource::EthTransaction {
+				tx_hash: Default::default(),
+				funder: Default::default(),
+			},
+		)
+	};
+	super::genesis::with_test_defaults()
+		.epoch_duration(EPOCH_DURATION_BLOCKS)
+		.max_authorities(MAX_AUTHORITIES)
+		.build()
+		.execute_with(|| {
+			let (mut testnet, _) = Network::create(0, &Validator::current_authorities());
+
+			// Governance registers the operator.
+			fund(&operator, GENESIS_BALANCE);
+			assert_ok!(Validator::register_operator(
+				pallet_cf_governance::RawOrigin::GovernanceApproval.into(),
+				operator.clone(),
+				OperatorSettings {
+					fee_bps: OPERATOR_FEE_BPS,
+					delegation_acceptance: DelegationAcceptance::Allow,
+				},
+				b"Operator".to_vec().try_into().unwrap(),
+			));
+
+			// A fresh account is claimed by the operator and accepts, which registers it.
+			let validator = testnet.create_engine();
+			testnet
+				.state_chain_gateway_contract
+				.fund_account(validator.clone(), GENESIS_BALANCE);
+			testnet.move_forward_blocks(2);
+			assert_eq!(
+				<AccountRoles as AccountRoleRegistry<Runtime>>::account_role(&validator),
+				AccountRole::Unregistered
+			);
+			assert_ok!(Validator::claim_validator(
+				RuntimeOrigin::signed(operator.clone()),
+				validator.clone()
+			));
+			frame_system::Pallet::<Runtime>::reset_events();
+			assert_ok!(Validator::accept_operator(
+				RuntimeOrigin::signed(validator.clone()),
+				operator.clone()
+			));
+			assert_eq!(
+				<AccountRoles as AccountRoleRegistry<Runtime>>::account_role(&validator),
+				AccountRole::Validator
+			);
+			// Indexers depend on this order.
+			assert_eq!(
+				frame_system::Pallet::<Runtime>::events()
+					.into_iter()
+					.filter_map(|record| match record.event {
+						e @ (RuntimeEvent::AccountRoles(
+							pallet_cf_account_roles::Event::AccountRoleRegistered { .. },
+						) |
+						RuntimeEvent::Validator(
+							pallet_cf_validator::Event::OperatorAcceptedByValidator { .. },
+						)) => Some(e),
+						_ => None,
+					})
+					.collect::<Vec<_>>(),
+				vec![
+					RuntimeEvent::AccountRoles(
+						pallet_cf_account_roles::Event::AccountRoleRegistered {
+							account_id: validator.clone(),
+							role: AccountRole::Validator,
+						}
+					),
+					RuntimeEvent::Validator(
+						pallet_cf_validator::Event::OperatorAcceptedByValidator {
+							validator: validator.clone(),
+							operator: operator.clone(),
+						}
+					),
+				]
+			);
+
+			// It sets up its session keys and peer id, starts bidding and wins a seat.
+			network::setup_account_and_peer_mapping(&validator);
+			network::Cli::start_bidding(&validator);
+			fund(&delegator, 2 * GENESIS_BALANCE);
+			assert_ok!(Validator::delegate(
+				RuntimeOrigin::signed(delegator.clone()),
+				operator.clone(),
+				pallet_cf_validator::DelegationAmount::Max
+			));
+			testnet.move_to_the_next_epoch();
+			assert!(pallet_cf_validator::CurrentAuthorities::<Runtime>::get().contains(&validator));
+
+			// It leaves the authority set at the next rotation, but holds keys until its last
+			// epoch expires a rotation later, which keeps the operator from deregistering.
+			network::Cli::stop_bidding(&validator);
+			testnet.move_to_the_next_epoch();
+			assert!(!pallet_cf_validator::CurrentAuthorities::<Runtime>::get().contains(&validator));
+			assert!(pallet_cf_validator::EpochHistory::<Runtime>::is_keyholder(&validator));
+			assert_noop!(
+				Validator::deregister_as_operator(RuntimeOrigin::signed(operator.clone())),
+				pallet_cf_validator::Error::<Runtime>::OperatorStillActive
+			);
+
+			testnet.move_to_the_next_epoch();
+			assert!(!pallet_cf_validator::EpochHistory::<Runtime>::is_keyholder(&validator));
+
+			// Deregistering the operator deregisters its validator and undelegates its delegator.
+			assert_ok!(Validator::deregister_as_operator(RuntimeOrigin::signed(operator.clone())));
+			assert!(AccountRoles::is_unregistered(&operator));
+			assert!(AccountRoles::is_unregistered(&validator));
+			assert!(!pallet_cf_validator::DelegationChoice::<Runtime>::contains_key(&delegator));
+
+			// The validator's funds are no longer bonded, so it can redeem them.
+			assert!(Flip::bond(&validator).is_zero());
+			network::Cli::redeem(&validator, RedemptionAmount::Max, Default::default());
 		});
 }
