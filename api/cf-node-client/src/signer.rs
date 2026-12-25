@@ -14,6 +14,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
+use cf_primitives::FlipBalance;
 use codec::Encode;
 use sp_core::Pair;
 use sp_runtime::{
@@ -29,6 +30,7 @@ use state_chain_runtime::{AccountId, Signature};
 pub struct PairSigner<P: Pair> {
 	pub account_id: AccountId,
 	signer: P,
+	tip: FlipBalance,
 }
 
 impl<P> PairSigner<P>
@@ -40,7 +42,13 @@ where
 	/// Creates a new [`Signer`] from a [`Pair`].
 	pub fn new(signer: P) -> Self {
 		let account_id = <Signature as Verify>::Signer::from(signer.public()).into_account();
-		Self { account_id, signer }
+		Self { account_id, signer, tip: 0 }
+	}
+
+	/// A tip raises the priority of this signer's extrinsics in the transaction pool, so they
+	/// replace a same-nonce extrinsic from another client signing for the same account.
+	pub fn with_tip(self, tip: FlipBalance) -> Self {
+		Self { tip, ..self }
 	}
 
 	/// Returns a signed extrinsic that matches the provided call
@@ -72,9 +80,8 @@ where
 			frame_system::CheckEra::from(era),
 			frame_system::CheckNonce::from(nonce),
 			frame_system::CheckWeight::new(),
-			// This is the tx fee tip. Normally this determines transaction priority. We currently
-			// ignore this in the runtime but it needs to be set to some default value.
-			state_chain_runtime::ChargeTransactionPayment::from(0),
+			// The tip is charged on top of the fee and raises the extrinsic's pool priority.
+			state_chain_runtime::ChargeTransactionPayment::from(self.tip),
 			frame_metadata_hash_extension::CheckMetadataHash::<state_chain_runtime::Runtime>::new(
 				false,
 			),

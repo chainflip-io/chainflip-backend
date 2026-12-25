@@ -58,6 +58,7 @@ impl QueryApi {
 			false,
 			false,
 			None,
+			0,
 		)
 		.await?;
 

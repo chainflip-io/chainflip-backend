@@ -59,6 +59,13 @@ async fn main() {
 	})
 }
 
+/// A validator's engine signs Operational extrinsics (votes, witnesses) with the same account and
+/// tracks its nonce locally, so it keeps reusing the nonce of a pending CLI extrinsic. Operational
+/// extrinsics get a priority boost of 5x their fee, which puts engine votes at roughly 2e17. A
+/// Normal extrinsic's priority is `(tip + 1) * max_tx_per_block`, so this tip puts CLI extrinsics
+/// above the engine's, and the engine's extrinsic is the one that gets replaced and resubmitted.
+const CLI_EXTRINSIC_TIP: u128 = FLIPPERINOS_PER_FLIP / 100;
+
 async fn run_cli() -> Result<()> {
 	let command_line_opts = CLICommandLineOptions::parse();
 
@@ -80,7 +87,12 @@ async fn run_cli() -> Result<()> {
 
 	task_scope(|scope| {
 		async move {
-			let api = StateChainApi::connect(scope, cli_settings.state_chain).await?;
+			let api = StateChainApi::connect_with_tip(
+				scope,
+				cli_settings.state_chain,
+				CLI_EXTRINSIC_TIP,
+			)
+			.await?;
 			match command_line_opts.cmd {
 				Broker(subcommand) => match subcommand {
 					BrokerSubcommands::WithdrawFees(params) => {
