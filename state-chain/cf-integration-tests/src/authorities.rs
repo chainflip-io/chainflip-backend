@@ -26,11 +26,15 @@ use cf_traits::{AsyncResult, EpochInfo, KeyRotationStatusOuter, KeyRotator};
 use cf_utilities::assert_matches;
 
 use pallet_cf_environment::{AssethubVaultAccountId, SafeModeUpdate};
+use pallet_cf_threshold_signature::{
+	CeremonyContext, KeyRotationStatus, PendingCeremonies, PendingKeyRotation, RequestContext,
+	StageTimeouts, ThresholdCeremonyType, MAX_BLAMELESS_KEY_VERIFICATION_RETRIES,
+};
 use pallet_cf_validator::{CurrentRotationPhase, RotationPhase};
 use state_chain_runtime::{
-	AssethubInstance, BitcoinThresholdSigner, Environment, EvmInstance, EvmThresholdSigner,
-	PolkadotCryptoInstance, PolkadotThresholdSigner, Runtime, RuntimeOrigin, SolanaInstance,
-	SolanaThresholdSigner, Validator,
+	AssethubInstance, BitcoinInstance, BitcoinThresholdSigner, Environment, EvmInstance,
+	EvmThresholdSigner, PolkadotCryptoInstance, PolkadotThresholdSigner, Runtime, RuntimeOrigin,
+	SolanaInstance, SolanaThresholdSigner, Validator,
 };
 
 // Helper function that creates a network, funds backup nodes, and have them join the auction.
@@ -376,9 +380,123 @@ fn authority_rotation_can_recover_after_key_handover_fails() {
 				AsyncResult::Ready(KeyRotationStatusOuter::Failed(BTreeSet::default()))
 			);
 
-			// Key handovers are retried after failure.
-			// Authority rotation can recover and succeed.
+			// Nobody was blamed, so the rotation restarts from keygen and succeeds.
 			testnet.set_active_all_nodes(true);
+
+			testnet.move_forward_blocks(VAULT_ROTATION_BLOCKS);
+			assert_eq!(GENESIS_EPOCH + 2, Validator::epoch_index(), "We should be in a new epoch");
+		});
+}
+
+/// Runs the second rotation up to the Bitcoin key handover verification request, with every engine
+/// offline so that nobody signs it. Returns the signing timeout in blocks.
+fn send_btc_handover_verification_to_offline_engines(testnet: &mut network::Network) -> u32 {
+	// The first rotation has no key to hand over.
+	testnet.move_to_the_next_epoch();
+	testnet.move_to_the_end_of_epoch();
+
+	// Engines respond at the end of a block and the handover outcome is resolved at the start of
+	// the next one, which is also when the verification request goes out. Going offline in between
+	// means nobody signs it.
+	let all_handover_outcomes_reported = || {
+		matches!(
+			PendingKeyRotation::<Runtime, BitcoinInstance>::get(),
+			Some(KeyRotationStatus::AwaitingKeyHandover { ref response_status, .. })
+				if response_status.remaining_candidate_count() == 0
+		)
+	};
+	for _ in 0..VAULT_ROTATION_BLOCKS {
+		if all_handover_outcomes_reported() {
+			break;
+		}
+		testnet.move_forward_blocks(1);
+	}
+	assert!(all_handover_outcomes_reported());
+	testnet.set_active_all_nodes(false);
+
+	testnet.move_forward_blocks(1);
+	assert_matches!(
+		PendingKeyRotation::<Runtime, BitcoinInstance>::get(),
+		Some(KeyRotationStatus::AwaitingKeyHandoverVerification { .. })
+	);
+
+	StageTimeouts::<Runtime, BitcoinInstance>::get().signing_response_timeout_blocks()
+}
+
+/// Regression test for PRO-3126: a handover verification that fails with nobody to blame used to
+/// park the Bitcoin signer in `Failed`, which `key_handover` cannot resume from.
+#[test]
+fn authority_rotation_recovers_after_blameless_key_handover_verification_failure() {
+	const EPOCH_BLOCKS: u32 = 1000;
+	const MAX_AUTHORITIES: AuthorityCount = 10;
+	super::genesis::with_test_defaults()
+		.epoch_duration(EPOCH_BLOCKS)
+		.max_authorities(MAX_AUTHORITIES)
+		.build()
+		.execute_with(|| {
+			let (mut testnet, _, _) = fund_authorities_and_join_auction(MAX_AUTHORITIES);
+			let signing_timeout = send_btc_handover_verification_to_offline_engines(&mut testnet);
+			let first_ceremony_id = BitcoinThresholdSigner::ceremony_id_counter();
+
+			// Every signer is unresponsive: too many to blame, so the ceremony fails blamelessly.
+			testnet.move_forward_blocks(signing_timeout);
+
+			let retry_ceremony_id = BitcoinThresholdSigner::ceremony_id_counter();
+			assert!(retry_ceremony_id > first_ceremony_id);
+			assert_matches!(
+				PendingCeremonies::<Runtime, BitcoinInstance>::get(retry_ceremony_id),
+				Some(CeremonyContext {
+					threshold_ceremony_type: ThresholdCeremonyType::KeygenVerification,
+					request_context: RequestContext { attempt_count: 1, .. },
+					..
+				})
+			);
+			assert_matches!(
+				PendingKeyRotation::<Runtime, BitcoinInstance>::get(),
+				Some(KeyRotationStatus::AwaitingKeyHandoverVerification { .. })
+			);
+			assert_matches!(
+				Validator::current_rotation_phase(),
+				RotationPhase::KeyHandoversInProgress(..)
+			);
+			assert_eq!(AllVaults::status(), AsyncResult::Pending);
+
+			// The engines missed the retry request while offline, so the next attempt is the one
+			// that succeeds.
+			testnet.set_active_all_nodes(true);
+			testnet.move_forward_blocks(signing_timeout + VAULT_ROTATION_BLOCKS);
+			assert_eq!(GENESIS_EPOCH + 2, Validator::epoch_index(), "We should be in a new epoch");
+		});
+}
+
+#[test]
+fn authority_rotation_restarts_keygen_once_blameless_verification_retries_run_out() {
+	const EPOCH_BLOCKS: u32 = 1000;
+	const MAX_AUTHORITIES: AuthorityCount = 10;
+	super::genesis::with_test_defaults()
+		.epoch_duration(EPOCH_BLOCKS)
+		.max_authorities(MAX_AUTHORITIES)
+		.build()
+		.execute_with(|| {
+			let (mut testnet, _, _) = fund_authorities_and_join_auction(MAX_AUTHORITIES);
+			let signing_timeout = send_btc_handover_verification_to_offline_engines(&mut testnet);
+
+			// The first attempt and every retry time out.
+			testnet.move_forward_blocks(
+				(MAX_BLAMELESS_KEY_VERIFICATION_RETRIES + 1) * signing_timeout,
+			);
+			assert_eq!(
+				PendingKeyRotation::<Runtime, BitcoinInstance>::get(),
+				Some(KeyRotationStatus::Failed { offenders: Default::default() })
+			);
+
+			// Back online in time for the new keygen request.
+			testnet.set_active_all_nodes(true);
+			testnet.move_forward_blocks(1);
+			assert_matches!(
+				Validator::current_rotation_phase(),
+				RotationPhase::KeygensInProgress(..)
+			);
 
 			testnet.move_forward_blocks(VAULT_ROTATION_BLOCKS);
 			assert_eq!(GENESIS_EPOCH + 2, Validator::epoch_index(), "We should be in a new epoch");
