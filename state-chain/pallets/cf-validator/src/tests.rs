@@ -2073,6 +2073,56 @@ fn should_expire_all_previous_epochs() {
 	});
 }
 
+#[test]
+fn postponed_epoch_expiry_does_not_skip_epochs() {
+	new_test_ext().execute_with(|| {
+		const BOND: u128 = 100;
+		ValidatorPallet::transition_to_next_epoch(vec![1, 2, 3, 4], BOND);
+		let larger_epoch = ValidatorPallet::current_epoch();
+		ValidatorPallet::transition_to_next_epoch(vec![1], BOND);
+		let smaller_epoch = ValidatorPallet::current_epoch();
+		ValidatorPallet::transition_to_next_epoch(vec![1], BOND);
+
+		// Expire genesis first, so that the larger epoch is the next one due.
+		ValidatorPallet::expire_epochs_up_to(GENESIS_EPOCH, Weight::from_all(u64::MAX));
+		assert_eq!(LastExpiredEpoch::<Test>::get(), GENESIS_EPOCH);
+		assert_eq!(larger_epoch, GENESIS_EPOCH + 1);
+
+		// Enough weight for the smaller epoch, but not for the larger one before it.
+		let weight = <() as WeightInfo>::expire_epoch(1);
+		assert!(!weight.all_gte(<() as WeightInfo>::expire_epoch(4)));
+		ValidatorPallet::expire_epochs_up_to(smaller_epoch, weight);
+
+		assert_eq!(LastExpiredEpoch::<Test>::get(), GENESIS_EPOCH);
+		assert!(HistoricalAuthorities::<Test>::contains_key(larger_epoch));
+		assert!(HistoricalAuthorities::<Test>::contains_key(smaller_epoch));
+
+		// The next expiry with enough weight catches up on the postponed epochs.
+		ValidatorPallet::expire_epochs_up_to(smaller_epoch, Weight::from_all(u64::MAX));
+
+		assert_eq!(LastExpiredEpoch::<Test>::get(), smaller_epoch);
+		assert!(!HistoricalAuthorities::<Test>::contains_key(larger_epoch));
+		assert!(!HistoricalAuthorities::<Test>::contains_key(smaller_epoch));
+	});
+}
+
+#[test]
+#[cfg_attr(debug_assertions, should_panic(expected = "Attempted to expire epoch"))]
+fn expiring_the_current_epoch_is_refused() {
+	new_test_ext().execute_with(|| {
+		let initial_last_expired = LastExpiredEpoch::<Test>::get();
+		ValidatorPallet::transition_to_next_epoch(vec![1], 100);
+		let current_epoch = ValidatorPallet::current_epoch();
+
+		ValidatorPallet::expire_epochs_up_to(current_epoch, Weight::from_all(u64::MAX));
+
+		// Only reached without debug assertions, where the guard logs instead of panicking.
+		assert_eq!(LastExpiredEpoch::<Test>::get(), initial_last_expired);
+		assert!(HistoricalAuthorities::<Test>::contains_key(GENESIS_EPOCH));
+		assert!(HistoricalAuthorities::<Test>::contains_key(current_epoch));
+	});
+}
+
 #[cfg(test)]
 mod operator {
 	use cf_test_utilities::assert_has_event;
