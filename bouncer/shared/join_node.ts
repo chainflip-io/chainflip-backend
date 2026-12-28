@@ -2,12 +2,14 @@ import { readFileSync } from 'fs';
 import { createStateChainKeypair, sleep, waitForNodeHealthy } from 'shared/utils';
 import { fundFlip } from 'shared/fund_flip';
 import { getChainflipApi } from 'shared/utils/substrate';
-import { ChainflipIO } from 'shared/utils/chainflip_io';
-import { accountRolesAccountRoleRegisteredEvent } from 'generated/events/accountRoles/accountRoleRegistered';
+import { ChainflipIO, partialAccountFromUri } from 'shared/utils/chainflip_io';
+import { AccountRole, setupAccount } from 'shared/setup_account';
+import { validatorOperatorAcceptedByValidatorEvent } from 'generated/events/validator/operatorAcceptedByValidator';
 import { validatorStartedBiddingEvent } from 'generated/events/validator/startedBidding';
+import { validatorValidatorClaimedEvent } from 'generated/events/validator/validatorClaimed';
 
 export type JoinNodeOptions = {
-  /** Only used to label logs and errors. */
+  /** Labels logs and errors, and names the operator that manages the node. */
   name: string;
   /** File holding the hex seed of the node's State Chain account. */
   signingKeyFile: string;
@@ -99,11 +101,26 @@ export async function joinNode<A = []>(parentCf: ChainflipIO<A>, options: JoinNo
 
   const role = await chainflip.query.accountRoles.accountRoles(address);
   if (role === undefined || role === 'Unregistered') {
-    cf.info('Registering as a validator');
+    // An account only becomes a validator by accepting the claim of an operator.
+    const operatorUri = `//Operator_${name}` as const;
+    const operator = (await setupAccount(cf, operatorUri, AccountRole.Operator)).address;
+
+    const claims = await chainflip.query.validator.claimedValidators(address);
+    if (!claims.some((claimant) => claimant.eq(operator))) {
+      cf.info(`Claiming as a validator of ${operatorUri}`);
+      await cf.with({ account: partialAccountFromUri(operatorUri) }).submitExtrinsic({
+        extrinsic: (api) => api.tx.validator.claimValidator(address),
+        expectedEvent: validatorValidatorClaimedEvent.refine(
+          (event) => event.validator === address && event.operator === operator,
+        ),
+      });
+    }
+
+    cf.info(`Registering as a validator of ${operatorUri}`);
     await cf.submitExtrinsic({
-      extrinsic: (api) => api.tx.validator.registerAsValidator(),
-      expectedEvent: accountRolesAccountRoleRegisteredEvent.refine(
-        (event) => event.accountId === address,
+      extrinsic: (api) => api.tx.validator.acceptOperator(operator),
+      expectedEvent: validatorOperatorAcceptedByValidatorEvent.refine(
+        (event) => event.validator === address && event.operator === operator,
       ),
     });
   } else if (role !== 'Validator') {
