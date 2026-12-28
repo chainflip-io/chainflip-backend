@@ -348,7 +348,7 @@ mod tests {
 		sol::retry_rpc::SolRetryRpcClient,
 	};
 
-	use cf_chains::{sol::SolAddress, Chain, Solana};
+	use cf_chains::sol::SolAddress;
 	use cf_utilities::task_scope;
 	use futures_util::FutureExt;
 	use std::str::FromStr;
@@ -369,7 +369,6 @@ mod tests {
 						backup: None,
 					},
 					None,
-					Solana::WITNESS_PERIOD,
 				)
 				.await
 				.unwrap();
@@ -493,7 +492,6 @@ mod tests {
 						backup: None,
 					},
 					None,
-					Solana::WITNESS_PERIOD,
 				)
 				.await
 				.unwrap();

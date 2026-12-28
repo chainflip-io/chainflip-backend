@@ -96,7 +96,7 @@ mod tests {
 		settings::{HttpEndpoint, NodeContainer},
 		sol::retry_rpc::SolRetryRpcClient,
 	};
-	use cf_chains::{Chain, Solana};
+
 	use cf_utilities::task_scope::task_scope;
 	use futures::FutureExt;
 
@@ -116,7 +116,6 @@ mod tests {
 						backup: None,
 					},
 					None,
-					Solana::WITNESS_PERIOD,
 				)
 				.await
 				.unwrap();

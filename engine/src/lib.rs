@@ -16,7 +16,6 @@
 
 #![feature(ip)]
 #![feature(map_try_insert)]
-#![feature(step_trait)]
 #![feature(trait_alias)]
 #![feature(associated_type_defaults)]
 
@@ -63,7 +62,7 @@ use self::{
 	},
 };
 use anyhow::Context;
-use cf_chains::{evm::U256, Chain};
+use cf_chains::evm::U256;
 use cf_primitives::{use_chainflip_account_id_encoding, AccountRole};
 use clap::Parser;
 use engine_upgrade_utils::{ExitStatus, ERROR_READING_SETTINGS, NO_START_FROM, SUCCESS};
@@ -274,7 +273,6 @@ async fn run_main(
 						expected_eth_chain_id,
 						"eth_rpc",
 						"Ethereum",
-						cf_chains::Ethereum::WITNESS_PERIOD,
 					)?,
 				)
 			};
@@ -296,7 +294,6 @@ async fn run_main(
 						expected_arb_chain_id,
 						"arb_rpc",
 						"Arbitrum",
-						cf_chains::Arbitrum::WITNESS_PERIOD,
 					)?,
 				)
 			};
@@ -324,13 +321,7 @@ async fn run_main(
 					.await
 					.expect(STATE_CHAIN_CONNECTION);
 
-				SolRetryRpcClient::new(
-					scope,
-					settings.sol.nodes,
-					expected_sol_genesis_hash,
-					cf_chains::Solana::WITNESS_PERIOD,
-				)
-				.await?
+				SolRetryRpcClient::new(scope, settings.sol.nodes, expected_sol_genesis_hash).await?
 			};
 
 			let hub_client = {
@@ -388,7 +379,6 @@ async fn run_main(
 						expected_bsc_chain_id,
 						"bsc_rpc",
 						"Bsc",
-						cf_chains::Bsc::WITNESS_PERIOD,
 					)?,
 				)
 			};
