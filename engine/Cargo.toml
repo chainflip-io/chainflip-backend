@@ -58,7 +58,7 @@ zeroize = { workspace = true }
 ed25519-dalek = { workspace = true }
 pin-project = { workspace = true }
 rand = { workspace = true, default-features = true, features = ["alloc"] }
-reqwest = { workspace = true, features = ["json", "rustls-tls"] }
+reqwest = { workspace = true, features = ["json"] }
 tracing = { workspace = true }
 derive-where = { workspace = true }
 
