@@ -16,16 +16,18 @@
 
 use std::sync::{Arc, OnceLock};
 
+use base64::{prelude::BASE64_STANDARD, Engine};
 use cf_chains::dot::{PolkadotAccountId, RuntimeVersion};
 use cf_primitives::{
 	chains::assets::hub::Asset as HubAsset, PolkadotBlockNumber, ASSETHUB_USDC_ASSET_ID,
 	ASSETHUB_USDT_ASSET_ID,
 };
-use http::uri::Uri;
+use http::{header::AUTHORIZATION, uri::Uri, HeaderMap, HeaderValue};
 use jsonrpsee::{
 	core::{client::ClientT, traits::ToRpcParams},
 	http_client::{HttpClient, HttpClientBuilder},
 };
+use percent_encoding::percent_decode_str;
 use subxt::{
 	backend::{
 		legacy::{
@@ -65,8 +67,36 @@ pub struct PolkadotHttpClient(HttpClient);
 
 impl PolkadotHttpClient {
 	pub fn new(url: &SecretUrl) -> Result<Self> {
-		Ok(Self(HttpClientBuilder::default().build(url)?))
+		let (url, headers) = extract_basic_auth(url)?;
+		Ok(Self(HttpClientBuilder::default().set_headers(headers).build(url)?))
 	}
+}
+
+/// Moves any credentials in the url into a Basic `Authorization` header.
+///
+/// jsonrpsee sets this header itself, but without percent-decoding the credentials. It also keeps
+/// them in the request target, so they end up in the HTTP/2 `:authority`, where RFC 9113 forbids
+/// them and proxies such as Cloudflare reject the request with a `400`.
+fn extract_basic_auth(url: &SecretUrl) -> Result<(Url, HeaderMap)> {
+	let mut url = Url::parse(url.as_ref())?;
+	let mut headers = HeaderMap::new();
+
+	if !url.username().is_empty() || url.password().is_some() {
+		let credentials = percent_decode_str(url.username())
+			.chain(*b":")
+			.chain(percent_decode_str(url.password().unwrap_or_default()))
+			.collect::<Vec<u8>>();
+		let mut header =
+			HeaderValue::from_str(&format!("Basic {}", BASE64_STANDARD.encode(credentials)))?;
+		header.set_sensitive(true);
+		headers.insert(AUTHORIZATION, header);
+
+		url.set_username("")
+			.and_then(|()| url.set_password(None))
+			.map_err(|()| anyhow!("Failed to remove the credentials from the url."))?;
+	}
+
+	Ok((url, headers))
 }
 
 struct Params(Option<Box<RawValue>>);
@@ -462,6 +492,61 @@ mod tests {
 			// Check that mapping the events does not panic
 			events.iter().filter_map(crate::witness::dot::filter_map_events).for_each(drop);
 		}
+	}
+
+	#[test]
+	fn test_extract_basic_auth() {
+		for (input, expected_url, expected_credentials) in [
+			("https://host.xyz:443/hub?a=b", "https://host.xyz/hub?a=b", None),
+			("https://user:pass@host.xyz:443/hub", "https://host.xyz/hub", Some("user:pass")),
+			("http://user:p%40s%2Fs%25@1.1.1.1:81/", "http://1.1.1.1:81/", Some("user:p@s/s%")),
+			("https://user@host.xyz/", "https://host.xyz/", Some("user:")),
+			("https://:pass@host.xyz/", "https://host.xyz/", Some(":pass")),
+		] {
+			let (url, headers) = extract_basic_auth(&input.into()).unwrap();
+			assert_eq!(url.as_str(), expected_url);
+			assert_eq!(
+				headers.get(AUTHORIZATION).map(|header| header.to_str().unwrap().to_string()),
+				expected_credentials
+					.map(|credentials| format!("Basic {}", BASE64_STANDARD.encode(credentials))),
+			);
+		}
+	}
+
+	#[tokio::test]
+	async fn credentials_are_only_sent_in_the_authorization_header() {
+		use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+		let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+		let address = listener.local_addr().unwrap();
+		let server = tokio::spawn(async move {
+			let (mut stream, _) = listener.accept().await.unwrap();
+			let mut request = Vec::new();
+			while !request.windows(4).any(|window| window == b"\r\n\r\n") {
+				assert_ne!(stream.read_buf(&mut request).await.unwrap(), 0);
+			}
+			stream
+				.write_all(b"HTTP/1.1 401 Unauthorized\r\ncontent-length: 0\r\n\r\n")
+				.await
+				.unwrap();
+			String::from_utf8(request).unwrap().to_lowercase()
+		});
+
+		let url = format!("http://user:p%40ss@{address}/hub/sisyphos");
+		let client = PolkadotHttpClient::new(&url.into()).unwrap();
+		client.request_raw("system_chain", None).await.unwrap_err();
+
+		let request = server.await.unwrap();
+		assert!(request.starts_with("post /hub/sisyphos http/1.1\r\n"), "{request}");
+		assert!(request.contains(&format!("\r\nhost: {address}\r\n")), "{request}");
+		assert!(
+			request.contains(
+				&format!("\r\nauthorization: basic {}\r\n", BASE64_STANDARD.encode("user:p@ss"))
+					.to_lowercase()
+			),
+			"{request}"
+		);
+		assert!(!request.contains("p%40ss"), "{request}");
 	}
 
 	#[test]
