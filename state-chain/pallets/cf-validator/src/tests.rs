@@ -1981,7 +1981,6 @@ fn can_update_all_config_items() {
 	new_test_ext().execute_with(|| {
 		const NEW_REDEMPTION_PERIOD_AS_PERCENTAGE: Percent = Percent::from_percent(10);
 		const NEW_MINIMUM_VALIDATOR_STAKE: u32 = 20_000;
-		const NEW_AUTHORITY_SET_MIN_SIZE: u32 = 0;
 		const NEW_EPOCH_DURATION: u32 = 1;
 		const NEW_AUCTION_PARAMETERS: SetSizeParameters =
 			SetSizeParameters { min_size: 3, max_size: 10, max_expansion: 10 };
@@ -1997,7 +1996,6 @@ fn can_update_all_config_items() {
 			MinimumValidatorStake::<Test>::get(),
 			FLIPPERINOS_PER_FLIP.saturating_mul(NEW_MINIMUM_VALIDATOR_STAKE.into())
 		);
-		assert_ne!(AuthoritySetMinSize::<Test>::get(), NEW_AUTHORITY_SET_MIN_SIZE);
 		assert_ne!(EpochDuration::<Test>::get(), NEW_EPOCH_DURATION as u64);
 		assert_ne!(AuctionParameters::<Test>::get(), NEW_AUCTION_PARAMETERS);
 		assert_ne!(MinimumReportedCfeVersion::<Test>::get(), NEW_MINIMUM_REPORTED_CFE_VERSION);
@@ -2012,7 +2010,6 @@ fn can_update_all_config_items() {
 				percentage: NEW_REDEMPTION_PERIOD_AS_PERCENTAGE,
 			},
 			PalletConfigUpdate::MinimumValidatorStake { min_stake: NEW_MINIMUM_VALIDATOR_STAKE },
-			PalletConfigUpdate::AuthoritySetMinSize { min_size: NEW_AUTHORITY_SET_MIN_SIZE },
 			PalletConfigUpdate::EpochDuration { blocks: NEW_EPOCH_DURATION },
 			PalletConfigUpdate::AuctionParameters { parameters: NEW_AUCTION_PARAMETERS },
 			PalletConfigUpdate::MinimumReportedCfeVersion {
@@ -2039,7 +2036,6 @@ fn can_update_all_config_items() {
 			MinimumValidatorStake::<Test>::get(),
 			FLIPPERINOS_PER_FLIP.saturating_mul(NEW_MINIMUM_VALIDATOR_STAKE.into())
 		);
-		assert_eq!(AuthoritySetMinSize::<Test>::get(), NEW_AUTHORITY_SET_MIN_SIZE);
 		assert_eq!(EpochDuration::<Test>::get(), NEW_EPOCH_DURATION as u64);
 		assert_eq!(AuctionParameters::<Test>::get(), NEW_AUCTION_PARAMETERS);
 		assert_eq!(MinimumReportedCfeVersion::<Test>::get(), NEW_MINIMUM_REPORTED_CFE_VERSION);

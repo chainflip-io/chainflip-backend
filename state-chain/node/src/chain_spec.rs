@@ -30,7 +30,7 @@ use cf_chains::{
 	Arbitrum, Assethub, Bitcoin, Bsc, ChainState, Ethereum, Polkadot, Tron,
 };
 use cf_primitives::{
-	chains::Solana, AccountRole, AuthorityCount, ChainflipNetwork, NetworkEnvironment,
+	chains::Solana, AccountRole, ChainflipNetwork, NetworkEnvironment,
 	DEFAULT_MAX_AUTHORITY_SET_CONTRACTION, FLIPPERINOS_PER_FLIP,
 };
 use common::SHARED_DATA_REFERENCE_LIFETIME;
@@ -460,7 +460,6 @@ pub fn inner_cf_development_chain_spec(
 			testnet::extra_accounts(),
 			// Governance account - Snow White
 			testnet::SNOW_WHITE_SR25519.into(),
-			devnet::MIN_AUTHORITIES,
 			devnet::AUCTION_PARAMETERS,
 			DEFAULT_MAX_AUTHORITY_SET_CONTRACTION,
 			state_chain_runtime::EnvironmentConfig {
@@ -692,7 +691,6 @@ macro_rules! network_spec {
 						$network::extra_accounts(),
 						// Governance account - Snow White
 						SNOW_WHITE_SR25519.into(),
-						MIN_AUTHORITIES,
 						AUCTION_PARAMETERS,
 						DEFAULT_MAX_AUTHORITY_SET_CONTRACTION,
 						state_chain_runtime::EnvironmentConfig {
@@ -835,7 +833,6 @@ fn testnet_genesis(
 	initial_authorities: Vec<(AccountId, AuraId, GrandpaId)>, // initial validators
 	extra_accounts: Vec<(AccountId, AccountRole, u128, Option<Vec<u8>>)>,
 	root_key: AccountId,
-	min_authorities: AuthorityCount,
 	auction_parameters: SetSizeParameters,
 	max_authority_set_contraction_percentage: Percent,
 	environment_genesis_config: state_chain_runtime::EnvironmentConfig,
@@ -967,7 +964,6 @@ fn testnet_genesis(
 					log::info!("Bond will be set to {:?} Flip", bond / FLIPPERINOS_PER_FLIP);
 				})
 				.expect("At least one authority is required"),
-			authority_set_min_size: min_authorities,
 			auction_parameters,
 			max_authority_set_contraction_percentage,
 		},
