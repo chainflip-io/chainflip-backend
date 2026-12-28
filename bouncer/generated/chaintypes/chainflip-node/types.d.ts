@@ -2375,11 +2375,6 @@ export type PalletCfValidatorCall =
    **/
   | { name: 'CfeVersion'; params: { newVersion: CfPrimitivesSemVer } }
   /**
-   * Removed: validators register by accepting an operator's claim. Kept so that upgraded
-   * engines can still decode blocks from the previous runtime, which may contain this call.
-   **/
-  | { name: 'RegisterAsValidator' }
-  /**
    * Executed by a validator to deregister itself, withdrawing from the auction if it is
    * bidding. Refused while the validator holds keys or is bonded, or while a rotation is in
    * progress.
@@ -2454,15 +2449,6 @@ export type PalletCfValidatorCall =
    * exceptions list, meaning they are not allowed to delegate to the operator.
    **/
   | { name: 'AllowDelegator'; params: { delegator: AccountId32 } }
-  /**
-   * Removed: only governance can register operators, via `register_operator`. Kept so that
-   * upgraded engines can still decode blocks from the previous runtime, which may contain
-   * this call.
-   **/
-  | {
-      name: 'RegisterAsOperator';
-      params: { settings: PalletCfValidatorDelegationOperatorSettings; vanityName: Bytes };
-    }
   /**
    * Registers an account as an operator. Operators vouch for the validators they onboard, so
    * only governance can create them.
@@ -2553,11 +2539,6 @@ export type PalletCfValidatorCallLike =
    **/
   | { name: 'CfeVersion'; params: { newVersion: CfPrimitivesSemVer } }
   /**
-   * Removed: validators register by accepting an operator's claim. Kept so that upgraded
-   * engines can still decode blocks from the previous runtime, which may contain this call.
-   **/
-  | { name: 'RegisterAsValidator' }
-  /**
    * Executed by a validator to deregister itself, withdrawing from the auction if it is
    * bidding. Refused while the validator holds keys or is bonded, or while a rotation is in
    * progress.
@@ -2632,15 +2613,6 @@ export type PalletCfValidatorCallLike =
    * exceptions list, meaning they are not allowed to delegate to the operator.
    **/
   | { name: 'AllowDelegator'; params: { delegator: AccountId32Like } }
-  /**
-   * Removed: only governance can register operators, via `register_operator`. Kept so that
-   * upgraded engines can still decode blocks from the previous runtime, which may contain
-   * this call.
-   **/
-  | {
-      name: 'RegisterAsOperator';
-      params: { settings: PalletCfValidatorDelegationOperatorSettings; vanityName: BytesLike };
-    }
   /**
    * Registers an account as an operator. Operators vouch for the validators they onboard, so
    * only governance can create them.
@@ -18302,11 +18274,7 @@ export type PalletCfValidatorError =
   /**
    * The operator's list of delegation exceptions is full.
    **/
-  | 'TooManyExceptions'
-  /**
-   * This call has been removed.
-   **/
-  | 'CallRemoved';
+  | 'TooManyExceptions';
 
 export type SpStakingOffenceOffenceSeverity = Perbill;
 

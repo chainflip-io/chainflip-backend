@@ -575,11 +575,6 @@ export interface ChainErrors extends GenericChainErrors {
     TooManyExceptions: GenericPalletError;
 
     /**
-     * This call has been removed.
-     **/
-    CallRemoved: GenericPalletError;
-
-    /**
      * Generic pallet error
      **/
     [error: string]: GenericPalletError;
