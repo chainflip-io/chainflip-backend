@@ -205,6 +205,7 @@ fn operator_deregistration_deregisters_validators_and_releases_delegators() {
 	const DELEGATOR: AccountId = AccountId::new([0x45; 32]);
 
 	genesis::with_test_defaults().build().execute_with(|| {
+		crate::delegation::require_lp_role_for_delegation();
 		network::new_account(&OPERATOR, AccountRole::Operator);
 		assert_ok!(Validator::update_operator_settings(
 			RuntimeOrigin::signed(OPERATOR),
