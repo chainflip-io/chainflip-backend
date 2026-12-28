@@ -2773,6 +2773,14 @@ mod operator {
 #[cfg(test)]
 mod delegation {
 	use super::*;
+	use cf_traits::mocks::lp_role_required_for_delegation::MockLpRoleRequiredForDelegation;
+
+	fn is_liquidity_provider(account_id: &u64) -> bool {
+		<<Test as Chainflip>::AccountRoleRegistry as AccountRoleRegistry<Test>>::has_account_role(
+			account_id,
+			AccountRole::LiquidityProvider,
+		)
+	}
 
 	#[test]
 	fn can_delegate() {
@@ -2892,8 +2900,12 @@ mod delegation {
 				DelegationAmount::Some(BID)
 			));
 
-			// Delegating gives the account the LP role, so it can't be claimed.
-			assert_noop!(claim_validator(BOB, ALICE), Error::<Test>::AlreadyHasAnotherRole);
+			// Until the LP role is required, a delegator can be claimed but can't accept.
+			assert_ok!(claim_validator(BOB, ALICE));
+			assert_noop!(
+				ValidatorPallet::accept_operator(OriginTrait::signed(ALICE), BOB),
+				Error::<Test>::NotAuthorized
+			);
 			assert_noop!(
 				ValidatorPallet::register_operator(
 					RuntimeOrigin::root(),
@@ -2903,6 +2915,11 @@ mod delegation {
 				),
 				Error::<Test>::NotAuthorized
 			);
+
+			// Afterwards, delegators have the LP role, so they can't be claimed.
+			MockLpRoleRequiredForDelegation::set_required(true);
+			ValidatorPallet::assign_lp_role_to_delegators();
+			assert_noop!(claim_validator(BOB, ALICE), Error::<Test>::AlreadyHasAnotherRole);
 		});
 	}
 
@@ -2938,6 +2955,138 @@ mod delegation {
 			assert!(!snapshot.delegators.contains_key(&ALICE));
 			assert!(!snapshot.delegators.contains_key(&INDEPENDENT_VALIDATOR));
 			assert_eq!(snapshot.total_available_bid(), BID);
+		});
+	}
+
+	#[test]
+	fn brokers_cannot_delegate() {
+		new_test_ext().execute_with(|| {
+			assert_ok!(ValidatorPallet::register_operator(RuntimeOrigin::root(), BOB,
+				OPERATOR_SETTINGS,
+				vanity()
+			));
+			MockFlip::credit_funds(&ALICE, 1_000);
+			assert_ok!(<<Test as Chainflip>::AccountRoleRegistry as AccountRoleRegistry<Test>>::register_as_broker(&ALICE));
+
+			assert_noop!(
+				ValidatorPallet::delegate(OriginTrait::signed(ALICE), BOB, DelegationAmount::Max),
+				Error::<Test>::DelegationNotAllowed
+			);
+
+			MockLpRoleRequiredForDelegation::set_required(true);
+			assert_noop!(
+				ValidatorPallet::delegate(OriginTrait::signed(ALICE), BOB, DelegationAmount::Max),
+				Error::<Test>::NotLiquidityProvider
+			);
+		});
+	}
+
+	#[test]
+	fn unregistered_accounts_delegate_without_a_role_until_lp_role_is_required() {
+		const BID: u128 = 1_000;
+		new_test_ext().execute_with(|| {
+			assert_ok!(ValidatorPallet::register_operator(
+				RuntimeOrigin::root(),
+				BOB,
+				OPERATOR_SETTINGS,
+				vanity()
+			));
+			MockFlip::credit_funds(&ALICE, BID);
+
+			assert_ok!(ValidatorPallet::delegate(
+				OriginTrait::signed(ALICE),
+				BOB,
+				DelegationAmount::Max
+			));
+
+			assert!(DelegationChoice::<Test>::contains_key(ALICE));
+			assert!(!is_liquidity_provider(&ALICE));
+		});
+	}
+
+	#[test]
+	fn snapshot_eligibility_follows_lp_role_requirement() {
+		const BID: u128 = 1_000;
+		const MANAGED_VALIDATOR: u64 = 102;
+		new_test_ext().execute_with(|| {
+			assert_ok!(ValidatorPallet::register_operator(
+				RuntimeOrigin::root(),
+				BOB,
+				OPERATOR_SETTINGS,
+				vanity()
+			));
+			add_managed_bids(BOB, vec![Bid { bidder_id: MANAGED_VALIDATOR, amount: BID }]);
+			MockFlip::credit_funds(&ALICE, BID);
+			assert_ok!(ValidatorPallet::delegate(
+				OriginTrait::signed(ALICE),
+				BOB,
+				DelegationAmount::Max
+			));
+
+			let alice_in_snapshot = || {
+				let (snapshots, _) = ValidatorPallet::build_delegation_snapshots::<
+					<Test as crate::Config>::KeygenQualification,
+				>(&Default::default());
+				snapshots
+					.get(&BOB)
+					.expect("operator snapshot should exist")
+					.delegators
+					.contains_key(&ALICE)
+			};
+
+			assert!(alice_in_snapshot());
+
+			MockLpRoleRequiredForDelegation::set_required(true);
+			assert!(!alice_in_snapshot());
+
+			ValidatorPallet::assign_lp_role_to_delegators();
+			assert!(alice_in_snapshot());
+		});
+	}
+
+	#[test]
+	fn assign_lp_role_to_delegators_only_registers_unregistered_delegators() {
+		const CHARLIE: u64 = 3_000;
+		const DAVE: u64 = 3_001;
+		new_test_ext().execute_with(|| {
+			for account in [ALICE, CHARLIE, DAVE] {
+				MockFlip::credit_funds(&account, 1_000);
+			}
+			assert_ok!(<<Test as Chainflip>::AccountRoleRegistry as AccountRoleRegistry<Test>>::register_as_broker(&CHARLIE));
+			ValidatorPallet::set_delegation_choice(&ALICE, BOB, 1_000);
+			ValidatorPallet::set_delegation_choice(&CHARLIE, BOB, 1_000);
+
+			ValidatorPallet::assign_lp_role_to_delegators();
+
+			assert!(is_liquidity_provider(&ALICE));
+			assert!(<<Test as Chainflip>::AccountRoleRegistry as AccountRoleRegistry<Test>>::has_account_role(&CHARLIE, AccountRole::Broker));
+			assert!(!is_liquidity_provider(&DAVE));
+		});
+	}
+
+	#[test]
+	fn snapshot_ignores_delegation_choice_for_broker() {
+		const BID: u128 = 1_000;
+		const MANAGED_VALIDATOR: u64 = 102;
+		new_test_ext().execute_with(|| {
+			assert_ok!(ValidatorPallet::register_operator(RuntimeOrigin::root(), BOB,
+				OPERATOR_SETTINGS,
+				vanity()
+			));
+			add_managed_bids(BOB, vec![Bid { bidder_id: MANAGED_VALIDATOR, amount: BID }]);
+
+			// A broker can no longer delegate, but a delegation choice may predate the LP role
+			// requirement.
+			MockFlip::credit_funds(&ALICE, BID);
+			assert_ok!(<<Test as Chainflip>::AccountRoleRegistry as AccountRoleRegistry<Test>>::register_as_broker(&ALICE));
+			ValidatorPallet::set_delegation_choice(&ALICE, BOB, BID);
+
+			let (snapshots, _) = ValidatorPallet::build_delegation_snapshots::<
+				<Test as crate::Config>::KeygenQualification,
+			>(&Default::default());
+			let snapshot = snapshots.get(&BOB).expect("operator snapshot should exist");
+
+			assert!(!snapshot.delegators.contains_key(&ALICE));
 		});
 	}
 
@@ -3019,6 +3168,7 @@ mod delegation {
 	#[test]
 	fn delegate_auto_registers_unregistered_account_as_liquidity_provider() {
 		new_test_ext().execute_with(|| {
+			MockLpRoleRequiredForDelegation::set_required(true);
 			assert_ok!(ValidatorPallet::register_operator(RuntimeOrigin::root(), BOB,
 				OPERATOR_SETTINGS,
 				vanity()
@@ -3040,6 +3190,7 @@ mod delegation {
 	#[test]
 	fn delegate_fails_for_accounts_with_an_incompatible_role() {
 		new_test_ext().execute_with(|| {
+			MockLpRoleRequiredForDelegation::set_required(true);
 			assert_ok!(ValidatorPallet::register_operator(RuntimeOrigin::root(), BOB,
 				OPERATOR_SETTINGS,
 				vanity()
@@ -3058,6 +3209,7 @@ mod delegation {
 	#[test]
 	fn undelegate_to_zero_keeps_liquidity_provider_role() {
 		new_test_ext().execute_with(|| {
+			MockLpRoleRequiredForDelegation::set_required(true);
 			assert_ok!(ValidatorPallet::register_operator(RuntimeOrigin::root(), BOB,
 				OPERATOR_SETTINGS,
 				vanity()
@@ -3084,6 +3236,7 @@ mod delegation {
 	#[test]
 	fn undelegate_partial_decrease_keeps_liquidity_provider_role() {
 		new_test_ext().execute_with(|| {
+			MockLpRoleRequiredForDelegation::set_required(true);
 			assert_ok!(ValidatorPallet::register_operator(RuntimeOrigin::root(), BOB,
 				OPERATOR_SETTINGS,
 				vanity()

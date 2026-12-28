@@ -26,6 +26,7 @@ use cf_traits::{
 		address_converter::MockAddressConverter,
 		balance_api::MockBalance,
 		bonding::MockBonderFor,
+		delegation_info::MockDelegationInfo,
 		deposit_handler::MockDepositHandler,
 		egress_handler::MockEgressHandler,
 		fee_payment::MockFeePayment,
@@ -290,6 +291,7 @@ impl pallet_cf_swapping::Config for Test {
 		MockWithdrawalAddressRestriction<<Self as frame_system::Config>::AccountId>;
 	type ChannelIdAllocator = MockChannelIdAllocator;
 	type Bonder = MockBonderFor<Self>;
+	type DelegationInfo = MockDelegationInfo<Self::AccountId>;
 	type PoolPriceApi = MockPoolPriceApi;
 	type PriceFeedApi = MockPriceFeedApi;
 	type FundAccount = MockFundingInfo<Test>;

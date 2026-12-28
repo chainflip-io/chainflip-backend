@@ -1468,6 +1468,11 @@ export interface ChainErrors extends GenericChainErrors {
     AccountBonded: GenericPalletError;
 
     /**
+     * Delegators can't register as brokers.
+     **/
+    AccountIsDelegating: GenericPalletError;
+
+    /**
      * The FLIP to send to the gateway is too small relative to the egress fee.
      **/
     FlipToGatewayAmountBelowThreshold: GenericPalletError;
