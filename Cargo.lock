@@ -2662,6 +2662,7 @@ dependencies = [
  "pallet-cf-vaults",
  "pallet-cf-witnesser",
  "parity-scale-codec",
+ "percent-encoding",
  "pin-project",
  "rand 0.8.8",
  "reqwest",
