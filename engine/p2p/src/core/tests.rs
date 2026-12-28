@@ -14,6 +14,8 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
+mod zmtp_ping;
+
 use super::{monitor::MonitorEvent, ConnectionState, P2PContext, PeerInfo, PeerUpdate};
 use crate::{
 	core::{ACTIVITY_CHECK_INTERVAL, MAX_INACTIVITY_THRESHOLD},
@@ -303,4 +305,9 @@ async fn reconnect_timer_keeps_stale_peer() {
 	// The (now redundant) timer fires:
 	context.reconnect_to_peer(&peer_id);
 	assert!(matches!(connection_state(&context, &peer_id), Some(ConnectionState::Stale)));
+}
+
+#[test]
+fn bundled_libzmq_is_at_least_4_3_4() {
+	assert!(zmq::version() >= (4, 3, 4), "unexpected libzmq version: {:?}", zmq::version());
 }

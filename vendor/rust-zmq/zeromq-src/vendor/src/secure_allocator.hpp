@@ -25,6 +25,11 @@
 
     You should have received a copy of the GNU Lesser General Public License
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+    Modified by Chainflip Labs GmbH on 2026-11-21: the allocator used when
+    libsodium is not enabled declares rebind and a converting constructor,
+    so that it meets the standard allocator requirements. The modified file
+    is distributed under the same license and special exception as above.
 */
 
 #ifndef __ZMQ_SECURE_ALLOCATOR_HPP_INCLUDED__
@@ -95,6 +100,19 @@ bool operator!= (const secure_allocator_t<T> &, const secure_allocator_t<U> &)
 #else
 template <typename T> struct secure_allocator_t : std::allocator<T>
 {
+    secure_allocator_t () ZMQ_DEFAULT;
+
+    template <class U>
+    secure_allocator_t (const secure_allocator_t<U> &) ZMQ_NOEXCEPT
+    {
+    }
+
+    //  Without this, rebinding yields std::allocator<U>, which standard
+    //  libraries that check the allocator requirements reject.
+    template <class U> struct rebind
+    {
+        typedef secure_allocator_t<U> other;
+    };
 };
 #endif
 }
