@@ -3,13 +3,12 @@ import { createStateChainKeypair, sleep, waitForNodeHealthy } from 'shared/utils
 import { fundFlip } from 'shared/fund_flip';
 import { getChainflipApi } from 'shared/utils/substrate';
 import { ChainflipIO, partialAccountFromUri } from 'shared/utils/chainflip_io';
-import { AccountRole, setupAccount } from 'shared/setup_account';
 import { validatorOperatorAcceptedByValidatorEvent } from 'generated/events/validator/operatorAcceptedByValidator';
 import { validatorStartedBiddingEvent } from 'generated/events/validator/startedBidding';
 import { validatorValidatorClaimedEvent } from 'generated/events/validator/validatorClaimed';
 
 export type JoinNodeOptions = {
-  /** Labels logs and errors, and names the operator that manages the node. */
+  /** Only used to label logs and errors. */
   name: string;
   /** File holding the hex seed of the node's State Chain account. */
   signingKeyFile: string;
@@ -20,6 +19,8 @@ export type JoinNodeOptions = {
   engineReadyTimeoutSeconds?: number;
 };
 
+// The genesis operator, which also manages the genesis authority. Set in the node's dev chain spec.
+const OPERATOR_URI = '//OPERATOR';
 // Matches the funding of a localnet's genesis authority, so that joining doesn't lower the bond.
 const DEFAULT_FUNDING_AMOUNT_FLIP = '5000';
 // The engine submits its first heartbeat a minute after its account gets the Validator role.
@@ -102,13 +103,13 @@ export async function joinNode<A = []>(parentCf: ChainflipIO<A>, options: JoinNo
   const role = await chainflip.query.accountRoles.accountRoles(address);
   if (role === undefined || role === 'Unregistered') {
     // An account only becomes a validator by accepting the claim of an operator.
-    const operatorUri = `//Operator_${name}` as const;
-    const operator = (await setupAccount(cf, operatorUri, AccountRole.Operator)).address;
+    const operatorAccount = partialAccountFromUri(OPERATOR_URI);
+    const operator = operatorAccount.keypair.address;
 
     const claims = await chainflip.query.validator.claimedValidators(address);
     if (!claims.some((claimant) => claimant.eq(operator))) {
-      cf.info(`Claiming as a validator of ${operatorUri}`);
-      await cf.with({ account: partialAccountFromUri(operatorUri) }).submitExtrinsic({
+      cf.info(`Claiming as a validator of ${OPERATOR_URI}`);
+      await cf.with({ account: operatorAccount }).submitExtrinsic({
         extrinsic: (api) => api.tx.validator.claimValidator(address),
         expectedEvent: validatorValidatorClaimedEvent.refine(
           (event) => event.validator === address && event.operator === operator,
@@ -116,7 +117,7 @@ export async function joinNode<A = []>(parentCf: ChainflipIO<A>, options: JoinNo
       });
     }
 
-    cf.info(`Registering as a validator of ${operatorUri}`);
+    cf.info(`Registering as a validator of ${OPERATOR_URI}`);
     await cf.submitExtrinsic({
       extrinsic: (api) => api.tx.validator.acceptOperator(operator),
       expectedEvent: validatorOperatorAcceptedByValidatorEvent.refine(
