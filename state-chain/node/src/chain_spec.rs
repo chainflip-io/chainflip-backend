@@ -539,9 +539,11 @@ pub fn inner_cf_development_chain_spec(
 			devnet::REDEMPTION_TAX,
 			8 * devnet::HOURS,
 			devnet::REDEMPTION_TTL_SECS,
+			devnet::CURRENT_AUTHORITY_EMISSION_INFLATION_PERBILL,
 			devnet::EXPIRY_SPAN_IN_SECONDS,
 			devnet::ACCRUAL_RATIO,
 			Percent::from_percent(devnet::REDEMPTION_PERIOD_AS_PERCENTAGE),
+			devnet::SUPPLY_UPDATE_INTERVAL,
 			devnet::PENALTIES.to_vec(),
 			dot_runtime_version,
 			hub_runtime_version,
@@ -778,9 +780,11 @@ macro_rules! network_spec {
 						REDEMPTION_TAX,
 						EPOCH_DURATION_BLOCKS,
 						REDEMPTION_TTL_SECS,
+						CURRENT_AUTHORITY_EMISSION_INFLATION_PERBILL,
 						EXPIRY_SPAN_IN_SECONDS,
 						ACCRUAL_RATIO,
 						Percent::from_percent(REDEMPTION_PERIOD_AS_PERCENTAGE),
+						SUPPLY_UPDATE_INTERVAL,
 						PENALTIES.to_vec(),
 						dot_runtime_version,
 						hub_runtime_version,
@@ -879,9 +883,11 @@ fn testnet_genesis(
 	redemption_tax: u128,
 	epoch_duration: BlockNumber,
 	redemption_ttl_secs: u64,
+	current_authority_emission_inflation_perbill: u32,
 	expiry_span: u64,
 	accrual_ratio: (i32, u32),
 	redemption_period_as_percentage: Percent,
+	supply_update_interval: u32,
 	penalties: Vec<(Offence, (i32, BlockNumber))>,
 	dot_runtime_version: RuntimeVersion,
 	hub_runtime_version: RuntimeVersion,
@@ -1132,6 +1138,11 @@ fn testnet_genesis(
 		solana_threshold_signer: state_chain_runtime::SolanaThresholdSignerConfig {
 			key: sol_init_agg_key,
 			amount_to_slash: FLIPPERINOS_PER_FLIP,
+			..Default::default()
+		},
+		emissions: state_chain_runtime::EmissionsConfig {
+			current_authority_emission_inflation: current_authority_emission_inflation_perbill,
+			supply_update_interval,
 			..Default::default()
 		},
 		// !!! These Chain tracking values should be set to reasonable values at time of launch !!!
