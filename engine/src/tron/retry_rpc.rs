@@ -504,8 +504,8 @@ impl<Rpc: TronSigningRpcApi> TronRetrySigningRpcApi for TronRetryRpcClient<Rpc> 
 
 						// Check if the broadcast was successful
 						if !response.result {
-							let error_message =
-								response.message.as_deref().unwrap_or("Unknown error");
+							let error_message = decode_tron_error_message(response.message)
+								.unwrap_or_else(|| "Unknown error".to_string());
 							let error_code = response
 								.code
 								.as_deref()
@@ -553,6 +553,25 @@ mod tests {
 	use std::{path::PathBuf, str::FromStr};
 
 	use super::*;
+	use crate::tron::rpc_client_api::BroadcastResponse;
+
+	#[test]
+	fn rejected_broadcast_response_keeps_error_details() {
+		// Response from a Nile testnet node to a transaction with an invalid signature.
+		let response: BroadcastResponse = serde_json::from_value(serde_json::json!({
+			"code": "SIGERROR",
+			"message": "56616c6964617465207369676e6174757265206572726f723a206a6176612e6c616e672e496c6c6567616c417267756d656e74457863657074696f6e3a20496e76616c696420706f696e7420636f6d7072657373696f6e",
+			"txid": "ca429dd1ce057c43050611917ade93486729df6061169e8348738ce66ed748aa"
+		}))
+		.unwrap();
+
+		assert!(!response.result);
+		assert_eq!(response.code.as_deref(), Some("SIGERROR"));
+		assert_eq!(
+			decode_tron_error_message(response.message).as_deref(),
+			Some("Validate signature error: java.lang.IllegalArgumentException: Invalid point compression")
+		);
+	}
 
 	#[tokio::test]
 	#[ignore = "requires access to external RPC and private key"]
