@@ -1150,6 +1150,16 @@ mod key_handover {
 	}
 
 	#[test]
+	fn restart_from_keygen_if_nobody_is_blamed() {
+		new_test_ext().execute_with(|| {
+			// A key handover verification that fails blamelessly leaves its signer in a state
+			// that `key_handover` can't resume from.
+			failed_handover_with_offenders([]);
+			assert_rotation_phase_matches!(RotationPhase::KeygensInProgress(..));
+		});
+	}
+
+	#[test]
 	fn restart_from_keygen_if_a_single_candidate_fails() {
 		new_test_ext().execute_with(|| {
 			// If even one new validator fails, but all old validators were well-behaved,
