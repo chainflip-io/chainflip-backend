@@ -2622,7 +2622,6 @@ export type PalletCfValidatorPalletConfigUpdate =
   | { type: 'MinimumValidatorStake'; value: { minStake: number } }
   | { type: 'RedemptionPeriodAsPercentage'; value: { percentage: Percent } }
   | { type: 'EpochDuration'; value: { blocks: number } }
-  | { type: 'AuthoritySetMinSize'; value: { minSize: number } }
   | {
       type: 'AuctionParameters';
       value: { parameters: PalletCfValidatorAuctionResolverSetSizeParameters };
@@ -18088,10 +18087,6 @@ export type PalletCfValidatorError =
    * Invalid redemption period.
    **/
   | 'InvalidRedemptionPeriod'
-  /**
-   * Invalid minimum authority set size.
-   **/
-  | 'InvalidAuthoritySetMinSize'
   /**
    * Auction parameters are invalid.
    **/

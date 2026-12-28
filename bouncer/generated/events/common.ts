@@ -538,7 +538,6 @@ export const palletCfValidatorPalletConfigUpdate = z.discriminatedUnion('__kind'
   z.object({ __kind: z.literal('MinimumValidatorStake'), minStake: z.number() }),
   z.object({ __kind: z.literal('RedemptionPeriodAsPercentage'), percentage: z.number() }),
   z.object({ __kind: z.literal('EpochDuration'), blocks: z.number() }),
-  z.object({ __kind: z.literal('AuthoritySetMinSize'), minSize: z.number() }),
   z.object({
     __kind: z.literal('AuctionParameters'),
     parameters: palletCfValidatorAuctionResolverSetSizeParameters,

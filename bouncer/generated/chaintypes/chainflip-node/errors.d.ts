@@ -389,11 +389,6 @@ export interface ChainErrors extends GenericChainErrors {
     InvalidRedemptionPeriod: GenericPalletError;
 
     /**
-     * Invalid minimum authority set size.
-     **/
-    InvalidAuthoritySetMinSize: GenericPalletError;
-
-    /**
      * Auction parameters are invalid.
      **/
     InvalidAuctionParameters: GenericPalletError;
