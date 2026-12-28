@@ -16,8 +16,6 @@ scale-info = { workspace = true, features = ["derive"] }
 
 # other required deps
 derive-where = { workspace = true }
-serde = { workspace = true, features = ["derive", "alloc"] }
-serde_bytes = { workspace = true }
 
 # cf deps
 cf-proc-macros = { workspace = true }

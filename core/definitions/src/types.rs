@@ -31,8 +31,6 @@ pub trait CommonTraits = core::fmt::Debug
 	+ Encode
 	+ DecodeWithMemTracking
 	+ TypeInfo
-	+ Serialize
-	+ for<'d> Deserialize<'d>
 	+ 'static;
 
 pub trait BasicTypes: 'static {

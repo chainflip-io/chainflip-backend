@@ -9,7 +9,6 @@ use crate::{
 };
 
 #[derive_common_traits]
-#[derive(Serialize, Deserialize)]
 pub enum CeremonyOutcomeFor<Crypto: CryptoTypes, T: BasicTypes> {
 	KeygenOutcome {
 		ceremony_id: u64,

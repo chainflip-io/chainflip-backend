@@ -1608,8 +1608,6 @@ dependencies = [
  "derive-where",
  "parity-scale-codec",
  "scale-info",
- "serde",
- "serde_bytes",
 ]
 
 [[package]]
@@ -1634,7 +1632,6 @@ dependencies = [
  "futures",
  "parity-scale-codec",
  "scale-info",
- "serde",
 ]
 
 [[package]]

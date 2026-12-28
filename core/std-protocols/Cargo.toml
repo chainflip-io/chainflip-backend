@@ -16,7 +16,6 @@ scale-info = { workspace = true, features = ["derive"] }
 derive-where = { workspace = true }
 
 # std deps
-serde = { workspace = true, features = ["derive"] }
 futures = { workspace = true }
 
 # cf deps

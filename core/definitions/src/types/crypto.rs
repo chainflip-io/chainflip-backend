@@ -9,7 +9,6 @@ pub trait TypeForEachCrypto {
 	type Solana: CommonTraits;
 }
 
-#[derive(Serialize, Deserialize)]
 #[derive_common_traits]
 pub enum ByCrypto<T: TypeForEachCrypto> {
 	Bitcoin(T::Bitcoin),
@@ -24,8 +23,7 @@ pub trait CryptoTypes {
 }
 
 // Local mirrors of the `cf_chains` crypto types. The SCALE encoding of each must stay identical to
-// its `cf_chains` counterpart, since these values are submitted to the State Chain. The serde
-// encoding is only used between engine and multisigner, so it is free to differ.
+// its `cf_chains` counterpart, since these values are submitted to the State Chain.
 
 pub struct Bitcoin(!);
 pub struct Evm(!);
@@ -35,7 +33,6 @@ pub struct Solana(!);
 // ---------------------- Bitcoin ----------------------
 
 /// Mirrors `cf_chains::btc::AggKey`.
-#[derive(Serialize, Deserialize)]
 #[derive_common_traits]
 #[derive(Copy, Eq, PartialOrd, Ord)]
 pub struct BtcAggKey {
@@ -43,12 +40,10 @@ pub struct BtcAggKey {
 	pub current: [u8; 32],
 }
 
-/// Mirrors `cf_chains::btc::Signature` (`[u8; 64]`). Newtype because serde doesn't support
-/// arrays longer than 32.
-#[derive(Serialize, Deserialize)]
+/// Mirrors `cf_chains::btc::Signature` (`[u8; 64]`).
 #[derive_common_traits]
 #[derive(Copy, Eq)]
-pub struct BtcSignature(#[serde(with = "serde_bytes")] pub [u8; 64]);
+pub struct BtcSignature(pub [u8; 64]);
 
 impl CryptoTypes for Bitcoin {
 	type AggKey = BtcAggKey;
@@ -58,7 +53,6 @@ impl CryptoTypes for Bitcoin {
 // ---------------------- Evm ----------------------
 
 /// Mirrors `cf_chains::evm::ParityBit`.
-#[derive(Serialize, Deserialize)]
 #[derive_common_traits]
 #[derive(Copy, Eq, PartialOrd, Ord)]
 pub enum EvmParityBit {
@@ -67,7 +61,6 @@ pub enum EvmParityBit {
 }
 
 /// Mirrors `cf_chains::evm::AggKey`.
-#[derive(Serialize, Deserialize)]
 #[derive_common_traits]
 #[derive(Copy, Eq, PartialOrd, Ord)]
 pub struct EvmAggKey {
@@ -76,7 +69,6 @@ pub struct EvmAggKey {
 }
 
 /// Mirrors `cf_chains::evm::SchnorrVerificationComponents`.
-#[derive(Serialize, Deserialize)]
 #[derive_common_traits]
 #[derive(Copy, Eq)]
 pub struct EvmSchnorrVerificationComponents {
@@ -92,17 +84,15 @@ impl CryptoTypes for Evm {
 // ---------------------- Polkadot ----------------------
 
 /// Mirrors `cf_chains::dot::PolkadotAccountId` (aliased as `PolkadotPublicKey`).
-#[derive(Serialize, Deserialize)]
 #[derive_common_traits]
 #[derive(Copy, Eq, PartialOrd, Ord)]
 pub struct DotPublicKey(pub [u8; 32]);
 
 /// Mirrors `cf_chains::dot::PolkadotSignature`, which wraps `sp_core::sr25519::Signature`
 /// (64 bytes).
-#[derive(Serialize, Deserialize)]
 #[derive_common_traits]
 #[derive(Copy, Eq)]
-pub struct DotSignature(#[serde(with = "serde_bytes")] pub [u8; 64]);
+pub struct DotSignature(pub [u8; 64]);
 
 impl CryptoTypes for Polkadot {
 	type AggKey = DotPublicKey;
@@ -112,16 +102,14 @@ impl CryptoTypes for Polkadot {
 // ---------------------- Solana ----------------------
 
 /// Mirrors `sol_prim::Address` (re-exported as `cf_chains::sol::SolAddress`).
-#[derive(Serialize, Deserialize)]
 #[derive_common_traits]
 #[derive(Copy, Eq, PartialOrd, Ord)]
 pub struct SolAddress(pub [u8; 32]);
 
 /// Mirrors `sol_prim::Signature` (re-exported as `cf_chains::sol::SolSignature`).
-#[derive(Serialize, Deserialize)]
 #[derive_common_traits]
 #[derive(Copy, Eq)]
-pub struct SolSignature(#[serde(with = "serde_bytes")] pub [u8; 64]);
+pub struct SolSignature(pub [u8; 64]);
 
 impl CryptoTypes for Solana {
 	type AggKey = SolAddress;
