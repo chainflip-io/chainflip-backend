@@ -1,14 +1,15 @@
 pub mod v1 {
 	use crate::types::*;
 	use cf_core_definitions::protocol2::{Client, Interface, Wire};
-	use serde::{Deserialize, Serialize};
+	use cf_proc_macros::derive_common_traits;
 
+	#[derive_common_traits]
 	pub struct Incoming {
 		pub sender: ValidatorId,
 		pub message: Vec<u8>,
 	}
 
-	#[derive(Serialize, Deserialize)]
+	#[derive_common_traits]
 	pub enum Outgoing {
 		Broadcast(Vec<ValidatorId>, Vec<u8>),
 		Private(Vec<(ValidatorId, Vec<u8>)>),
