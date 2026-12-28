@@ -91,25 +91,19 @@ pub enum PalletConfigUpdate {
 	EpochDuration {
 		blocks: u32,
 	},
-	// Index 3 is retired. Explicit indices keep previously encoded governance calls decodable.
-	#[codec(index = 4)]
 	AuctionParameters {
 		parameters: SetSizeParameters,
 	},
-	#[codec(index = 5)]
 	MinimumReportedCfeVersion {
 		version: SemVer,
 	},
-	#[codec(index = 6)]
 	MaxAuthoritySetContractionPercentage {
 		percentage: Percent,
 	},
 	/// Note the `minimum_flip_bid` is in whole FLIP, not flipperinos.
-	#[codec(index = 7)]
 	MinimumAuctionBid {
 		minimum_flip_bid: u32,
 	},
-	#[codec(index = 8)]
 	MinimumOperatorFee {
 		minimum_operator_fee_in_bps: u32,
 	},
