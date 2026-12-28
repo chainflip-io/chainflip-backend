@@ -262,6 +262,9 @@ impl<T: Config<I>, I: 'static> Pallet<T, I> {
 		Self::deposit_event(Event::VaultActivationCompleted);
 	}
 
+	/// Completes vault activation when the governance key has set the aggregate key on the
+	/// contract, as happens when initialising a new chain. The State Chain already holds this key,
+	/// so only the activation status and start block need updating.
 	pub fn inner_vault_key_rotated_externally(
 		VaultKeyRotatedExternally { new_public_key, block_number, tx_id: _ }: VaultKeyRotatedExternally<T, I>,
 	) {
