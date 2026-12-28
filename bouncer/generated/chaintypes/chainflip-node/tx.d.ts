@@ -1513,6 +1513,23 @@ export interface ChainTx<
     >;
 
     /**
+     * Removed: validators register by accepting an operator's claim. Kept so that upgraded
+     * engines can still decode blocks from the previous runtime, which may contain this call.
+     *
+     **/
+    registerAsValidator: GenericTxCall<
+      () => ChainSubmittableExtrinsic<
+        {
+          pallet: 'Validator';
+          palletCall: {
+            name: 'RegisterAsValidator';
+          };
+        },
+        ChainKnownTypes
+      >
+    >;
+
+    /**
      * Executed by a validator to deregister itself, withdrawing from the auction if it is
      * bidding. Refused while the validator holds keys or is bonded, or while a rotation is in
      * progress.
@@ -1712,6 +1729,33 @@ export interface ChainTx<
           palletCall: {
             name: 'AllowDelegator';
             params: { delegator: AccountId32Like };
+          };
+        },
+        ChainKnownTypes
+      >
+    >;
+
+    /**
+     * Removed: only governance can register operators, via `register_operator`. Kept so that
+     * upgraded engines can still decode blocks from the previous runtime, which may contain
+     * this call.
+     *
+     * @param {PalletCfValidatorDelegationOperatorSettings} settings
+     * @param {BytesLike} vanityName
+     **/
+    registerAsOperator: GenericTxCall<
+      (
+        settings: PalletCfValidatorDelegationOperatorSettings,
+        vanityName: BytesLike,
+      ) => ChainSubmittableExtrinsic<
+        {
+          pallet: 'Validator';
+          palletCall: {
+            name: 'RegisterAsOperator';
+            params: {
+              settings: PalletCfValidatorDelegationOperatorSettings;
+              vanityName: BytesLike;
+            };
           };
         },
         ChainKnownTypes
