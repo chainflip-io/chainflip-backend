@@ -51,7 +51,6 @@ sha2 = { workspace = true, default-features = true }
 subxt = { workspace = true }
 thiserror = { workspace = true, default-features = true }
 tokio = { workspace = true, features = ["full", "test-util"] }
-tokio-stream = { workspace = true, features = ["sync"] }
 url = { workspace = true }
 zeroize = { workspace = true }
 ed25519-dalek = { workspace = true }
@@ -129,6 +128,7 @@ cf-utilities = { workspace = true, default-features = true, features = [
 ] }
 serde_path_to_error = { workspace = true }
 engine-sc-client = { workspace = true, features = ["client-mocks"] }
+tokio-stream = { workspace = true }
 
 [build-dependencies]
 substrate-build-script-utils = { workspace = true }
