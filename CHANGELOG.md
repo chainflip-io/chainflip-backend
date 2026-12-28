@@ -10,7 +10,7 @@ All notable changes included in each Chainflip release will be documented in thi
 
 ### Chores
 
-- Update the Assethub metadata used by the engine to 2.7.2
+- Update the Assethub metadata used by the engine to 2.8.0
 
 ## [2.3.12] - 2026-12-17
 
