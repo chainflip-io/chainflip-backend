@@ -83,8 +83,6 @@ import type {
   CfPrimitivesNetworkEnvironment,
   CfChainsEvmTransaction,
   CfChainsTronTronTransaction,
-  StateChainRuntimeRuntimeApisCustomApiTypesFailingWitnessValidators,
-  PalletCfWitnesserCallHash,
   CfPrimitivesChainsForeignChain,
   StateChainRuntimeRuntimeApisCustomApiTypesBoostPoolDepth,
   PalletCfLendingPoolsBoostBoostPoolDetails,
@@ -1499,19 +1497,6 @@ export interface RuntimeApis extends GenericRuntimeApis {
      **/
     cfEgressFee: GenericRuntimeApiMethod<
       (asset: CfPrimitivesChainsAssetsAnyAsset) => Promise<bigint | undefined>
-    >;
-
-    /**
-     *
-     * @callname: CustomRuntimeApi_cf_witness_count
-     * @param {PalletCfWitnesserCallHash} hash
-     * @param {number | undefined} epoch_index
-     **/
-    cfWitnessCount: GenericRuntimeApiMethod<
-      (
-        hash: PalletCfWitnesserCallHash,
-        epochIndex?: number | undefined,
-      ) => Promise<StateChainRuntimeRuntimeApisCustomApiTypesFailingWitnessValidators | undefined>
     >;
 
     /**

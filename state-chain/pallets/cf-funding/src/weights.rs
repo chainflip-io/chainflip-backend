@@ -55,7 +55,6 @@ pub trait WeightInfo {
 	fn update_restricted_addresses(a: u32, b: u32, c: u32, ) -> Weight;
 	fn bind_executor_address() -> Weight;
 	fn rebalance() -> Weight;
-	fn execute_sc_call() -> Weight;
 }
 
 /// Weights for pallet_cf_funding using the Substrate node and recommended hardware.
@@ -272,27 +271,6 @@ impl<T: frame_system::Config> WeightInfo for PalletWeight<T> {
 			.saturating_add(T::DbWeight::get().reads(20_u64))
 			.saturating_add(T::DbWeight::get().writes(14_u64))
 	}
-	/// Storage: `System::Account` (r:1 w:0)
-	/// Proof: `System::Account` (`max_values`: None, `max_size`: Some(64), added: 2539, mode: `MaxEncodedLen`)
-	/// Storage: `Funding::MinimumFunding` (r:1 w:0)
-	/// Proof: `Funding::MinimumFunding` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	/// Storage: `Validator::CurrentEpoch` (r:1 w:0)
-	/// Proof: `Validator::CurrentEpoch` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	/// Storage: `Flip::FeeRewardsActivationEpoch` (r:1 w:0)
-	/// Proof: `Flip::FeeRewardsActivationEpoch` (`max_values`: Some(1), `max_size`: Some(4), added: 499, mode: `MaxEncodedLen`)
-	/// Storage: `Flip::TotalIssuance` (r:1 w:1)
-	/// Proof: `Flip::TotalIssuance` (`max_values`: Some(1), `max_size`: Some(16), added: 511, mode: `MaxEncodedLen`)
-	/// Storage: `Flip::OffchainFunds` (r:1 w:1)
-	/// Proof: `Flip::OffchainFunds` (`max_values`: Some(1), `max_size`: Some(16), added: 511, mode: `MaxEncodedLen`)
-	fn execute_sc_call() -> Weight {
-		// Proof Size summary in bytes:
-		//  Measured:  `793`
-		//  Estimated: `3529`
-		// Minimum execution time: 34_468_000 picoseconds.
-		Weight::from_parts(34_851_000, 3529)
-			.saturating_add(T::DbWeight::get().reads(6_u64))
-			.saturating_add(T::DbWeight::get().writes(2_u64))
-	}
 }
 
 // For backwards compatibility and tests
@@ -507,26 +485,5 @@ impl WeightInfo for () {
 		Weight::from_parts(150_240_000, 8954)
 			.saturating_add(ParityDbWeight::get().reads(20_u64))
 			.saturating_add(ParityDbWeight::get().writes(14_u64))
-	}
-	/// Storage: `System::Account` (r:1 w:0)
-	/// Proof: `System::Account` (`max_values`: None, `max_size`: Some(64), added: 2539, mode: `MaxEncodedLen`)
-	/// Storage: `Funding::MinimumFunding` (r:1 w:0)
-	/// Proof: `Funding::MinimumFunding` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	/// Storage: `Validator::CurrentEpoch` (r:1 w:0)
-	/// Proof: `Validator::CurrentEpoch` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	/// Storage: `Flip::FeeRewardsActivationEpoch` (r:1 w:0)
-	/// Proof: `Flip::FeeRewardsActivationEpoch` (`max_values`: Some(1), `max_size`: Some(4), added: 499, mode: `MaxEncodedLen`)
-	/// Storage: `Flip::TotalIssuance` (r:1 w:1)
-	/// Proof: `Flip::TotalIssuance` (`max_values`: Some(1), `max_size`: Some(16), added: 511, mode: `MaxEncodedLen`)
-	/// Storage: `Flip::OffchainFunds` (r:1 w:1)
-	/// Proof: `Flip::OffchainFunds` (`max_values`: Some(1), `max_size`: Some(16), added: 511, mode: `MaxEncodedLen`)
-	fn execute_sc_call() -> Weight {
-		// Proof Size summary in bytes:
-		//  Measured:  `793`
-		//  Estimated: `3529`
-		// Minimum execution time: 34_468_000 picoseconds.
-		Weight::from_parts(34_851_000, 3529)
-			.saturating_add(ParityDbWeight::get().reads(6_u64))
-			.saturating_add(ParityDbWeight::get().writes(2_u64))
 	}
 }

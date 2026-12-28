@@ -5863,7 +5863,6 @@ dependencies = [
  "cf-primitives",
  "cf-runtime-utilities",
  "cf-traits",
- "frame-benchmarking",
  "frame-support",
  "frame-system",
  "log",
@@ -6209,24 +6208,6 @@ dependencies = [
  "frame-system",
  "generic-typeinfo-derive",
  "log",
- "parity-scale-codec",
- "scale-info",
- "serde",
- "sp-std",
- "utilities",
-]
-
-[[package]]
-name = "pallet-cf-witnesser"
-version = "0.1.0"
-dependencies = [
- "bitvec",
- "cf-primitives",
- "cf-traits",
- "frame-benchmarking",
- "frame-support",
- "frame-system",
- "hex",
  "parity-scale-codec",
  "scale-info",
  "serde",
@@ -7439,7 +7420,6 @@ dependencies = [
  "hex",
  "log",
  "pallet-cf-validator",
- "pallet-cf-witnesser",
  "parity-scale-codec",
  "sc-executor",
  "sc-executor-common",
@@ -9384,7 +9364,6 @@ dependencies = [
  "pallet-cf-trading-strategy",
  "pallet-cf-validator",
  "pallet-cf-vaults",
- "pallet-cf-witnesser",
  "pallet-grandpa",
  "pallet-session",
  "pallet-timestamp",

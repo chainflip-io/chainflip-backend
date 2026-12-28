@@ -47,7 +47,6 @@ impl_mock_chainflip!(Test);
 impl Config for Test {
 	type TargetChain = MockEthereum;
 	type FeeMultiplierProvider = DefaultFeeMultiplier;
-	type WeightInfo = ();
 }
 
 cf_test_utilities::impl_test_helpers!(Test);

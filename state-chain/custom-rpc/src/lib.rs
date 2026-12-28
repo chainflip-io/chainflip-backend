@@ -36,8 +36,8 @@ use cf_node_client::{
 use cf_primitives::{
 	chains::assets::any::{self, AssetMap},
 	AccountRole, Affiliates, Asset, AssetAmount, AssetAndAmount, BasisPoints, BlockNumber,
-	BroadcastId, ChannelId, DcaParameters, EpochIndex, ForeignChain, NetworkEnvironment, SemVer,
-	SwapId, SwapRequestId,
+	BroadcastId, ChannelId, DcaParameters, ForeignChain, NetworkEnvironment, SemVer, SwapId,
+	SwapRequestId,
 };
 use cf_rpc_apis::{
 	broker::{
@@ -99,9 +99,9 @@ use state_chain_runtime::{
 		types::{
 			AuctionState, BoostPoolDepth, BrokerInfo, CcmData, ChainAccounts, DelegationSnapshot,
 			DispatchErrorWithMessage, EncodedNonNativeCall, EncodedNonNativeCallGeneric,
-			EncodingType, EvmCallDetails, FailingWitnessValidators, FeeTypes, IngressEvents,
-			LendingPosition, LiquidityProviderBoostPoolInfo, LiquidityProviderInfo, NetworkFees,
-			NonceOrAccount, OpenedDepositChannels, OperatorInfo, RewardDistributionEstimate,
+			EncodingType, EvmCallDetails, FeeTypes, IngressEvents, LendingPosition,
+			LiquidityProviderBoostPoolInfo, LiquidityProviderInfo, NetworkFees, NonceOrAccount,
+			OpenedDepositChannels, OperatorInfo, RewardDistributionEstimate,
 			RpcAccountInfoCommonItems, RpcLendingConfig, RpcLendingPool, RuntimeApiAccountInfo,
 			RuntimeApiPenalty, ShouldSweep, SimulateSwapAdditionalOrder, SimulatedSwapInformation,
 			TradingStrategyInfo, TradingStrategyLimits, TransactionScreeningEvents, ValidatorInfo,
@@ -1136,14 +1136,6 @@ pub trait CustomApi {
 		at: Option<state_chain_runtime::Hash>,
 	) -> RpcResult<Option<<cf_chains::Tron as Chain>::Transaction>>;
 
-	#[method(name = "witness_count")]
-	fn cf_witness_count(
-		&self,
-		hash: state_chain_runtime::Hash,
-		epoch_index: Option<EpochIndex>,
-		at: Option<state_chain_runtime::Hash>,
-	) -> RpcResult<Option<FailingWitnessValidators>>;
-
 	#[method(name = "boost_pools_depth")]
 	fn cf_boost_pools_depth(
 		&self,
@@ -2082,21 +2074,6 @@ where
 
 	fn cf_tx_fee_multiplier(&self, _at: Option<Hash>) -> RpcResult<u64> {
 		Ok(TX_FEE_MULTIPLIER as u64)
-	}
-
-	fn cf_witness_count(
-		&self,
-		call_hash: Hash,
-		epoch_index: Option<EpochIndex>,
-		at: Option<Hash>,
-	) -> RpcResult<Option<FailingWitnessValidators>> {
-		self.rpc_backend.with_runtime_api(at, |api, block_hash| {
-			api.cf_witness_count(
-				block_hash,
-				pallet_cf_witnesser::CallHash(call_hash.into()),
-				epoch_index,
-			)
-		})
 	}
 
 	fn cf_pool_orders(

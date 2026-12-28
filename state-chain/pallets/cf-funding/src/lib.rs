@@ -336,7 +336,7 @@ pub mod pallet {
 	use cf_chains::eth::Ethereum;
 	use cf_primitives::BroadcastId;
 	use cf_traits::RedemptionCheck;
-	use frame_support::{pallet_prelude::*, storage::with_transaction, Parameter};
+	use frame_support::{pallet_prelude::*, Parameter};
 	use frame_system::pallet_prelude::*;
 
 	use sp_std::time::Duration;
@@ -923,95 +923,6 @@ pub mod pallet {
 
 			Ok(())
 		}
-
-		/// Processes the deposit and sc call via ethereum. If the call cannot be decoded, we still
-		/// process the deposit since those two are independent actions.
-		#[pallet::call_index(12)]
-		#[pallet::weight(T::WeightInfo::execute_sc_call().saturating_add(
-			T::EthereumSCApi::decode(&mut &deposit_and_call.call[..])
-			.map( |c| c.get_dispatch_info().call_weight)
-			.unwrap_or(Weight::zero())))]
-		pub fn execute_sc_call(
-			origin: OriginFor<T>,
-			deposit_and_call: EthereumDepositAndSCCall,
-			caller: EthereumAddress,
-			caller_account_id: AccountId<T>,
-			// Required to ensure this call is unique per funding event.
-			eth_tx_hash: EthTransactionHash,
-		) -> DispatchResult {
-			T::EnsureWitnessed::ensure_origin(origin)?;
-
-			// process the deposit
-			match deposit_and_call.deposit {
-				EthereumDeposit::FlipToSCGateway { amount } =>
-					if !frame_system::Pallet::<T>::account_exists(&caller_account_id) &&
-						amount < MinimumFunding::<T>::get().into()
-					{
-						// Insufficient funds to create an account.
-						T::Flip::bridge_in_to_onchain_reserve(amount.into());
-						Self::deposit_event(Event::FailedFundingAttempt {
-							account_id: caller_account_id,
-							withdrawal_address: caller,
-							amount: amount.into(),
-						});
-						return Ok(())
-					} else {
-						Self::fund_account(
-							caller_account_id.clone(),
-							amount.into(),
-							FundingSource::EthTransaction { tx_hash: eth_tx_hash, funder: caller },
-						)
-					},
-
-				// nothing to do
-				EthereumDeposit::NoDeposit => {},
-
-				// Deposit via vault or transfers will be handled here in the future
-				_ => {},
-			}
-
-			match T::EthereumSCApi::decode(&mut &deposit_and_call.call[..]) {
-				Ok(call) => {
-					// If the call fails to execute, we need to rollback the changes in the tx but
-					// we still succeed this extrinsic since we need to successfully process
-					// the deposit above. In this case, the deposit will be processed and no
-					// call will be executed.
-					match with_transaction(|| {
-						match call.clone().dispatch_bypass_filter(RuntimeOrigin::<T>::signed(
-							caller_account_id.clone(),
-						)) {
-							r @ Ok(_) => TransactionOutcome::Commit(r),
-							r @ Err(_) => TransactionOutcome::Rollback(r),
-						}
-					}) {
-						Ok(_) => {
-							Self::deposit_event(Event::SCCallExecuted {
-								caller: caller_account_id,
-								sc_call: call,
-								eth_tx_hash,
-							});
-						},
-						Err(e) => {
-							Self::deposit_event(Event::SCCallCannotBeExecuted {
-								caller: caller_account_id,
-								sc_call: call,
-								call_error: e,
-								eth_tx_hash,
-							});
-						},
-					}
-				},
-				Err(_) => {
-					Self::deposit_event(Event::SCCallCannotBeDecoded {
-						caller: caller_account_id,
-						sc_call_bytes: deposit_and_call.call.into_inner(),
-						eth_tx_hash,
-					});
-				},
-			}
-
-			Ok(())
-		}
 	}
 
 	#[pallet::genesis_config]
@@ -1052,6 +963,84 @@ pub mod pallet {
 }
 
 impl<T: Config> Pallet<T> {
+	/// Processes the deposit and sc call via ethereum. If the call cannot be decoded, we still
+	/// process the deposit since those two are independent actions.
+	pub fn execute_sc_call(
+		deposit_and_call: EthereumDepositAndSCCall,
+		caller: EthereumAddress,
+		caller_account_id: AccountId<T>,
+		// Required to ensure this call is unique per funding event.
+		eth_tx_hash: EthTransactionHash,
+	) {
+		// process the deposit
+		match deposit_and_call.deposit {
+			EthereumDeposit::FlipToSCGateway { amount } =>
+				if !frame_system::Pallet::<T>::account_exists(&caller_account_id) &&
+					amount < MinimumFunding::<T>::get().into()
+				{
+					// Insufficient funds to create an account.
+					T::Flip::bridge_in_to_onchain_reserve(amount.into());
+					Self::deposit_event(Event::FailedFundingAttempt {
+						account_id: caller_account_id,
+						withdrawal_address: caller,
+						amount: amount.into(),
+					});
+					return
+				} else {
+					Self::fund_account(
+						caller_account_id.clone(),
+						amount.into(),
+						FundingSource::EthTransaction { tx_hash: eth_tx_hash, funder: caller },
+					)
+				},
+
+			// nothing to do
+			EthereumDeposit::NoDeposit => {},
+
+			// Deposit via vault or transfers will be handled here in the future
+			_ => {},
+		}
+
+		match T::EthereumSCApi::decode(&mut &deposit_and_call.call[..]) {
+			Ok(call) => {
+				// If the call fails to execute, we need to rollback the changes in the tx but
+				// we still need to successfully process the deposit above. In this case, the
+				// deposit will be processed and no call will be executed.
+				match frame_support::storage::with_transaction(|| {
+					match call.clone().dispatch_bypass_filter(RuntimeOrigin::<T>::signed(
+						caller_account_id.clone(),
+					)) {
+						r @ Ok(_) => TransactionOutcome::Commit(r),
+						r @ Err(_) => TransactionOutcome::Rollback(r),
+					}
+				}) {
+					Ok(_) => {
+						Self::deposit_event(Event::SCCallExecuted {
+							caller: caller_account_id,
+							sc_call: call,
+							eth_tx_hash,
+						});
+					},
+					Err(e) => {
+						Self::deposit_event(Event::SCCallCannotBeExecuted {
+							caller: caller_account_id,
+							sc_call: call,
+							call_error: e,
+							eth_tx_hash,
+						});
+					},
+				}
+			},
+			Err(_) => {
+				Self::deposit_event(Event::SCCallCannotBeDecoded {
+					caller: caller_account_id,
+					sc_call_bytes: deposit_and_call.call.into_inner(),
+					eth_tx_hash,
+				});
+			},
+		}
+	}
+
 	/// Add funds to an account, creating the account if it doesn't exist. An account is not
 	/// an implicit bidder and needs to start bidding explicitly.
 	fn add_funds_to_account(account_id: &AccountId<T>, amount: T::Amount) -> T::Amount {

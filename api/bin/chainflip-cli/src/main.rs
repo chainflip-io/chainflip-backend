@@ -20,8 +20,8 @@ use crate::settings::{
 };
 use anyhow::{Context, Result};
 use api::{
-	lp::LpApi, primitives::EpochIndex, queries::QueryApi, AccountId32, GovernanceApi, KeyPair,
-	OperatorApi, StateChainApi, ValidatorApi,
+	lp::LpApi, queries::QueryApi, AccountId32, GovernanceApi, KeyPair, OperatorApi, StateChainApi,
+	ValidatorApi,
 };
 use bigdecimal::BigDecimal;
 use cf_chains::evm::Address as EthereumAddress;
@@ -29,7 +29,7 @@ use cf_utilities::{clean_hex_address, round_f64, task_scope::task_scope};
 use chainflip_api::{
 	self as api,
 	lp::{LiquidityDepositChannelDetails, WhitelistChangeRpc, WhitelistDestinationRpc},
-	primitives::{state_chain_runtime, FLIPPERINOS_PER_FLIP},
+	primitives::FLIPPERINOS_PER_FLIP,
 	rpc_types::{RebalanceOutcome, RedemptionAmount, RedemptionOutcome},
 	Asset, BrokerApi,
 };
@@ -266,9 +266,6 @@ async fn run_cli() -> Result<()> {
 					api.governance_api().force_rotation().await?;
 				},
 				GenerateKeys { .. } => unreachable!("GenerateKeys is handled above"),
-				CountWitnesses { hash, epoch_index } => {
-					count_witnesses(api.query_api(), hash, epoch_index).await?;
-				},
 			};
 			Ok(())
 		}
@@ -470,25 +467,6 @@ async fn pre_update_check(api: QueryApi) -> Result<()> {
 	println!("A rotation is occurring: {}", can_update.rotation);
 	if let Some(blocks) = can_update.next_block_in {
 		println!("Your validator will produce a block in {} blocks", blocks);
-	}
-
-	Ok(())
-}
-
-async fn count_witnesses(
-	api: QueryApi,
-	hash: state_chain_runtime::Hash,
-	epoch_index: Option<EpochIndex>,
-) -> Result<()> {
-	let result = api.check_witnesses(None, hash, epoch_index).await?;
-	match result {
-		Some(value) => {
-			println!("Number of authorities who failed to witness it: {}", value.failing_count);
-			println!("List of witness votes:\n {:?}", value.validators);
-		},
-		None => {
-			println!("The hash you provided leads to no results")
-		},
 	}
 
 	Ok(())

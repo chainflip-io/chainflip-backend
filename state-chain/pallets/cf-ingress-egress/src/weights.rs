@@ -50,8 +50,6 @@ use core::marker::PhantomData;
 pub trait WeightInfo {
 	fn disable_asset_egress() -> Weight;
 	fn process_channel_deposit_full_witness() -> Weight;
-	fn vault_transfer_failed() -> Weight;
-	fn vault_swap_request() -> Weight;
 	fn boost_finalised() -> Weight;
 	fn mark_transaction_for_rejection() -> Weight;
 }
@@ -94,82 +92,6 @@ impl<T: frame_system::Config> WeightInfo for PalletWeight<T> {
 		Weight::from_parts(52_807_000, 6728)
 			.saturating_add(T::DbWeight::get().reads(9_u64))
 			.saturating_add(T::DbWeight::get().writes(2_u64))
-	}
-	/// Storage: `Validator::CurrentEpoch` (r:1 w:0)
-	/// Proof: `Validator::CurrentEpoch` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	/// Storage: `Environment::EthereumVaultAddress` (r:1 w:0)
-	/// Proof: `Environment::EthereumVaultAddress` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	/// Storage: `Environment::EthereumSignatureNonce` (r:1 w:1)
-	/// Proof: `Environment::EthereumSignatureNonce` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	/// Storage: `Environment::EthereumChainId` (r:1 w:0)
-	/// Proof: `Environment::EthereumChainId` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	/// Storage: `Environment::EthereumKeyManagerAddress` (r:1 w:0)
-	/// Proof: `Environment::EthereumKeyManagerAddress` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	/// Storage: `EthereumBroadcaster::BroadcastIdCounter` (r:1 w:1)
-	/// Proof: `EthereumBroadcaster::BroadcastIdCounter` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	/// Storage: `EthereumChainTracking::CurrentChainState` (r:1 w:0)
-	/// Proof: `EthereumChainTracking::CurrentChainState` (`max_values`: Some(1), `max_size`: Some(40), added: 535, mode: `MaxEncodedLen`)
-	/// Storage: `EvmThresholdSigner::CurrentKeyEpoch` (r:1 w:0)
-	/// Proof: `EvmThresholdSigner::CurrentKeyEpoch` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	/// Storage: `EvmThresholdSigner::Keys` (r:1 w:0)
-	/// Proof: `EvmThresholdSigner::Keys` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// Storage: `EvmThresholdSigner::ThresholdSignatureRequestIdCounter` (r:1 w:1)
-	/// Proof: `EvmThresholdSigner::ThresholdSignatureRequestIdCounter` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	/// Storage: `Validator::HistoricalAuthorities` (r:1 w:0)
-	/// Proof: `Validator::HistoricalAuthorities` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// Storage: `Reputation::Suspensions` (r:4 w:0)
-	/// Proof: `Reputation::Suspensions` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// Storage: `EvmThresholdSigner::CeremonyIdCounter` (r:1 w:1)
-	/// Proof: `EvmThresholdSigner::CeremonyIdCounter` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	/// Storage: `EvmThresholdSigner::ThresholdSignatureResponseTimeout` (r:1 w:0)
-	/// Proof: `EvmThresholdSigner::ThresholdSignatureResponseTimeout` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	/// Storage: `EvmThresholdSigner::CeremonyRetryQueues` (r:1 w:1)
-	/// Proof: `EvmThresholdSigner::CeremonyRetryQueues` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// Storage: `CfeInterface::CfeEvents` (r:1 w:1)
-	/// Proof: `CfeInterface::CfeEvents` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	/// Storage: `EthereumIngressEgress::FailedForeignChainCalls` (r:1 w:1)
-	/// Proof: `EthereumIngressEgress::FailedForeignChainCalls` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// Storage: `EvmThresholdSigner::SignerAndSignature` (r:0 w:1)
-	/// Proof: `EvmThresholdSigner::SignerAndSignature` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// Storage: `EvmThresholdSigner::PendingCeremonies` (r:0 w:1)
-	/// Proof: `EvmThresholdSigner::PendingCeremonies` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// Storage: `EvmThresholdSigner::RequestCallback` (r:0 w:1)
-	/// Proof: `EvmThresholdSigner::RequestCallback` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	fn vault_transfer_failed() -> Weight {
-		// Proof Size summary in bytes:
-		//  Measured:  `2175`
-		//  Estimated: `13065`
-		// Minimum execution time: 126_047_000 picoseconds.
-		Weight::from_parts(127_741_000, 13065)
-			.saturating_add(T::DbWeight::get().reads(20_u64))
-			.saturating_add(T::DbWeight::get().writes(10_u64))
-	}
-	/// Storage: `EthereumIngressEgress::IngressDelayBlocks` (r:1 w:0)
-	/// Proof: `EthereumIngressEgress::IngressDelayBlocks` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	/// Storage: `EthereumIngressEgress::BoostedVaultTransactions` (r:1 w:0)
-	/// Proof: `EthereumIngressEgress::BoostedVaultTransactions` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// Storage: `EthereumIngressEgress::MinimumDeposit` (r:1 w:0)
-	/// Proof: `EthereumIngressEgress::MinimumDeposit` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// Storage: `EthereumChainTracking::CurrentChainState` (r:1 w:0)
-	/// Proof: `EthereumChainTracking::CurrentChainState` (`max_values`: Some(1), `max_size`: Some(40), added: 535, mode: `MaxEncodedLen`)
-	/// Storage: `EthereumChainTracking::FeeMultiplier` (r:1 w:0)
-	/// Proof: `EthereumChainTracking::FeeMultiplier` (`max_values`: Some(1), `max_size`: Some(16), added: 511, mode: `MaxEncodedLen`)
-	/// Storage: `EthereumIngressEgress::EgressIdCounter` (r:1 w:1)
-	/// Proof: `EthereumIngressEgress::EgressIdCounter` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	/// Storage: `AssetBalances::WithheldAssets` (r:1 w:1)
-	/// Proof: `AssetBalances::WithheldAssets` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// Storage: `EthereumIngressEgress::EgressDustLimit` (r:1 w:0)
-	/// Proof: `EthereumIngressEgress::EgressDustLimit` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// Storage: `EthereumIngressEgress::ScheduledEgressFetchOrTransfer` (r:1 w:1)
-	/// Proof: `EthereumIngressEgress::ScheduledEgressFetchOrTransfer` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	fn vault_swap_request() -> Weight {
-		// Proof Size summary in bytes:
-		//  Measured:  `599`
-		//  Estimated: `4064`
-		// Minimum execution time: 42_413_000 picoseconds.
-		Weight::from_parts(42_927_000, 4064)
-			.saturating_add(T::DbWeight::get().reads(9_u64))
-			.saturating_add(T::DbWeight::get().writes(3_u64))
 	}
 	/// Storage: `EthereumIngressEgress::DepositChannelLookup` (r:1 w:0)
 	/// Proof: `EthereumIngressEgress::DepositChannelLookup` (`max_values`: None, `max_size`: None, mode: `Measured`)
@@ -250,82 +172,6 @@ impl WeightInfo for () {
 		Weight::from_parts(52_807_000, 6728)
 			.saturating_add(ParityDbWeight::get().reads(9_u64))
 			.saturating_add(ParityDbWeight::get().writes(2_u64))
-	}
-	/// Storage: `Validator::CurrentEpoch` (r:1 w:0)
-	/// Proof: `Validator::CurrentEpoch` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	/// Storage: `Environment::EthereumVaultAddress` (r:1 w:0)
-	/// Proof: `Environment::EthereumVaultAddress` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	/// Storage: `Environment::EthereumSignatureNonce` (r:1 w:1)
-	/// Proof: `Environment::EthereumSignatureNonce` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	/// Storage: `Environment::EthereumChainId` (r:1 w:0)
-	/// Proof: `Environment::EthereumChainId` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	/// Storage: `Environment::EthereumKeyManagerAddress` (r:1 w:0)
-	/// Proof: `Environment::EthereumKeyManagerAddress` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	/// Storage: `EthereumBroadcaster::BroadcastIdCounter` (r:1 w:1)
-	/// Proof: `EthereumBroadcaster::BroadcastIdCounter` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	/// Storage: `EthereumChainTracking::CurrentChainState` (r:1 w:0)
-	/// Proof: `EthereumChainTracking::CurrentChainState` (`max_values`: Some(1), `max_size`: Some(40), added: 535, mode: `MaxEncodedLen`)
-	/// Storage: `EvmThresholdSigner::CurrentKeyEpoch` (r:1 w:0)
-	/// Proof: `EvmThresholdSigner::CurrentKeyEpoch` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	/// Storage: `EvmThresholdSigner::Keys` (r:1 w:0)
-	/// Proof: `EvmThresholdSigner::Keys` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// Storage: `EvmThresholdSigner::ThresholdSignatureRequestIdCounter` (r:1 w:1)
-	/// Proof: `EvmThresholdSigner::ThresholdSignatureRequestIdCounter` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	/// Storage: `Validator::HistoricalAuthorities` (r:1 w:0)
-	/// Proof: `Validator::HistoricalAuthorities` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// Storage: `Reputation::Suspensions` (r:4 w:0)
-	/// Proof: `Reputation::Suspensions` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// Storage: `EvmThresholdSigner::CeremonyIdCounter` (r:1 w:1)
-	/// Proof: `EvmThresholdSigner::CeremonyIdCounter` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	/// Storage: `EvmThresholdSigner::ThresholdSignatureResponseTimeout` (r:1 w:0)
-	/// Proof: `EvmThresholdSigner::ThresholdSignatureResponseTimeout` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	/// Storage: `EvmThresholdSigner::CeremonyRetryQueues` (r:1 w:1)
-	/// Proof: `EvmThresholdSigner::CeremonyRetryQueues` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// Storage: `CfeInterface::CfeEvents` (r:1 w:1)
-	/// Proof: `CfeInterface::CfeEvents` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	/// Storage: `EthereumIngressEgress::FailedForeignChainCalls` (r:1 w:1)
-	/// Proof: `EthereumIngressEgress::FailedForeignChainCalls` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// Storage: `EvmThresholdSigner::SignerAndSignature` (r:0 w:1)
-	/// Proof: `EvmThresholdSigner::SignerAndSignature` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// Storage: `EvmThresholdSigner::PendingCeremonies` (r:0 w:1)
-	/// Proof: `EvmThresholdSigner::PendingCeremonies` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// Storage: `EvmThresholdSigner::RequestCallback` (r:0 w:1)
-	/// Proof: `EvmThresholdSigner::RequestCallback` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	fn vault_transfer_failed() -> Weight {
-		// Proof Size summary in bytes:
-		//  Measured:  `2175`
-		//  Estimated: `13065`
-		// Minimum execution time: 126_047_000 picoseconds.
-		Weight::from_parts(127_741_000, 13065)
-			.saturating_add(ParityDbWeight::get().reads(20_u64))
-			.saturating_add(ParityDbWeight::get().writes(10_u64))
-	}
-	/// Storage: `EthereumIngressEgress::IngressDelayBlocks` (r:1 w:0)
-	/// Proof: `EthereumIngressEgress::IngressDelayBlocks` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	/// Storage: `EthereumIngressEgress::BoostedVaultTransactions` (r:1 w:0)
-	/// Proof: `EthereumIngressEgress::BoostedVaultTransactions` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// Storage: `EthereumIngressEgress::MinimumDeposit` (r:1 w:0)
-	/// Proof: `EthereumIngressEgress::MinimumDeposit` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// Storage: `EthereumChainTracking::CurrentChainState` (r:1 w:0)
-	/// Proof: `EthereumChainTracking::CurrentChainState` (`max_values`: Some(1), `max_size`: Some(40), added: 535, mode: `MaxEncodedLen`)
-	/// Storage: `EthereumChainTracking::FeeMultiplier` (r:1 w:0)
-	/// Proof: `EthereumChainTracking::FeeMultiplier` (`max_values`: Some(1), `max_size`: Some(16), added: 511, mode: `MaxEncodedLen`)
-	/// Storage: `EthereumIngressEgress::EgressIdCounter` (r:1 w:1)
-	/// Proof: `EthereumIngressEgress::EgressIdCounter` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	/// Storage: `AssetBalances::WithheldAssets` (r:1 w:1)
-	/// Proof: `AssetBalances::WithheldAssets` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// Storage: `EthereumIngressEgress::EgressDustLimit` (r:1 w:0)
-	/// Proof: `EthereumIngressEgress::EgressDustLimit` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// Storage: `EthereumIngressEgress::ScheduledEgressFetchOrTransfer` (r:1 w:1)
-	/// Proof: `EthereumIngressEgress::ScheduledEgressFetchOrTransfer` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	fn vault_swap_request() -> Weight {
-		// Proof Size summary in bytes:
-		//  Measured:  `599`
-		//  Estimated: `4064`
-		// Minimum execution time: 42_413_000 picoseconds.
-		Weight::from_parts(42_927_000, 4064)
-			.saturating_add(ParityDbWeight::get().reads(9_u64))
-			.saturating_add(ParityDbWeight::get().writes(3_u64))
 	}
 	/// Storage: `EthereumIngressEgress::DepositChannelLookup` (r:1 w:0)
 	/// Proof: `EthereumIngressEgress::DepositChannelLookup` (`max_values`: None, `max_size`: None, mode: `Measured`)

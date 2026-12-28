@@ -154,20 +154,6 @@ export interface ChainConsts extends GenericChainConsts {
     [name: string]: any;
   };
   /**
-   * Pallet `Witnesser`'s constants
-   **/
-  witnesser: {
-    /**
-     * Grace period to witness a call after it has been dispatched.
-     **/
-    lateWitnessGracePeriod: number;
-
-    /**
-     * Generic pallet constant
-     **/
-    [name: string]: any;
-  };
-  /**
    * Pallet `Validator`'s constants
    **/
   validator: {

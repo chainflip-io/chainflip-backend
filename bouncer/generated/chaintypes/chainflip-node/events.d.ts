@@ -31,8 +31,6 @@ import type {
   StateChainRuntimeChainflipEthereumScCallsEthereumSCApi,
   SpRuntimeDispatchErrorWithPostInfo,
   CfPrimitivesAccountRole,
-  PalletCfWitnesserCallHash,
-  StateChainRuntimeRuntimeCall,
   PalletCfValidatorRotationPhase,
   CfPrimitivesSemVer,
   PalletCfValidatorPalletConfigUpdate,
@@ -677,60 +675,6 @@ export interface ChainEvents extends GenericChainEvents {
       'TransactionPayment',
       'TransactionFeePaid',
       { who: AccountId32; actualFee: bigint; tip: bigint }
-    >;
-
-    /**
-     * Generic pallet event
-     **/
-    [prop: string]: GenericPalletEvent;
-  };
-  /**
-   * Pallet `Witnesser`'s events
-   **/
-  witnesser: {
-    /**
-     * A witness call has failed.
-     **/
-    WitnessExecutionFailed: GenericPalletEvent<
-      'Witnesser',
-      'WitnessExecutionFailed',
-      { callHash: PalletCfWitnesserCallHash; error: DispatchError }
-    >;
-
-    /**
-     * A an external event has been pre-witnessed.
-     **/
-    Prewitnessed: GenericPalletEvent<
-      'Witnesser',
-      'Prewitnessed',
-      { call: StateChainRuntimeRuntimeCall }
-    >;
-
-    /**
-     * A witness call has failed.
-     **/
-    PrewitnessExecutionFailed: GenericPalletEvent<
-      'Witnesser',
-      'PrewitnessExecutionFailed',
-      { callHash: PalletCfWitnesserCallHash; error: DispatchError }
-    >;
-
-    /**
-     * One or more node(s) has been reported for the offence of "FailedToWitnessInTime".
-     **/
-    ReportedWitnessingFailures: GenericPalletEvent<
-      'Witnesser',
-      'ReportedWitnessingFailures',
-      { callHash: PalletCfWitnesserCallHash; blockNumber: number; accounts: Array<AccountId32> }
-    >;
-
-    /**
-     * A witnessed call has been dispatched.
-     **/
-    CallDispatched: GenericPalletEvent<
-      'Witnesser',
-      'CallDispatched',
-      { callHash: PalletCfWitnesserCallHash }
     >;
 
     /**

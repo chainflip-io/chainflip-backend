@@ -18,13 +18,9 @@
 #![doc = include_str!("../README.md")]
 #![doc = include_str!("../../cf-doc-head.md")]
 
-mod benchmarking;
 pub mod migrations;
 mod mock;
 mod tests;
-
-pub mod weights;
-pub use weights::WeightInfo;
 
 use cf_chains::{Chain, ChainState, FeeEstimationApi};
 use cf_primitives::IngressOrEgress;
@@ -69,9 +65,6 @@ pub mod pallet {
 
 		/// Controls how the fee multiplier is applied to fee estimates.
 		type FeeMultiplierProvider: FeeMultiplierProvider<Self::TargetChain>;
-
-		/// The weights for the pallet
-		type WeightInfo: WeightInfo;
 	}
 
 	#[pallet::pallet]
@@ -106,8 +99,6 @@ pub mod pallet {
 	pub enum Error<T, I = ()> {
 		/// The submitted data is too old.
 		StaleDataSubmitted,
-		/// Block height must be a multiple of the witness period
-		InvalidBlockHeight,
 	}
 
 	#[pallet::genesis_config]
@@ -141,22 +132,6 @@ pub mod pallet {
 
 	#[pallet::call]
 	impl<T: Config<I>, I: 'static> Pallet<T, I> {
-		/// Logs the latest known state of the external chain defined by [Config::TargetChain].
-		#[pallet::call_index(0)]
-		#[pallet::weight(T::WeightInfo::update_chain_state())]
-		pub fn update_chain_state(
-			origin: OriginFor<T>,
-			new_chain_state: ChainState<T::TargetChain>,
-		) -> DispatchResult {
-			T::EnsureWitnessed::ensure_origin(origin)?;
-			ensure!(
-				<T::TargetChain as Chain>::is_block_witness_root(new_chain_state.block_height),
-				Error::<T, I>::InvalidBlockHeight
-			);
-
-			Self::inner_update_chain_state(new_chain_state)
-		}
-
 		/// Apply a list of configuration updates to the pallet.
 		///
 		/// Requires Governance.

@@ -158,22 +158,6 @@ mod benchmarks {
 	}
 
 	#[benchmark]
-	fn set_whitelisted_call_hash() {
-		let call_hash = [0xb; 32];
-
-		let call = Call::<T>::set_whitelisted_call_hash { call_hash };
-
-		#[block]
-		{
-			assert_ok!(call.dispatch_bypass_filter(
-				T::EnsureWitnessedAtCurrentEpoch::try_successful_origin().unwrap()
-			));
-		}
-
-		assert_eq!(GovKeyWhitelistedCallHash::<T>::get().unwrap(), call_hash);
-	}
-
-	#[benchmark]
 	fn submit_govkey_call() {
 		let next_nonce = 788;
 		NextGovKeyCallHashNonce::<T>::put(next_nonce);

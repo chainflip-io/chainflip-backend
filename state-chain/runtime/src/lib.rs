@@ -127,8 +127,6 @@ mod runtime {
 	pub type AccountRoles = pallet_cf_account_roles;
 	#[runtime::pallet_index(7)]
 	pub type TransactionPayment = pallet_transaction_payment;
-	#[runtime::pallet_index(8)]
-	pub type Witnesser = pallet_cf_witnesser;
 	#[runtime::pallet_index(9)]
 	pub type Validator = pallet_cf_validator;
 	#[runtime::pallet_index(10)]
@@ -336,7 +334,6 @@ pub type PalletExecutionOrder = (
 	Funding,
 	AccountRoles,
 	TransactionPayment,
-	Witnesser,
 	Validator,
 	Session,
 	Aura,
@@ -531,6 +528,7 @@ macro_rules! instanced_migrations {
 // Add version-specific migrations here.
 pub type MigrationsForV2_4 = (
 	migrations::remove_emissions_storage::RemoveEmissionsStorage,
+	migrations::remove_witnesser_storage::RemoveWitnesserStorage,
 	migrations::safe_mode::SafeModeMigration,
 );
 

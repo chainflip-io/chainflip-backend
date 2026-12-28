@@ -55,7 +55,6 @@ pub trait WeightInfo {
 	fn on_initialize(b: u32, ) -> Weight;
 	fn on_initialize_best_case() -> Weight;
 	fn expire_proposals(b: u32, ) -> Weight;
-	fn set_whitelisted_call_hash() -> Weight;
 	fn submit_govkey_call() -> Weight;
 	fn dispatch_whitelisted_call() -> Weight;
 	fn apply_emergency_presets() -> Weight;
@@ -178,16 +177,6 @@ impl<T: frame_system::Config> WeightInfo for PalletWeight<T> {
 			.saturating_add(T::DbWeight::get().reads(1_u64))
 			.saturating_add(T::DbWeight::get().writes((1_u64).saturating_mul(b.into())))
 			.saturating_add(Weight::from_parts(0, 12).saturating_mul(b.into()))
-	}
-	/// Storage: `Governance::GovKeyWhitelistedCallHash` (r:0 w:1)
-	/// Proof: `Governance::GovKeyWhitelistedCallHash` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	fn set_whitelisted_call_hash() -> Weight {
-		// Proof Size summary in bytes:
-		//  Measured:  `0`
-		//  Estimated: `0`
-		// Minimum execution time: 6_663_000 picoseconds.
-		Weight::from_parts(7_023_000, 0)
-			.saturating_add(T::DbWeight::get().writes(1_u64))
 	}
 	/// Storage: `Governance::NextGovKeyCallHashNonce` (r:1 w:1)
 	/// Proof: `Governance::NextGovKeyCallHashNonce` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
@@ -343,16 +332,6 @@ impl WeightInfo for () {
 			.saturating_add(ParityDbWeight::get().reads(1_u64))
 			.saturating_add(ParityDbWeight::get().writes((1_u64).saturating_mul(b.into())))
 			.saturating_add(Weight::from_parts(0, 12).saturating_mul(b.into()))
-	}
-	/// Storage: `Governance::GovKeyWhitelistedCallHash` (r:0 w:1)
-	/// Proof: `Governance::GovKeyWhitelistedCallHash` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	fn set_whitelisted_call_hash() -> Weight {
-		// Proof Size summary in bytes:
-		//  Measured:  `0`
-		//  Estimated: `0`
-		// Minimum execution time: 6_663_000 picoseconds.
-		Weight::from_parts(7_023_000, 0)
-			.saturating_add(ParityDbWeight::get().writes(1_u64))
 	}
 	/// Storage: `Governance::NextGovKeyCallHashNonce` (r:1 w:1)
 	/// Proof: `Governance::NextGovKeyCallHashNonce` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)

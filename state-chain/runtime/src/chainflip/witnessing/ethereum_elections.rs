@@ -437,21 +437,14 @@ hook_impls! {
 		match event {
 			BlockWitnesserEvent::PreWitness(_) => { /* no prewitness events on ethereum */},
 			BlockWitnesserEvent::Witness(call) => {
-				if let Err(err) = pallet_cf_funding::Pallet::<Runtime>::execute_sc_call(
-					pallet_cf_witnesser::RawOrigin::CurrentEpochWitnessThreshold.into(),
-					call.deposit_and_call.clone(),
+				pallet_cf_funding::Pallet::<Runtime>::execute_sc_call(
+					call.deposit_and_call,
 					call.caller,
 					// use 0 padded ethereum address as account_id which the flip funds
 					// are associated with on SC
 					call.caller_account_id,
 					call.eth_tx_hash,
-				) {
-					log::error!(
-						"Failed to execute Ethereum sc call {:?}: Error: {:?}",
-						call.deposit_and_call.call,
-						err
-					)
-				}
+				);
 			},
 		}
 	}

@@ -78,11 +78,7 @@ hook_impls! {
 	}
 
 	// --- egress witnessing dispatch ---
-	fn(&mut self, (event, block_height): (BlockWitnesserEvent<TransactionConfirmation<T, I>>, TargetChainBlockNumber<T, I>)) -> ()
-	where (
-		<T as frame_system::Config>::RuntimeOrigin: From<pallet_cf_witnesser::RawOrigin>,
-	)
-	{
+	fn(&mut self, (event, block_height): (BlockWitnesserEvent<TransactionConfirmation<T, I>>, TargetChainBlockNumber<T, I>)) -> () {
 		match event {
 			PreWitness(_) => { /* We don't care about pre-witnessing an egress */
 			},
@@ -119,7 +115,6 @@ hook_impls! {
 	// --- evm key manager events ---
 	fn(&mut self, (event, block_height): (BlockWitnesserEvent<EvmKeyManagerEvent<T, I>>, TargetChainBlockNumber<T, I>)) -> ()
 	where (
-		<T as frame_system::Config>::RuntimeOrigin: From<pallet_cf_witnesser::RawOrigin>,
 		T: pallet_cf_governance::Config
 	) {
 		match event {
@@ -140,19 +135,7 @@ hook_impls! {
 					}
 				},
 				EvmKeyManagerEvent::SetWhitelistedCallHash(call_hash) => {
-					if let Err(err) =
-						pallet_cf_governance::Pallet::<T>::set_whitelisted_call_hash(
-							pallet_cf_witnesser::RawOrigin::CurrentEpochWitnessThreshold
-								.into(),
-							call_hash,
-						) {
-						log::error!(
-							"Failed to whitelist {} governance call hash: {:?}, Error: {:?}",
-							T::TargetChain::TYPE_INFO_SUFFIX,
-							call_hash,
-							err
-						);
-					}
+					pallet_cf_governance::Pallet::<T>::set_whitelisted_call_hash(call_hash);
 				},
 				EvmKeyManagerEvent::AggKeySetByGovKey(new_vault_key) => {
 					pallet_cf_vaults::Pallet::<T, I>::inner_vault_key_rotated_externally(new_vault_key);

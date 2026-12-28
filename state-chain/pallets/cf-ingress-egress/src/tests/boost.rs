@@ -483,46 +483,6 @@ fn boosting_deposits_is_disabled_by_safe_mode() {
 }
 
 #[test]
-fn failed_prewitness_does_not_discard_remaining_deposits_in_a_batch() {
-	new_test_ext().execute_with(|| {
-		setup();
-		MockBoostApi::set_available_amount(DEFAULT_DEPOSIT_AMOUNT * 10);
-
-		let (deposit_channel, _, _) = EthereumIngressEgress::open_channel(
-			&ALICE, EthAsset::Eth,
-			ChannelAction::LiquidityProvision { lp_account: 0, refund_address: ForeignChainAddress::Eth([0u8; 20].into()), additional_action: None },
-			BOOST_FEE_BPS,
-		)
-		.unwrap();
-
-		assert_ok!(EthereumIngressEgress::process_deposits(
-			RuntimeOrigin::root(),
-			vec![
-				// The deposit into an unknown address should fail
-				DepositWitness {
-					deposit_address: [0; 20].into(),
-					asset: EthAsset::Eth,
-					amount: DEFAULT_DEPOSIT_AMOUNT,
-					deposit_details: Default::default(),
-				// This deposit should succeed:
-				}, DepositWitness {
-					deposit_address: deposit_channel.address,
-					asset: EthAsset::Eth,
-					amount: DEFAULT_DEPOSIT_AMOUNT,
-					deposit_details: Default::default(),
-				}
-			],
-			0
-		));
-
-		assert_has_matching_event!(
-			Test,
-			RuntimeEvent::EthereumIngressEgress(Event::DepositBoosted { deposit_address, .. }) if deposit_address == &Some(deposit_channel.address)
-		);
-	});
-}
-
-#[test]
 fn taking_network_fee_from_boost_fee() {
 	// The focus of this test is to ensure that when network fee portion is non-zero,
 	// we get a non-zero amount of the input asset, and we schedule a swap to FLIP as

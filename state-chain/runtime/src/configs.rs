@@ -89,7 +89,7 @@ pub use pallet_grandpa::AuthorityId as GrandpaId;
 pub use pallet_timestamp::Call as TimestampCall;
 pub use pallet_transaction_payment::ChargeTransactionPayment;
 use pallet_transaction_payment::{ConstFeeMultiplier, Multiplier};
-use safe_mode::{RuntimeSafeMode, WitnesserCallPermission};
+use safe_mode::RuntimeSafeMode;
 pub use sp_consensus_aura::sr25519::AuthorityId as AuraId;
 pub use sp_core::crypto::KeyTypeId;
 #[cfg(any(feature = "std", test))]
@@ -771,18 +771,6 @@ impl pallet_cf_flip::Config for Runtime {
 	type RuntimeHoldReason = pallet_session::HoldReason;
 }
 
-impl pallet_cf_witnesser::Config for Runtime {
-	type RuntimeOrigin = RuntimeOrigin;
-	type RuntimeCall = RuntimeCall;
-	// Always code green.
-	type SafeMode = frame_support::traits::GetDefault;
-	type CallDispatchPermission = WitnesserCallPermission;
-	type Offence = chainflip::Offence;
-	type OffenceReporter = Reputation;
-	type LateWitnessGracePeriod = ConstU32<LATE_WITNESS_GRACE_PERIOD>;
-	type WeightInfo = pallet_cf_witnesser::weights::PalletWeight<Runtime>;
-}
-
 impl pallet_cf_funding::Config for Runtime {
 	type ThresholdCallable = RuntimeCall;
 	type FunderId = AccountId;
@@ -1127,49 +1115,41 @@ impl pallet_cf_asset_balances::Config for Runtime {
 impl pallet_cf_chain_tracking::Config<Instance1> for Runtime {
 	type TargetChain = Ethereum;
 	type FeeMultiplierProvider = DefaultFeeMultiplier;
-	type WeightInfo = pallet_cf_chain_tracking::weights::PalletWeight<Runtime>;
 }
 
 impl pallet_cf_chain_tracking::Config<Instance2> for Runtime {
 	type TargetChain = Polkadot;
 	type FeeMultiplierProvider = DefaultFeeMultiplier;
-	type WeightInfo = pallet_cf_chain_tracking::weights::PalletWeight<Runtime>;
 }
 
 impl pallet_cf_chain_tracking::Config<Instance3> for Runtime {
 	type TargetChain = Bitcoin;
 	type FeeMultiplierProvider = DefaultFeeMultiplier;
-	type WeightInfo = pallet_cf_chain_tracking::weights::PalletWeight<Runtime>;
 }
 
 impl pallet_cf_chain_tracking::Config<Instance4> for Runtime {
 	type TargetChain = Arbitrum;
 	type FeeMultiplierProvider = DefaultFeeMultiplier;
-	type WeightInfo = pallet_cf_chain_tracking::weights::PalletWeight<Runtime>;
 }
 
 impl pallet_cf_chain_tracking::Config<Instance5> for Runtime {
 	type TargetChain = Solana;
 	type FeeMultiplierProvider = DefaultFeeMultiplier;
-	type WeightInfo = pallet_cf_chain_tracking::weights::PalletWeight<Runtime>;
 }
 
 impl pallet_cf_chain_tracking::Config<Instance6> for Runtime {
 	type TargetChain = Assethub;
 	type FeeMultiplierProvider = DefaultFeeMultiplier;
-	type WeightInfo = pallet_cf_chain_tracking::weights::PalletWeight<Runtime>;
 }
 
 impl pallet_cf_chain_tracking::Config<Instance7> for Runtime {
 	type TargetChain = Tron;
 	type FeeMultiplierProvider = chainflip::TronFeeMultiplier;
-	type WeightInfo = pallet_cf_chain_tracking::weights::PalletWeight<Runtime>;
 }
 
 impl pallet_cf_chain_tracking::Config<Instance8> for Runtime {
 	type TargetChain = Bsc;
 	type FeeMultiplierProvider = DefaultFeeMultiplier;
-	type WeightInfo = pallet_cf_chain_tracking::weights::PalletWeight<Runtime>;
 }
 
 impl pallet_cf_elections::Config<Instance5> for Runtime {

@@ -53,7 +53,6 @@ pub trait WeightInfo {
 	fn transaction_failed() -> Weight;
 	fn on_signature_ready() -> Weight;
 	fn start_next_broadcast_attempt() -> Weight;
-	fn transaction_succeeded() -> Weight;
 	fn stress_test(n: u32, ) -> Weight;
 	fn re_sign_aborted_broadcasts(n: u32, ) -> Weight;
 }
@@ -214,39 +213,6 @@ impl<T: frame_system::Config> WeightInfo for PalletWeight<T> {
 		Weight::from_parts(78_345_000, 7891)
 			.saturating_add(T::DbWeight::get().reads(13_u64))
 			.saturating_add(T::DbWeight::get().writes(4_u64))
-	}
-	/// Storage: `EthereumBroadcaster::TransactionOutIdToBroadcastId` (r:1 w:1)
-	/// Proof: `EthereumBroadcaster::TransactionOutIdToBroadcastId` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// Storage: `EthereumBroadcaster::PendingBroadcasts` (r:1 w:1)
-	/// Proof: `EthereumBroadcaster::PendingBroadcasts` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	/// Storage: `EthereumBroadcaster::BroadcastBarriers` (r:1 w:0)
-	/// Proof: `EthereumBroadcaster::BroadcastBarriers` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	/// Storage: `EthereumBroadcaster::AbortedBroadcasts` (r:1 w:1)
-	/// Proof: `EthereumBroadcaster::AbortedBroadcasts` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	/// Storage: `EthereumBroadcaster::IncomingKeyAndBroadcastId` (r:1 w:0)
-	/// Proof: `EthereumBroadcaster::IncomingKeyAndBroadcastId` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	/// Storage: `EthereumBroadcaster::TransactionMetadata` (r:1 w:1)
-	/// Proof: `EthereumBroadcaster::TransactionMetadata` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// Storage: `EthereumBroadcaster::AwaitingBroadcast` (r:1 w:1)
-	/// Proof: `EthereumBroadcaster::AwaitingBroadcast` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// Storage: `AssetBalances::Liabilities` (r:1 w:1)
-	/// Proof: `AssetBalances::Liabilities` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// Storage: `EthereumIngressEgress::BroadcastActions` (r:1 w:0)
-	/// Proof: `EthereumIngressEgress::BroadcastActions` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// Storage: `EthereumBroadcaster::FailedBroadcasters` (r:1 w:0)
-	/// Proof: `EthereumBroadcaster::FailedBroadcasters` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// Storage: `EthereumBroadcaster::BroadcastIdToTransactionOutIds` (r:1 w:0)
-	/// Proof: `EthereumBroadcaster::BroadcastIdToTransactionOutIds` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// Storage: `EthereumBroadcaster::PendingApiCalls` (r:1 w:1)
-	/// Proof: `EthereumBroadcaster::PendingApiCalls` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	fn transaction_succeeded() -> Weight {
-		// Proof Size summary in bytes:
-		//  Measured:  `1374`
-		//  Estimated: `4839`
-		// Minimum execution time: 68_062_000 picoseconds.
-		Weight::from_parts(70_305_000, 4839)
-			.saturating_add(T::DbWeight::get().reads(12_u64))
-			.saturating_add(T::DbWeight::get().writes(7_u64))
 	}
 	/// Storage: `EvmThresholdSigner::CurrentKeyEpoch` (r:1 w:0)
 	/// Proof: `EvmThresholdSigner::CurrentKeyEpoch` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
@@ -493,39 +459,6 @@ impl WeightInfo for () {
 		Weight::from_parts(78_345_000, 7891)
 			.saturating_add(ParityDbWeight::get().reads(13_u64))
 			.saturating_add(ParityDbWeight::get().writes(4_u64))
-	}
-	/// Storage: `EthereumBroadcaster::TransactionOutIdToBroadcastId` (r:1 w:1)
-	/// Proof: `EthereumBroadcaster::TransactionOutIdToBroadcastId` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// Storage: `EthereumBroadcaster::PendingBroadcasts` (r:1 w:1)
-	/// Proof: `EthereumBroadcaster::PendingBroadcasts` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	/// Storage: `EthereumBroadcaster::BroadcastBarriers` (r:1 w:0)
-	/// Proof: `EthereumBroadcaster::BroadcastBarriers` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	/// Storage: `EthereumBroadcaster::AbortedBroadcasts` (r:1 w:1)
-	/// Proof: `EthereumBroadcaster::AbortedBroadcasts` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	/// Storage: `EthereumBroadcaster::IncomingKeyAndBroadcastId` (r:1 w:0)
-	/// Proof: `EthereumBroadcaster::IncomingKeyAndBroadcastId` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	/// Storage: `EthereumBroadcaster::TransactionMetadata` (r:1 w:1)
-	/// Proof: `EthereumBroadcaster::TransactionMetadata` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// Storage: `EthereumBroadcaster::AwaitingBroadcast` (r:1 w:1)
-	/// Proof: `EthereumBroadcaster::AwaitingBroadcast` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// Storage: `AssetBalances::Liabilities` (r:1 w:1)
-	/// Proof: `AssetBalances::Liabilities` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// Storage: `EthereumIngressEgress::BroadcastActions` (r:1 w:0)
-	/// Proof: `EthereumIngressEgress::BroadcastActions` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// Storage: `EthereumBroadcaster::FailedBroadcasters` (r:1 w:0)
-	/// Proof: `EthereumBroadcaster::FailedBroadcasters` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// Storage: `EthereumBroadcaster::BroadcastIdToTransactionOutIds` (r:1 w:0)
-	/// Proof: `EthereumBroadcaster::BroadcastIdToTransactionOutIds` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// Storage: `EthereumBroadcaster::PendingApiCalls` (r:1 w:1)
-	/// Proof: `EthereumBroadcaster::PendingApiCalls` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	fn transaction_succeeded() -> Weight {
-		// Proof Size summary in bytes:
-		//  Measured:  `1374`
-		//  Estimated: `4839`
-		// Minimum execution time: 68_062_000 picoseconds.
-		Weight::from_parts(70_305_000, 4839)
-			.saturating_add(ParityDbWeight::get().reads(12_u64))
-			.saturating_add(ParityDbWeight::get().writes(7_u64))
 	}
 	/// Storage: `EvmThresholdSigner::CurrentKeyEpoch` (r:1 w:0)
 	/// Proof: `EvmThresholdSigner::CurrentKeyEpoch` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)

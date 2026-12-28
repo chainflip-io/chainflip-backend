@@ -15,7 +15,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use base_rpc_api::WatchExtrinsicStream;
-use cf_chains::{dot, ChainState};
 use cf_utilities::task_scope::task_scope;
 use codec::Encode;
 use futures::stream;
@@ -414,21 +413,9 @@ async fn should_recover_from_ancient_birth_block() {
 }
 
 fn test_call() -> state_chain_runtime::RuntimeCall {
-	state_chain_runtime::RuntimeCall::Witnesser(pallet_cf_witnesser::Call::witness_at_epoch {
-		call: Box::new(state_chain_runtime::RuntimeCall::PolkadotChainTracking(
-			pallet_cf_chain_tracking::Call::update_chain_state {
-				new_chain_state: ChainState {
-					block_height: 0,
-					tracked_data: dot::PolkadotTrackedData {
-						median_tip: 0,
-						runtime_version: Default::default(),
-					},
-				},
-			},
-		)),
-		epoch_index: 0,
-	})
+	state_chain_runtime::RuntimeCall::System(frame_system::Call::remark { remark: vec![] })
 }
+
 #[tokio::test]
 async fn should_cleanup_duplicate_submissions_for_same_extrinsic_and_nonce_after_finalization() {
 	const NONCE: state_chain_runtime::Nonce = 10;

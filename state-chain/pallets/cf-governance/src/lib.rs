@@ -330,22 +330,6 @@ pub mod pallet {
 			call.dispatch_bypass_filter(frame_system::RawOrigin::Root.into())
 		}
 
-		/// **Can only be called via the Witnesser Origin**
-		///
-		/// Set a whitelisted call hash, to be executed when someone submits a call
-		/// via `submit_govkey_call` that matches the hash whitelisted here.
-		#[pallet::call_index(5)]
-		#[pallet::weight(T::WeightInfo::set_whitelisted_call_hash())]
-		pub fn set_whitelisted_call_hash(
-			origin: OriginFor<T>,
-			call_hash: GovCallHash,
-		) -> DispatchResult {
-			T::EnsureWitnessedAtCurrentEpoch::ensure_origin(origin)?;
-			GovKeyWhitelistedCallHash::<T>::put(call_hash);
-			Self::deposit_event(Event::GovKeyCallHashWhitelisted { call_hash });
-			Ok(())
-		}
-
 		/// **Can only be called via the Governance Origin or a Funded Party**
 		///
 		/// Submit a call to be executed if the gov key has already committed to it.
@@ -534,6 +518,13 @@ where
 }
 
 impl<T: Config> Pallet<T> {
+	/// Set a whitelisted call hash, to be executed when someone submits a call
+	/// via `submit_govkey_call` that matches the hash whitelisted here.
+	pub fn set_whitelisted_call_hash(call_hash: GovCallHash) {
+		GovKeyWhitelistedCallHash::<T>::put(call_hash);
+		Self::deposit_event(Event::GovKeyCallHashWhitelisted { call_hash });
+	}
+
 	pub fn inner_approve(
 		council: &Council<T::AccountId>,
 		who: T::AccountId,

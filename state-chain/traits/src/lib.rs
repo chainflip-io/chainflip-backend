@@ -114,13 +114,6 @@ pub trait Chainflip: frame_system::Config {
 		+ UnfilteredDispatchable<RuntimeOrigin = Self::RuntimeOrigin>
 		+ IsType<<Self as frame_system::Config>::RuntimeCall>;
 
-	/// A type that allows us to check if a call was a result of witness consensus.
-	type EnsurePrewitnessed: EnsureOrigin<Self::RuntimeOrigin>;
-	/// A type that allows us to check if a call was a result of witness consensus.
-	type EnsureWitnessed: EnsureOrigin<Self::RuntimeOrigin>;
-	/// A type that allows us to check if a call was a result of witness consensus by the current
-	/// epoch.
-	type EnsureWitnessedAtCurrentEpoch: EnsureOrigin<Self::RuntimeOrigin>;
 	/// Allows us to check for the governance origin.
 	type EnsureGovernance: EnsureOrigin<Self::RuntimeOrigin>;
 	/// Information about the current Epoch.
@@ -1121,16 +1114,6 @@ impl<C: Chain> FeeMultiplierProvider<C> for DefaultFeeMultiplier {
 		_ingress_or_egress: &IngressOrEgress,
 	) -> C::ChainAmount {
 		fee_multiplier.saturating_mul_int(estimated_fee)
-	}
-}
-
-pub trait CallDispatchFilter<RuntimeCall> {
-	fn should_dispatch(&self, call: &RuntimeCall) -> bool;
-}
-
-impl<RuntimeCall> CallDispatchFilter<RuntimeCall> for () {
-	fn should_dispatch(&self, _call: &RuntimeCall) -> bool {
-		true
 	}
 }
 

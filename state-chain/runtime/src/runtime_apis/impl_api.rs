@@ -46,8 +46,8 @@ use cf_chains::{
 };
 use cf_primitives::{
 	chains::*, AccountRole, Affiliates, Asset, AssetAmount, BasisPoints, BlockNumber, BroadcastId,
-	ChannelId, DcaParameters, EpochIndex, FlipBalance, ForeignChain, IngressOrEgress,
-	NetworkEnvironment, SemVer, STABLE_ASSET,
+	ChannelId, DcaParameters, FlipBalance, ForeignChain, IngressOrEgress, NetworkEnvironment,
+	SemVer, STABLE_ASSET,
 };
 use cf_traits::{
 	AdjustedFeeEstimationApi, AssetConverter, BalanceApi, ChainflipWithTargetChain, EpochKey,
@@ -97,7 +97,6 @@ mod benches {
 		[pallet_cf_flip, Flip]
 		[pallet_cf_funding, Funding]
 		[pallet_session, SessionBench::<Runtime>]
-		[pallet_cf_witnesser, Witnesser]
 		[pallet_cf_validator, Validator]
 		[pallet_cf_governance, Governance]
 		[pallet_cf_tokenholder_governance, TokenholderGovernance]
@@ -105,7 +104,6 @@ mod benches {
 		[pallet_cf_reputation, Reputation]
 		[pallet_cf_threshold_signature, EvmThresholdSigner]
 		[pallet_cf_broadcast, EthereumBroadcaster]
-		[pallet_cf_chain_tracking, EthereumChainTracking]
 		[pallet_cf_swapping, Swapping]
 		[pallet_cf_account_roles, AccountRoles]
 		[pallet_cf_ingress_egress, EthereumIngressEgress]
@@ -1490,24 +1488,6 @@ impl_runtime_apis! {
 			} else {
 				None
 			}
-		}
-
-		fn cf_witness_count(hash: pallet_cf_witnesser::CallHash, epoch_index: Option<EpochIndex>) -> Option<FailingWitnessValidators> {
-			let mut result: FailingWitnessValidators = FailingWitnessValidators {
-				failing_count: 0,
-				validators: vec![],
-			};
-			let voting_validators = Witnesser::count_votes(epoch_index.unwrap_or(<Runtime as Chainflip>::EpochInfo::current_epoch()), hash);
-			let vanity_names: BTreeMap<AccountId, BoundedVec<u8, _>> = pallet_cf_account_roles::VanityNames::<Runtime>::get();
-			voting_validators?.iter().for_each(|(val, voted)| {
-				let vanity = vanity_names.get(val).cloned().unwrap_or_default();
-				if !voted {
-					result.failing_count += 1;
-				}
-				result.validators.push((val.clone(), String::from_utf8_lossy(&vanity).into(), *voted));
-			});
-
-			Some(result)
 		}
 
 		fn cf_channel_opening_fee(chain: ForeignChain) -> FlipBalance {

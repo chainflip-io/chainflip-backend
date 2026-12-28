@@ -16,8 +16,8 @@
 
 #![cfg(test)]
 use crate::{
-	mock::*, Call as PalletCall, ChainState, CurrentChainState, Error, Event as PalletEvent,
-	FeeMultiplier, PalletConfigUpdate,
+	mock::*, ChainState, CurrentChainState, Error, Event as PalletEvent, FeeMultiplier,
+	PalletConfigUpdate,
 };
 use cf_chains::mocks::MockTrackedData;
 use cf_test_utilities::assert_has_matching_event;
@@ -40,17 +40,14 @@ impl TestChainTracking for TestRunner<()> {
 		external_block_height: u64,
 		expectation: DispatchResult,
 	) -> Self {
-		self.then_apply_extrinsics(|_| {
-			[(
-				OriginTrait::root(),
-				RuntimeCall::MockChainTracking(PalletCall::update_chain_state {
-					new_chain_state: ChainState {
-						block_height: external_block_height,
-						tracked_data: MockTrackedData::new(Default::default(), Default::default()),
-					},
+		self.then_execute_at_next_block(|_| {
+			assert_eq!(
+				MockChainTracking::inner_update_chain_state(ChainState {
+					block_height: external_block_height,
+					tracked_data: MockTrackedData::new(Default::default(), Default::default()),
 				}),
 				expectation,
-			)]
+			);
 		})
 		.then_process_events(|_, event| match event {
 			// If the update succeeded, we expect an event to be emitted.
@@ -125,14 +122,7 @@ fn can_update_chain_state() {
 			CurrentChainState::<Test>::get().unwrap().block_height,
 			new_chain_state.block_height
 		);
-		assert_noop!(
-			MockChainTracking::update_chain_state(OriginTrait::none(), new_chain_state.clone()),
-			sp_runtime::DispatchError::BadOrigin,
-		);
-		assert_ok!(MockChainTracking::update_chain_state(
-			OriginTrait::root(),
-			new_chain_state.clone(),
-		));
+		assert_ok!(MockChainTracking::inner_update_chain_state(new_chain_state.clone()));
 		assert_eq!(
 			CurrentChainState::<Test>::get().unwrap().block_height,
 			new_chain_state.block_height

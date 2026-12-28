@@ -34,7 +34,6 @@ cf-traits = { workspace = true, default-features = true }
 pallet-cf-broadcast = { workspace = true, default-features = true }
 pallet-cf-governance = { workspace = true, default-features = true }
 pallet-cf-pools = { workspace = true, default-features = true }
-pallet-cf-witnesser = { workspace = true, default-features = true }
 pallet-cf-swapping = { workspace = true, default-features = true }
 pallet-cf-ingress-egress = { workspace = true, default-features = true }
 pallet-cf-lp = { workspace = true, default-features = true }

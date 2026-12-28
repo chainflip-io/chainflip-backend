@@ -2087,16 +2087,15 @@ pub mod ethereum_sc_calls {
 	#[test]
 	fn execute_sc_call_successfully() {
 		new_test_ext().execute_with(|| {
-			assert_ok!(Funding::execute_sc_call(
-				RuntimeOrigin::root(),
+			Funding::execute_sc_call(
 				EthereumDepositAndSCCall {
 					deposit: EthereumDeposit::FlipToSCGateway { amount: FUND_AMOUNT },
-					call: VALID_CALL_BYTES.to_vec().try_into().unwrap()
+					call: VALID_CALL_BYTES.to_vec().try_into().unwrap(),
 				},
 				CALLER,
 				CALLER_32,
-				TX_HASH
-			));
+				TX_HASH,
+			);
 			assert_event_sequence!(
 				Test,
 				RuntimeEvent::System(frame_system::Event::NewAccount { account: CALLER_32 }),
@@ -2118,16 +2117,15 @@ pub mod ethereum_sc_calls {
 	#[test]
 	fn cannot_decode_sc_call() {
 		new_test_ext().execute_with(|| {
-			assert_ok!(Funding::execute_sc_call(
-				RuntimeOrigin::root(),
+			Funding::execute_sc_call(
 				EthereumDepositAndSCCall {
 					deposit: EthereumDeposit::FlipToSCGateway { amount: FUND_AMOUNT },
-					call: INVALID_CALL_BYTES.to_vec().try_into().unwrap()
+					call: INVALID_CALL_BYTES.to_vec().try_into().unwrap(),
 				},
 				CALLER,
 				CALLER_32,
-				TX_HASH
-			));
+				TX_HASH,
+			);
 			assert_event_sequence!(
 				Test,
 				RuntimeEvent::System(frame_system::Event::NewAccount { account: CALLER_32 }),
@@ -2149,16 +2147,15 @@ pub mod ethereum_sc_calls {
 	#[test]
 	fn no_deposit_only_call() {
 		new_test_ext().execute_with(|| {
-			assert_ok!(Funding::execute_sc_call(
-				RuntimeOrigin::root(),
+			Funding::execute_sc_call(
 				EthereumDepositAndSCCall {
 					deposit: EthereumDeposit::NoDeposit,
-					call: VALID_CALL_BYTES.to_vec().try_into().unwrap()
+					call: VALID_CALL_BYTES.to_vec().try_into().unwrap(),
 				},
 				CALLER,
 				CALLER_32,
-				TX_HASH
-			));
+				TX_HASH,
+			);
 			assert_event_sequence!(
 				Test,
 				RuntimeEvent::Funding(Event::SCCallExecuted {

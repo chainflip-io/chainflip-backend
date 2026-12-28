@@ -20,8 +20,8 @@ use crate::{self as pallet_cf_governance};
 use cf_primitives::SemVer;
 use cf_traits::{
 	mocks::{
-		account_role_registry::MockAccountRoleRegistry, ensure_origin_mock::FailOnNoneOrigin,
-		funding_info::MockFundingInfo, safe_mode::MockEmergencySafeMode, time_source,
+		account_role_registry::MockAccountRoleRegistry, funding_info::MockFundingInfo,
+		safe_mode::MockEmergencySafeMode, time_source,
 	},
 	AuthoritiesCfeVersions, CompatibleCfeVersions, ExecutionCondition, RuntimeUpgrade,
 };
@@ -61,9 +61,6 @@ impl cf_traits::Chainflip for Test {
 	type Amount = u128;
 	type ValidatorId = <Test as frame_system::Config>::AccountId;
 	type RuntimeCall = RuntimeCall;
-	type EnsureWitnessed = FailOnNoneOrigin<Self>;
-	type EnsurePrewitnessed = FailOnNoneOrigin<Self>;
-	type EnsureWitnessedAtCurrentEpoch = FailOnNoneOrigin<Self>;
 	// Using actual EnsureGovernance instead of mock
 	type EnsureGovernance = crate::EnsureGovernance;
 	type EpochInfo = MockEpochInfo;

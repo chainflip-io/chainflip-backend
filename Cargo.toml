@@ -50,7 +50,6 @@ members = [
 	"state-chain/pallets/cf-tokenholder-governance",
 	"state-chain/pallets/cf-validator",
 	"state-chain/pallets/cf-vaults",
-	"state-chain/pallets/cf-witnesser",
 	"state-chain/pallets/cf-trading-strategy",
 	"state-chain/pallets/cf-lending-pools",
 	"state-chain/primitives",
@@ -312,7 +311,6 @@ pallet-cf-threshold-signature = { path = "state-chain/pallets/cf-threshold-signa
 pallet-cf-tokenholder-governance = { path = "state-chain/pallets/cf-tokenholder-governance", default-features = false }
 pallet-cf-validator = { path = "state-chain/pallets/cf-validator", default-features = false }
 pallet-cf-vaults = { path = "state-chain/pallets/cf-vaults", default-features = false }
-pallet-cf-witnesser = { path = "state-chain/pallets/cf-witnesser", default-features = false }
 pallet-cf-trading-strategy = { path = "state-chain/pallets/cf-trading-strategy", default-features = false }
 pallet-cf-lending-pools = { path = "state-chain/pallets/cf-lending-pools", default-features = false }
 

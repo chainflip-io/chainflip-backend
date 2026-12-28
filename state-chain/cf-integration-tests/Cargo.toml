@@ -72,7 +72,6 @@ pallet-cf-swapping = { workspace = true, default-features = true }
 pallet-cf-threshold-signature = { workspace = true, default-features = true }
 pallet-cf-validator = { workspace = true, default-features = true }
 pallet-cf-vaults = { workspace = true, default-features = true }
-pallet-cf-witnesser = { workspace = true, default-features = true }
 pallet-session = { workspace = true, default-features = true, features = [
 	"historical",
 ] }

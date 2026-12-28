@@ -18,17 +18,11 @@
 
 use super::*;
 use crate::{BoostStatus, DisabledEgressAssets};
-use cf_chains::{
-	benchmarking_value::BenchmarkValue, CcmChannelMetadataUnchecked,
-	ChannelRefundParametersForChain, DepositChannel,
-};
+use cf_chains::{benchmarking_value::BenchmarkValue, DepositChannel};
 use cf_primitives::AccountRole;
 use cf_traits::AccountRoleRegistry;
 use frame_benchmarking::v2::*;
-use frame_support::{
-	assert_ok,
-	traits::{OnNewAccount, UnfilteredDispatchable},
-};
+use frame_support::{assert_ok, traits::OnNewAccount};
 
 pub(crate) type TargetChainBlockNumber<T, I> = <TargetChainOf<T, I> as Chain>::ChainBlockNumber;
 
@@ -101,26 +95,6 @@ mod benchmarks {
 			));
 		}
 	}
-	#[benchmark]
-	fn vault_transfer_failed() {
-		let epoch = T::EpochInfo::epoch_index();
-		let origin = T::EnsureWitnessedAtCurrentEpoch::try_successful_origin().unwrap();
-		let asset: TargetChainAsset<T, I> = BenchmarkValue::benchmark_value();
-		let amount: TargetChainAmount<T, I> = BenchmarkValue::benchmark_value();
-		let destination_address: TargetChainAccount<T, I> = BenchmarkValue::benchmark_value();
-
-		#[block]
-		{
-			assert_ok!(Pallet::<T, I>::vault_transfer_failed(
-				origin,
-				asset,
-				amount,
-				destination_address.clone()
-			));
-		}
-
-		assert_eq!(FailedForeignChainCalls::<T, I>::get(epoch).len(), 1);
-	}
 
 	fn prewitness_deposit<T: pallet::Config<I>, I>(
 		lp_account: &T::AccountId,
@@ -171,50 +145,6 @@ mod benchmarks {
 		T::Balance::credit_account(&caller, asset.into(), 5_000_000_000_000_000_000u128);
 
 		caller
-	}
-
-	#[benchmark]
-	fn vault_swap_request() {
-		let origin = T::EnsureWitnessed::try_successful_origin().unwrap();
-		let deposit_metadata = CcmDepositMetadata {
-			source_chain: ForeignChain::Ethereum,
-			source_address: Some(ForeignChainAddress::benchmark_value()),
-			channel_metadata: CcmChannelMetadataUnchecked {
-				message: vec![0x00].try_into().unwrap(),
-				gas_budget: 1,
-				ccm_additional_data: Default::default(),
-			},
-		};
-		let call = Call::<T, I>::vault_swap_request {
-			block_height: 0u32.into(),
-			deposit: Box::new(VaultDepositWitness {
-				input_asset: BenchmarkValue::benchmark_value(),
-				output_asset: Asset::Eth,
-				deposit_amount: 1_000u32.into(),
-				destination_address: BenchmarkValue::benchmark_value(),
-				deposit_metadata: Some(deposit_metadata),
-				tx_id: TransactionInIdFor::<T, I>::benchmark_value(),
-				deposit_details: BenchmarkValue::benchmark_value(),
-				broker_fee: None,
-				affiliate_fees: Default::default(),
-				refund_params: ChannelRefundParametersForChain::<T::TargetChain> {
-					retry_duration: Default::default(),
-					refund_address: BenchmarkValue::benchmark_value(),
-					min_price: Default::default(),
-					refund_ccm_metadata: Default::default(),
-					max_oracle_price_slippage: Default::default(),
-				},
-				dca_params: None,
-				boost_fee: 0,
-				channel_id: None,
-				deposit_address: None,
-			}),
-		};
-
-		#[block]
-		{
-			assert_ok!(call.dispatch_bypass_filter(origin));
-		}
 	}
 
 	#[benchmark]
@@ -273,9 +203,6 @@ mod benchmarks {
 	#[test]
 	fn benchmark_works() {
 		new_test_ext().execute_with(|| {
-			_vault_transfer_failed::<Test, Instance1>(true);
-		});
-		new_test_ext().execute_with(|| {
 			_process_channel_deposit_full_witness::<Test, Instance1>(true);
 		});
 		new_test_ext().execute_with(|| {
@@ -283,12 +210,6 @@ mod benchmarks {
 		});
 		new_test_ext().execute_with(|| {
 			_boost_finalised::<Test, Instance1>(true);
-		});
-		new_test_ext().execute_with(|| {
-			_vault_swap_request::<Test, Instance1>(true);
-		});
-		new_test_ext().execute_with(|| {
-			_vault_swap_request::<Test, Instance1>(true);
 		});
 		new_test_ext().execute_with(|| {
 			_mark_transaction_for_rejection::<Test, Instance1>(true);

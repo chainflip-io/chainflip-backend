@@ -150,17 +150,15 @@ fn schedule_deposit_to_swap(
 	)
 	.expect("Must be able to derive Solana deposit channel.");
 
-	witness_call(RuntimeCall::SolanaIngressEgress(
-		pallet_cf_ingress_egress::Call::process_deposits {
-			deposit_witnesses: vec![DepositWitness {
-				deposit_address,
-				asset: from.try_into().unwrap(),
-				amount: DEPOSIT_AMOUNT,
-				deposit_details: VaultSwapOrDepositChannelId::Channel(deposit_address),
-			}],
-			block_height: 0,
+	SolanaIngressEgress::process_channel_deposit_full_witness(
+		DepositWitness {
+			deposit_address,
+			asset: from.try_into().unwrap(),
+			amount: DEPOSIT_AMOUNT,
+			deposit_details: VaultSwapOrDepositChannelId::Channel(deposit_address),
 		},
-	));
+		0,
+	);
 
 	assert!(
 		assert_events_match!(Runtime, RuntimeEvent::Swapping(pallet_cf_swapping::Event::SwapDepositAddressReady {
@@ -782,15 +780,10 @@ fn solana_ccm_fails_with_invalid_input() {
 			);
 
 			// Contract call fails with invalid CCM
-			assert_ok!(RuntimeCall::SolanaIngressEgress(
-				pallet_cf_ingress_egress::Call::vault_swap_request {
-					block_height: 0,
-					deposit: Box::new(vault_swap_deposit_witness(ZION, Some(invalid_ccm))),
-				}
-			)
-			.dispatch_bypass_filter(
-				pallet_cf_witnesser::RawOrigin::CurrentEpochWitnessThreshold.into()
-			),);
+			SolanaIngressEgress::process_vault_swap_request_full_witness(
+				0,
+				vault_swap_deposit_witness(ZION, Some(invalid_ccm)),
+			);
 
 			assert_has_matching_event!(
 				Runtime,
@@ -827,12 +820,10 @@ fn solana_ccm_fails_with_invalid_input() {
 				},
 			};
 
-			witness_call(RuntimeCall::SolanaIngressEgress(
-				pallet_cf_ingress_egress::Call::vault_swap_request {
-					block_height: 0,
-					deposit: Box::new(vault_swap_deposit_witness(ZION, Some(ccm))),
-				},
-			));
+			SolanaIngressEgress::process_vault_swap_request_full_witness(
+				0,
+				vault_swap_deposit_witness(ZION, Some(ccm)),
+			);
 			// Setting the current agg key will invalidate the CCM.
 			let epoch = SolanaThresholdSigner::current_key_epoch().unwrap();
 			pallet_cf_threshold_signature::Keys::<Runtime, SolanaInstance>::set(
@@ -1066,12 +1057,7 @@ fn solana_ccm_execution_error_can_trigger_fallback() {
 					.unwrap(),
 				},
 			};
-			witness_call(RuntimeCall::SolanaIngressEgress(
-				pallet_cf_ingress_egress::Call::vault_swap_request {
-					block_height: 0,
-					deposit: Box::new(vault_swap_deposit_witness(ZION, Some(ccm))),
-				}
-			));
+			SolanaIngressEgress::process_vault_swap_request_full_witness(0, vault_swap_deposit_witness(ZION, Some(ccm)));
 
 			testnet.set_auto_witness_broadcasts(false);
 

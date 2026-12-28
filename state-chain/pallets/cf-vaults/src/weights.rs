@@ -48,28 +48,12 @@ use core::marker::PhantomData;
 
 /// Weight functions needed for pallet_cf_vaults.
 pub trait WeightInfo {
-	fn vault_key_rotated_externally() -> Weight;
 	fn initialize_chain() -> Weight;
 }
 
 /// Weights for pallet_cf_vaults using the Substrate node and recommended hardware.
 pub struct PalletWeight<T>(PhantomData<T>);
 impl<T: frame_system::Config> WeightInfo for PalletWeight<T> {
-	/// Storage: `Validator::CurrentEpoch` (r:1 w:0)
-	/// Proof: `Validator::CurrentEpoch` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	/// Storage: `EthereumVault::VaultStartBlockNumbers` (r:0 w:1)
-	/// Proof: `EthereumVault::VaultStartBlockNumbers` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// Storage: `EthereumVault::PendingVaultActivation` (r:0 w:1)
-	/// Proof: `EthereumVault::PendingVaultActivation` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	fn vault_key_rotated_externally() -> Weight {
-		// Proof Size summary in bytes:
-		//  Measured:  `337`
-		//  Estimated: `1822`
-		// Minimum execution time: 19_440_000 picoseconds.
-		Weight::from_parts(20_288_000, 1822)
-			.saturating_add(T::DbWeight::get().reads(1_u64))
-			.saturating_add(T::DbWeight::get().writes(2_u64))
-	}
 	/// Storage: `EthereumVault::ChainInitialized` (r:0 w:1)
 	/// Proof: `EthereumVault::ChainInitialized` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
 	fn initialize_chain() -> Weight {
@@ -84,21 +68,6 @@ impl<T: frame_system::Config> WeightInfo for PalletWeight<T> {
 
 // For backwards compatibility and tests
 impl WeightInfo for () {
-	/// Storage: `Validator::CurrentEpoch` (r:1 w:0)
-	/// Proof: `Validator::CurrentEpoch` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	/// Storage: `EthereumVault::VaultStartBlockNumbers` (r:0 w:1)
-	/// Proof: `EthereumVault::VaultStartBlockNumbers` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// Storage: `EthereumVault::PendingVaultActivation` (r:0 w:1)
-	/// Proof: `EthereumVault::PendingVaultActivation` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
-	fn vault_key_rotated_externally() -> Weight {
-		// Proof Size summary in bytes:
-		//  Measured:  `337`
-		//  Estimated: `1822`
-		// Minimum execution time: 19_440_000 picoseconds.
-		Weight::from_parts(20_288_000, 1822)
-			.saturating_add(ParityDbWeight::get().reads(1_u64))
-			.saturating_add(ParityDbWeight::get().writes(2_u64))
-	}
 	/// Storage: `EthereumVault::ChainInitialized` (r:0 w:1)
 	/// Proof: `EthereumVault::ChainInitialized` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
 	fn initialize_chain() -> Weight {

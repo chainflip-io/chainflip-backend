@@ -100,16 +100,16 @@ macro_rules! witness_broadcast {
 				.expect("Broadcast data must exists");
 
 		// Witness broadcast success
-		witness_call(
-			pallet_cf_broadcast::Call::<Runtime, $chain_instance>::transaction_succeeded {
+		assert_ok!(pallet_cf_broadcast::Pallet::<Runtime, $chain_instance>::egress_success(
+			pallet_cf_broadcast::TransactionConfirmation {
 				tx_out_id: broadcast_data.transaction_out_id,
 				signer_id: Default::default(),
 				tx_fee: $fee,
 				tx_metadata: Default::default(),
 				transaction_ref: Default::default(),
-			}
-			.into(),
-		);
+			},
+			Default::default(),
+		));
 		$extra
 	}};
 }

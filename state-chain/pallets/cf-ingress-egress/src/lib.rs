@@ -1584,55 +1584,6 @@ pub mod pallet {
 			Ok(())
 		}
 
-		/// Called when funds have been deposited into the given address.
-		///
-		/// Requires `EnsurePrewitnessed` or `EnsureWitnessed` origin.
-		///
-		/// We calculate weight assuming the most expensive code path is taken, i.e. the deposit
-		/// had been boosted and is now being finalised
-		#[pallet::call_index(2)]
-		#[pallet::weight(T::WeightInfo::boost_finalised().saturating_mul(deposit_witnesses.len() as u64))]
-		pub fn process_deposits(
-			origin: OriginFor<T>,
-			deposit_witnesses: Vec<DepositWitness<T::TargetChain>>,
-			block_height: TargetChainBlockNumber<T, I>,
-		) -> DispatchResult {
-			if T::EnsurePrewitnessed::ensure_origin(origin.clone()).is_ok() {
-				for deposit_witness in deposit_witnesses {
-					// TODO: emit event on error?
-					let _ = Self::process_channel_deposit_prewitness(deposit_witness, block_height);
-				}
-			} else {
-				T::EnsureWitnessed::ensure_origin(origin)?;
-
-				for deposit_witness in deposit_witnesses {
-					Self::process_channel_deposit_full_witness(deposit_witness, block_height);
-				}
-			}
-			Ok(())
-		}
-
-		/// Stores information on failed Vault transfer.
-		/// Requires Witness origin.
-		#[pallet::weight(T::WeightInfo::vault_transfer_failed())]
-		#[pallet::call_index(4)]
-		pub fn vault_transfer_failed(
-			origin: OriginFor<T>,
-			asset: TargetChainAsset<T, I>,
-			amount: TargetChainAmount<T, I>,
-			destination_address: TargetChainAccount<T, I>,
-		) -> DispatchResult {
-			T::EnsureWitnessed::ensure_origin(origin)?;
-
-			Self::vault_transfer_failed_inner(TransferFailedWitness {
-				asset,
-				amount,
-				destination_address,
-			});
-
-			Ok(())
-		}
-
 		/// Apply a list of configuration updates to the pallet.
 		///
 		/// Requires Governance.
@@ -1700,24 +1651,6 @@ pub mod pallet {
 			let account_id = T::AccountRoleRegistry::ensure_broker(origin)?;
 			ensure!(T::AllowTransactionReports::get(), Error::<T, I>::UnsupportedChain);
 			Self::mark_transaction_for_rejection_inner(account_id, tx_id)?;
-			Ok(())
-		}
-
-		#[pallet::call_index(13)]
-		#[pallet::weight(T::WeightInfo::vault_swap_request())]
-		pub fn vault_swap_request(
-			origin: OriginFor<T>,
-			block_height: TargetChainBlockNumber<T, I>,
-			deposit: Box<VaultDepositWitness<T, I>>,
-		) -> DispatchResult {
-			if T::EnsureWitnessed::ensure_origin(origin.clone()).is_ok() {
-				Self::process_vault_swap_request_full_witness(block_height, *deposit);
-			} else {
-				T::EnsurePrewitnessed::ensure_origin(origin)?;
-
-				Self::process_vault_swap_request_prewitness(block_height, *deposit);
-			}
-
 			Ok(())
 		}
 

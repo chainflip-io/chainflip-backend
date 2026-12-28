@@ -759,7 +759,7 @@ export const cfChainsCcmChannelMetadataDecodedCcmAdditionalData = z.object({
   ccmAdditionalData: cfChainsCcmCheckerDecodedCcmAdditionalData,
 });
 
-export const cfChainsCcmDepositMetadataEncodedAddress = z.object({
+export const cfChainsCcmDepositMetadata = z.object({
   channelMetadata: cfChainsCcmChannelMetadataDecodedCcmAdditionalData,
   sourceChain: cfPrimitivesChainsForeignChain,
   sourceAddress: cfChainsAddressEncodedAddress.nullish(),
@@ -776,7 +776,7 @@ export const cfTraitsSwappingSwapOutputActionGenericEncodedAddress = z.discrimin
   [
     z.object({
       __kind: z.literal('Egress'),
-      ccmDepositMetadata: cfChainsCcmDepositMetadataEncodedAddress.nullish(),
+      ccmDepositMetadata: cfChainsCcmDepositMetadata.nullish(),
       outputAddress: cfChainsAddressEncodedAddress,
     }),
     z.object({ __kind: z.literal('CreditOnChain'), accountId }),
@@ -812,7 +812,7 @@ export const cfChainsRefundParametersAccountOrAddressForeignChainAddress = z.dis
   ],
 );
 
-export const cfChainsCcmDepositMetadataForeignChainAddress = z.object({
+export const cfChainsCcmDepositMetadataDecodedCcmAdditionalData = z.object({
   channelMetadata: cfChainsCcmChannelMetadataDecodedCcmAdditionalData,
   sourceChain: cfPrimitivesChainsForeignChain,
   sourceAddress: cfChainsAddressForeignChainAddress.nullish(),
@@ -824,7 +824,7 @@ export const cfTraitsSwappingExpiryBehaviour = z.discriminatedUnion('__kind', [
     __kind: z.literal('RefundIfExpires'),
     retryDuration: z.number(),
     refundAddress: cfChainsRefundParametersAccountOrAddressForeignChainAddress,
-    refundCcmMetadata: cfChainsCcmDepositMetadataForeignChainAddress.nullish(),
+    refundCcmMetadata: cfChainsCcmDepositMetadataDecodedCcmAdditionalData.nullish(),
   }),
 ]);
 
@@ -1003,7 +1003,7 @@ export const palletCfEthereumIngressEgressDepositWitnessEthereum = z.object({
   depositDetails: cfChainsEvmDepositDetails,
 });
 
-export const cfEthereumChainCcmDepositMetadata = z.object({
+export const cfChainsCcmDepositMetadataCcmAdditionalData = z.object({
   channelMetadata: cfChainsCcmChannelMetadataCcmAdditionalData,
   sourceChain: cfPrimitivesChainsForeignChain,
   sourceAddress: cfChainsAddressForeignChainAddress.nullish(),
@@ -1030,7 +1030,7 @@ export const palletCfEthereumIngressEgressVaultDepositWitnessEthereum = z.object
   depositDetails: cfChainsEvmDepositDetails,
   outputAsset: cfPrimitivesChainsAssetsAnyAsset,
   destinationAddress: cfChainsAddressEncodedAddress,
-  depositMetadata: cfEthereumChainCcmDepositMetadata.nullish(),
+  depositMetadata: cfChainsCcmDepositMetadataCcmAdditionalData.nullish(),
   txId: hexString,
   brokerFee: cfPrimitivesBeneficiaryAccountId32.nullish(),
   affiliateFees: z.array(cfPrimitivesBeneficiaryAffiliateShortId),
@@ -1159,12 +1159,6 @@ export const palletCfPolkadotIngressEgressDepositWitnessPolkadot = z.object({
   depositDetails: z.number(),
 });
 
-export const cfPolkadotChainCcmDepositMetadata = z.object({
-  channelMetadata: cfChainsCcmChannelMetadataCcmAdditionalData,
-  sourceChain: cfPrimitivesChainsForeignChain,
-  sourceAddress: cfChainsAddressForeignChainAddress.nullish(),
-});
-
 export const cfChainsRefundParametersChannelRefundParametersPolkadotAccountId = z.object({
   retryDuration: z.number(),
   refundAddress: hexString,
@@ -1181,7 +1175,7 @@ export const palletCfPolkadotIngressEgressVaultDepositWitnessPolkadot = z.object
   depositDetails: z.number(),
   outputAsset: cfPrimitivesChainsAssetsAnyAsset,
   destinationAddress: cfChainsAddressEncodedAddress,
-  depositMetadata: cfPolkadotChainCcmDepositMetadata.nullish(),
+  depositMetadata: cfChainsCcmDepositMetadataCcmAdditionalData.nullish(),
   txId: cfPrimitivesTxId,
   brokerFee: cfPrimitivesBeneficiaryAccountId32.nullish(),
   affiliateFees: z.array(cfPrimitivesBeneficiaryAffiliateShortId),
@@ -1288,12 +1282,6 @@ export const palletCfBitcoinIngressEgressDepositWitnessBitcoin = z.object({
   depositDetails: cfChainsBtcUtxo,
 });
 
-export const cfBitcoinChainCcmDepositMetadata = z.object({
-  channelMetadata: cfChainsCcmChannelMetadataCcmAdditionalData,
-  sourceChain: cfPrimitivesChainsForeignChain,
-  sourceAddress: cfChainsAddressForeignChainAddress.nullish(),
-});
-
 export const cfChainsRefundParametersChannelRefundParametersScriptPubkey = z.object({
   retryDuration: z.number(),
   refundAddress: cfChainsBtcScriptPubkey,
@@ -1310,7 +1298,7 @@ export const palletCfBitcoinIngressEgressVaultDepositWitnessBitcoin = z.object({
   depositDetails: cfChainsBtcUtxo,
   outputAsset: cfPrimitivesChainsAssetsAnyAsset,
   destinationAddress: cfChainsAddressEncodedAddress,
-  depositMetadata: cfBitcoinChainCcmDepositMetadata.nullish(),
+  depositMetadata: cfChainsCcmDepositMetadataCcmAdditionalData.nullish(),
   txId: hexString,
   brokerFee: cfPrimitivesBeneficiaryAccountId32.nullish(),
   affiliateFees: z.array(cfPrimitivesBeneficiaryAffiliateShortId),
@@ -1475,12 +1463,6 @@ export const palletCfArbitrumIngressEgressDepositWitnessArbitrum = z.object({
   depositDetails: cfChainsEvmDepositDetails,
 });
 
-export const cfArbitrumChainCcmDepositMetadata = z.object({
-  channelMetadata: cfChainsCcmChannelMetadataCcmAdditionalData,
-  sourceChain: cfPrimitivesChainsForeignChain,
-  sourceAddress: cfChainsAddressForeignChainAddress.nullish(),
-});
-
 export const palletCfArbitrumIngressEgressVaultDepositWitnessArbitrum = z.object({
   inputAsset: cfPrimitivesChainsAssetsArbAsset,
   depositAddress: hexString.nullish(),
@@ -1489,7 +1471,7 @@ export const palletCfArbitrumIngressEgressVaultDepositWitnessArbitrum = z.object
   depositDetails: cfChainsEvmDepositDetails,
   outputAsset: cfPrimitivesChainsAssetsAnyAsset,
   destinationAddress: cfChainsAddressEncodedAddress,
-  depositMetadata: cfArbitrumChainCcmDepositMetadata.nullish(),
+  depositMetadata: cfChainsCcmDepositMetadataCcmAdditionalData.nullish(),
   txId: hexString,
   brokerFee: cfPrimitivesBeneficiaryAccountId32.nullish(),
   affiliateFees: z.array(cfPrimitivesBeneficiaryAffiliateShortId),
@@ -1644,12 +1626,6 @@ export const palletCfSolanaIngressEgressDepositWitnessSolana = z.object({
   depositDetails: cfChainsSolVaultSwapOrDepositChannelId,
 });
 
-export const cfSolanaChainCcmDepositMetadata = z.object({
-  channelMetadata: cfChainsCcmChannelMetadataCcmAdditionalData,
-  sourceChain: cfPrimitivesChainsForeignChain,
-  sourceAddress: cfChainsAddressForeignChainAddress.nullish(),
-});
-
 export const cfChainsRefundParametersChannelRefundParametersAddress = z.object({
   retryDuration: z.number(),
   refundAddress: hexString,
@@ -1666,7 +1642,7 @@ export const palletCfSolanaIngressEgressVaultDepositWitnessSolana = z.object({
   depositDetails: cfChainsSolVaultSwapOrDepositChannelId,
   outputAsset: cfPrimitivesChainsAssetsAnyAsset,
   destinationAddress: cfChainsAddressEncodedAddress,
-  depositMetadata: cfSolanaChainCcmDepositMetadata.nullish(),
+  depositMetadata: cfChainsCcmDepositMetadataCcmAdditionalData.nullish(),
   txId: z.tuple([hexString, numberOrHex]),
   brokerFee: cfPrimitivesBeneficiaryAccountId32.nullish(),
   affiliateFees: z.array(cfPrimitivesBeneficiaryAffiliateShortId),
@@ -1821,12 +1797,6 @@ export const palletCfAssethubIngressEgressDepositWitnessAssethub = z.object({
   depositDetails: cfPrimitivesTxId,
 });
 
-export const cfAssethubChainCcmDepositMetadata = z.object({
-  channelMetadata: cfChainsCcmChannelMetadataCcmAdditionalData,
-  sourceChain: cfPrimitivesChainsForeignChain,
-  sourceAddress: cfChainsAddressForeignChainAddress.nullish(),
-});
-
 export const palletCfAssethubIngressEgressVaultDepositWitnessAssethub = z.object({
   inputAsset: cfPrimitivesChainsAssetsHubAsset,
   depositAddress: hexString.nullish(),
@@ -1835,7 +1805,7 @@ export const palletCfAssethubIngressEgressVaultDepositWitnessAssethub = z.object
   depositDetails: cfPrimitivesTxId,
   outputAsset: cfPrimitivesChainsAssetsAnyAsset,
   destinationAddress: cfChainsAddressEncodedAddress,
-  depositMetadata: cfAssethubChainCcmDepositMetadata.nullish(),
+  depositMetadata: cfChainsCcmDepositMetadataCcmAdditionalData.nullish(),
   txId: cfPrimitivesTxId,
   brokerFee: cfPrimitivesBeneficiaryAccountId32.nullish(),
   affiliateFees: z.array(cfPrimitivesBeneficiaryAffiliateShortId),
@@ -2165,12 +2135,6 @@ export const palletCfTronIngressEgressDepositWitnessTron = z.object({
   depositDetails: cfChainsEvmDepositDetails,
 });
 
-export const cfTronChainCcmDepositMetadata = z.object({
-  channelMetadata: cfChainsCcmChannelMetadataCcmAdditionalData,
-  sourceChain: cfPrimitivesChainsForeignChain,
-  sourceAddress: cfChainsAddressForeignChainAddress.nullish(),
-});
-
 export const palletCfTronIngressEgressVaultDepositWitnessTron = z.object({
   inputAsset: cfPrimitivesChainsAssetsTronAsset,
   depositAddress: hexString.nullish(),
@@ -2179,7 +2143,7 @@ export const palletCfTronIngressEgressVaultDepositWitnessTron = z.object({
   depositDetails: cfChainsEvmDepositDetails,
   outputAsset: cfPrimitivesChainsAssetsAnyAsset,
   destinationAddress: cfChainsAddressEncodedAddress,
-  depositMetadata: cfTronChainCcmDepositMetadata.nullish(),
+  depositMetadata: cfChainsCcmDepositMetadataCcmAdditionalData.nullish(),
   txId: hexString,
   brokerFee: cfPrimitivesBeneficiaryAccountId32.nullish(),
   affiliateFees: z.array(cfPrimitivesBeneficiaryAffiliateShortId),
@@ -2295,12 +2259,6 @@ export const palletCfBscIngressEgressDepositWitnessBsc = z.object({
   depositDetails: cfChainsEvmDepositDetails,
 });
 
-export const cfBscChainCcmDepositMetadata = z.object({
-  channelMetadata: cfChainsCcmChannelMetadataCcmAdditionalData,
-  sourceChain: cfPrimitivesChainsForeignChain,
-  sourceAddress: cfChainsAddressForeignChainAddress.nullish(),
-});
-
 export const palletCfBscIngressEgressVaultDepositWitnessBsc = z.object({
   inputAsset: cfPrimitivesChainsAssetsBscAsset,
   depositAddress: hexString.nullish(),
@@ -2309,7 +2267,7 @@ export const palletCfBscIngressEgressVaultDepositWitnessBsc = z.object({
   depositDetails: cfChainsEvmDepositDetails,
   outputAsset: cfPrimitivesChainsAssetsAnyAsset,
   destinationAddress: cfChainsAddressEncodedAddress,
-  depositMetadata: cfBscChainCcmDepositMetadata.nullish(),
+  depositMetadata: cfChainsCcmDepositMetadataCcmAdditionalData.nullish(),
   txId: hexString,
   brokerFee: cfPrimitivesBeneficiaryAccountId32.nullish(),
   affiliateFees: z.array(cfPrimitivesBeneficiaryAffiliateShortId),

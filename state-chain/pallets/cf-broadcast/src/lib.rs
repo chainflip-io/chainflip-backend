@@ -644,35 +644,6 @@ pub mod pallet {
 			Ok(())
 		}
 
-		/// Nodes have witnessed that a signature was accepted on the target chain.
-		///
-		/// We add to the deficit to later be refunded, and clean up storage related to
-		/// this broadcast, reporting any nodes who failed this particular broadcast before
-		/// this success.
-		#[pallet::weight(T::WeightInfo::transaction_succeeded())]
-		#[pallet::call_index(2)]
-		pub fn transaction_succeeded(
-			origin: OriginFor<T>,
-			tx_out_id: TransactionOutIdFor<T, I>,
-			signer_id: SignerIdFor<T, I>,
-			tx_fee: TransactionFeeFor<T, I>,
-			tx_metadata: TransactionMetadataFor<T, I>,
-			transaction_ref: TransactionRefFor<T, I>,
-		) -> DispatchResult {
-			T::EnsureWitnessed::ensure_origin(origin.clone())?;
-
-			Self::egress_success(
-				TransactionConfirmation {
-					tx_out_id,
-					signer_id,
-					tx_fee,
-					tx_metadata,
-					transaction_ref,
-				},
-				Default::default(),
-			)
-		}
-
 		#[pallet::weight(T::WeightInfo::stress_test(*how_many))]
 		#[pallet::call_index(3)]
 		pub fn stress_test(origin: OriginFor<T>, how_many: u32) -> DispatchResult {
