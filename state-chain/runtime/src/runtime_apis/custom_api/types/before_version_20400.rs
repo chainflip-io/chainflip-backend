@@ -32,8 +32,53 @@ impl Default for EmissionsSafeMode {
 	}
 }
 
-// The runtime safe mode before the emissions pallet was removed. Also the on-chain storage format
-// of `pallet_cf_environment::RuntimeSafeMode` prior to the v2.4 runtime.
+#[derive(Encode, Decode, TypeInfo, Default, Clone, PartialEq, Eq, Debug)]
+pub enum WitnesserSafeMode<CallPermission> {
+	#[default]
+	CodeGreen,
+	CodeRed,
+	CodeAmber(CallPermission),
+}
+
+#[derive(Encode, Decode, TypeInfo, Default, Clone, PartialEq, Eq, Debug)]
+pub struct WitnesserCallPermission {
+	pub governance: bool,
+	pub funding: bool,
+	pub swapping: bool,
+	pub ethereum_broadcast: bool,
+	pub ethereum_chain_tracking: bool,
+	pub ethereum_ingress_egress: bool,
+	pub ethereum_vault: bool,
+	pub polkadot_broadcast: bool,
+	pub polkadot_chain_tracking: bool,
+	pub polkadot_ingress_egress: bool,
+	pub polkadot_vault: bool,
+	pub bitcoin_broadcast: bool,
+	pub bitcoin_chain_tracking: bool,
+	pub bitcoin_ingress_egress: bool,
+	pub bitcoin_vault: bool,
+	pub arbitrum_broadcast: bool,
+	pub arbitrum_chain_tracking: bool,
+	pub arbitrum_ingress_egress: bool,
+	pub arbitrum_vault: bool,
+	pub solana_broadcast: bool,
+	pub solana_vault: bool,
+	pub assethub_broadcast: bool,
+	pub assethub_chain_tracking: bool,
+	pub assethub_ingress_egress: bool,
+	pub assethub_vault: bool,
+	pub tron_broadcast: bool,
+	pub tron_chain_tracking: bool,
+	pub tron_ingress_egress: bool,
+	pub tron_vault: bool,
+	pub bsc_broadcast: bool,
+	pub bsc_chain_tracking: bool,
+	pub bsc_ingress_egress: bool,
+	pub bsc_vault: bool,
+}
+
+// The runtime safe mode before the emissions and witnesser entries were removed. Also the on-chain
+// storage format of `pallet_cf_environment::RuntimeSafeMode` prior to the v2.4 runtime.
 #[derive(Encode, Decode, TypeInfo, Default, Clone, PartialEq, Eq, Debug)]
 pub struct RuntimeSafeMode {
 	pub emissions: EmissionsSafeMode,
@@ -61,7 +106,7 @@ pub struct RuntimeSafeMode {
 	pub broadcast_assethub: pallet_cf_broadcast::PalletSafeMode<AssethubInstance>,
 	pub broadcast_tron: pallet_cf_broadcast::PalletSafeMode<TronInstance>,
 	pub broadcast_bsc: pallet_cf_broadcast::PalletSafeMode<BscInstance>,
-	pub witnesser: pallet_cf_witnesser::PalletSafeMode<crate::safe_mode::WitnesserCallPermission>,
+	pub witnesser: WitnesserSafeMode<WitnesserCallPermission>,
 	pub ingress_egress_ethereum: pallet_cf_ingress_egress::PalletSafeMode<EthereumInstance>,
 	pub ingress_egress_bitcoin: pallet_cf_ingress_egress::PalletSafeMode<BitcoinInstance>,
 	pub ingress_egress_polkadot: pallet_cf_ingress_egress::PalletSafeMode<PolkadotInstance>,
@@ -104,7 +149,6 @@ impl From<RuntimeSafeMode> for crate::safe_mode::RuntimeSafeMode {
 			broadcast_assethub: old.broadcast_assethub,
 			broadcast_tron: old.broadcast_tron,
 			broadcast_bsc: old.broadcast_bsc,
-			witnesser: old.witnesser,
 			ingress_egress_ethereum: old.ingress_egress_ethereum,
 			ingress_egress_bitcoin: old.ingress_egress_bitcoin,
 			ingress_egress_polkadot: old.ingress_egress_polkadot,

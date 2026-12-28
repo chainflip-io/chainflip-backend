@@ -48,7 +48,6 @@ impl_runtime_safe_mode! {
 	broadcast_assethub: pallet_cf_broadcast::PalletSafeMode<Instance6>,
 	broadcast_tron: pallet_cf_broadcast::PalletSafeMode<Instance7>,
 	broadcast_bsc: pallet_cf_broadcast::PalletSafeMode<Instance8>,
-	witnesser: pallet_cf_witnesser::PalletSafeMode<WitnesserCallPermission>,
 	ingress_egress_ethereum: pallet_cf_ingress_egress::PalletSafeMode<Instance1>,
 	ingress_egress_bitcoin: pallet_cf_ingress_egress::PalletSafeMode<Instance3>,
 	ingress_egress_polkadot: pallet_cf_ingress_egress::PalletSafeMode<Instance2>,

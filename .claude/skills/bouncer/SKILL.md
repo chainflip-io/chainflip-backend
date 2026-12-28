@@ -412,13 +412,12 @@ cd bouncer
 ./commands/governance.ts safe-mode                                # list the current safe mode (all pallets/flags)
 ./commands/governance.ts safe-mode swapping swapsEnabled false    # set a boolean flag
 ./commands/governance.ts safe-mode lendingPools borrowing Red     # set an enum flag  -> { type: 'Red' }
-./commands/governance.ts safe-mode witnesser CodeRed              # set a pallet-level enum
 ./commands/governance.ts safe-mode code-red                       # whole runtime off (CodeRed)
 ./commands/governance.ts safe-mode code-green                     # whole runtime on  (CodeGreen)
 # add --dry-run to any set to encode + print the call without submitting
 ```
 
-- **Flags aren't all booleans.** The value is coerced to the flag's current type: booleans take `true`/`false`; nested enum flags (e.g. `lendingPools.borrowing`) and pallet-level enums (e.g. `witnesser`) take the variant name (`Red`/`Green`, `CodeRed`/`CodeGreen`). The no-arg listing shows each pallet's flags and current values; unknown pallet/flag errors list the valid options.
+- **Flags aren't all booleans.** The value is coerced to the flag's current type: booleans take `true`/`false`; nested enum flags (e.g. `lendingPools.borrowing`) take the variant name (`Red`/`Green`). The no-arg listing shows each pallet's flags and current values; unknown pallet/flag errors list the valid options.
 - **Same governance caveats as §10**: it submits a snowWhite proposal that auto-executes on localnet, but the submit returns at the _proposed_ stage — execution lands a block or two later, so poll after submitting. Needs the localnet indexer running (proposal id read via the indexer).
 
 ## 12. Oracle prices

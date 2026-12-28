@@ -670,7 +670,6 @@ export type StateChainRuntimeSafeModeInnerRuntimeSafeMode = {
   broadcastAssethub: PalletCfBroadcastPalletSafeMode;
   broadcastTron: PalletCfBroadcastPalletSafeMode;
   broadcastBsc: PalletCfBroadcastPalletSafeMode;
-  witnesser: PalletCfWitnesserPalletSafeMode;
   ingressEgressEthereum: PalletCfIngressEgressPalletSafeMode;
   ingressEgressBitcoin: PalletCfIngressEgressPalletSafeMode;
   ingressEgressPolkadot: PalletCfIngressEgressPalletSafeMode;
@@ -765,47 +764,6 @@ export type PalletCfThresholdSignaturePalletSafeMode = { slashingEnabled: boolea
 export type PalletCfBroadcastPalletSafeMode = {
   retryEnabled: boolean;
   egressWitnessingEnabled: boolean;
-};
-
-export type PalletCfWitnesserPalletSafeMode =
-  | { type: 'CodeGreen' }
-  | { type: 'CodeRed' }
-  | { type: 'CodeAmber'; value: StateChainRuntimeSafeModeWitnesserCallPermission };
-
-export type StateChainRuntimeSafeModeWitnesserCallPermission = {
-  governance: boolean;
-  funding: boolean;
-  swapping: boolean;
-  ethereumBroadcast: boolean;
-  ethereumChainTracking: boolean;
-  ethereumIngressEgress: boolean;
-  ethereumVault: boolean;
-  polkadotBroadcast: boolean;
-  polkadotChainTracking: boolean;
-  polkadotIngressEgress: boolean;
-  polkadotVault: boolean;
-  bitcoinBroadcast: boolean;
-  bitcoinChainTracking: boolean;
-  bitcoinIngressEgress: boolean;
-  bitcoinVault: boolean;
-  arbitrumBroadcast: boolean;
-  arbitrumChainTracking: boolean;
-  arbitrumIngressEgress: boolean;
-  arbitrumVault: boolean;
-  solanaBroadcast: boolean;
-  solanaVault: boolean;
-  assethubBroadcast: boolean;
-  assethubChainTracking: boolean;
-  assethubIngressEgress: boolean;
-  assethubVault: boolean;
-  tronBroadcast: boolean;
-  tronChainTracking: boolean;
-  tronIngressEgress: boolean;
-  tronVault: boolean;
-  bscBroadcast: boolean;
-  bscChainTracking: boolean;
-  bscIngressEgress: boolean;
-  bscVault: boolean;
 };
 
 export type PalletCfIngressEgressPalletSafeMode = {
@@ -18129,6 +18087,42 @@ export type PalletCfWitnesserError =
    * Invalid epoch
    **/
   | 'InvalidEpoch';
+
+export type StateChainRuntimeSafeModeWitnesserCallPermission = {
+  governance: boolean;
+  funding: boolean;
+  swapping: boolean;
+  ethereumBroadcast: boolean;
+  ethereumChainTracking: boolean;
+  ethereumIngressEgress: boolean;
+  ethereumVault: boolean;
+  polkadotBroadcast: boolean;
+  polkadotChainTracking: boolean;
+  polkadotIngressEgress: boolean;
+  polkadotVault: boolean;
+  bitcoinBroadcast: boolean;
+  bitcoinChainTracking: boolean;
+  bitcoinIngressEgress: boolean;
+  bitcoinVault: boolean;
+  arbitrumBroadcast: boolean;
+  arbitrumChainTracking: boolean;
+  arbitrumIngressEgress: boolean;
+  arbitrumVault: boolean;
+  solanaBroadcast: boolean;
+  solanaVault: boolean;
+  assethubBroadcast: boolean;
+  assethubChainTracking: boolean;
+  assethubIngressEgress: boolean;
+  assethubVault: boolean;
+  tronBroadcast: boolean;
+  tronChainTracking: boolean;
+  tronIngressEgress: boolean;
+  tronVault: boolean;
+  bscBroadcast: boolean;
+  bscChainTracking: boolean;
+  bscIngressEgress: boolean;
+  bscVault: boolean;
+};
 
 export type PalletCfValidatorDelegationDelegationSnapshot = {
   operator: AccountId32;

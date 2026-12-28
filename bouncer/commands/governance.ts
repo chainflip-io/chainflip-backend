@@ -24,7 +24,6 @@
 //   ./commands/governance.ts safe-mode                             # print the current safe mode
 //   ./commands/governance.ts safe-mode swapping swapsEnabled false # boolean flag
 //   ./commands/governance.ts safe-mode lendingPools borrowing Red  # enum flag       -> { type: 'Red' }
-//   ./commands/governance.ts safe-mode witnesser CodeRed           # pallet-level enum
 //   ./commands/governance.ts safe-mode code-red | code-green       # whole runtime off / on
 //
 // Examples:
@@ -203,19 +202,15 @@ async function runConfig(txPallet: string, updatesArg: string, dryRun: boolean):
 // `safe-mode` subcommand — update_safe_mode
 // ---------------------------------------------------------------------------
 
-// Decoded safe mode: pallet -> struct of flags (bool or nested `{ type }` enum) or a pallet-level
-// `{ type }` enum (e.g. witnesser).
+// Decoded safe mode: pallet -> struct of flags (bool or nested `{ type }` enum).
 type FlagValue = boolean | { type: string };
-type PalletSafeMode = Record<string, FlagValue> | { type: string };
+type PalletSafeMode = Record<string, FlagValue>;
 type RuntimeSafeMode = Record<string, PalletSafeMode>;
 
 const CODE_SHORTCUTS: Record<string, 'CodeRed' | 'CodeGreen'> = {
   'code-red': 'CodeRed',
   'code-green': 'CodeGreen',
 };
-
-const isEnum = (v: unknown): v is { type: string } =>
-  typeof v === 'object' && v !== null && 'type' in v;
 
 function parseBool(s: string): boolean {
   const v = s.toLowerCase();
@@ -228,8 +223,7 @@ function parseBool(s: string): boolean {
   throw new Error(`Expected a boolean (true/false) for a boolean flag, got '${s}'`);
 }
 
-// Apply `<pallet> <flag> <value>` (or `<pallet> <value>` for a pallet-level enum) in place, coercing
-// the value to the target field's current type.
+// Apply `<pallet> <flag> <value>` in place, coercing the value to the target field's current type.
 function applySet(safeMode: RuntimeSafeMode, params: string[]): void {
   const [pallet, second, third] = params;
   const palletMode = safeMode[pallet];
@@ -237,17 +231,6 @@ function applySet(safeMode: RuntimeSafeMode, params: string[]): void {
     throw new Error(
       `Unknown safe-mode pallet '${pallet}'. Options: ${Object.keys(safeMode).join(', ')}`,
     );
-  }
-
-  if (isEnum(palletMode)) {
-    // Pallet-level enum, e.g. `witnesser CodeRed`.
-    if (params.length !== 2) {
-      throw new Error(
-        `'${pallet}' is a single enum; use: ${pallet} <variant> (current: ${palletMode.type})`,
-      );
-    }
-    palletMode.type = second;
-    return;
   }
 
   // Struct of flags, e.g. `swapping swapsEnabled false`.
@@ -343,7 +326,7 @@ async function main() {
           .positional('params', {
             type: 'string',
             array: true,
-            describe: '<pallet> <flag> <value> | <pallet> <variant> | code-red | code-green',
+            describe: '<pallet> <flag> <value> | code-red | code-green',
           })
           .option('list', {
             type: 'boolean',
