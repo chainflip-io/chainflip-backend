@@ -266,6 +266,9 @@ mod runtime {
 
 	#[runtime::pallet_index(68)]
 	pub type AssethubElections = pallet_cf_elections<Instance6>;
+
+	#[runtime::pallet_index(69)]
+	pub type WebAuthn = pallet_cf_webauthn;
 }
 
 /// The address format for describing accounts.

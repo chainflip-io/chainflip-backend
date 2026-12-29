@@ -693,6 +693,7 @@ impl frame_system::Config for Runtime {
 		pallet_cf_asset_balances::DeleteAccount<Self>,
 		pallet_cf_validator::DelegatedAccountCleanup<Self>,
 		pallet_cf_swapping::DeleteRecoveryAccount<Self>,
+		WebAuthn,
 	);
 	/// The data to be stored in an account.
 	type AccountData = ();
@@ -817,6 +818,14 @@ impl pallet_cf_governance::Config for Runtime {
 	type RuntimeUpgrade = chainflip::RuntimeUpgradeManager;
 	type CompatibleCfeVersions = Environment;
 	type AuthoritiesCfeVersions = Validator;
+}
+
+impl pallet_cf_webauthn::Config for Runtime {
+	type RuntimeCall = RuntimeCall;
+	type EnsureGovernance = pallet_cf_governance::EnsureGovernance;
+	type TransactionPayments = pallet_transaction_payment::ChargeTransactionPayment<Self>;
+	type GetTransactionPayments = GetTransactionPayments;
+	type WeightInfo = pallet_cf_webauthn::weights::PalletWeight<Runtime>;
 }
 
 parameter_types! {

@@ -189,6 +189,7 @@ import type {
   PalletCfElectionsInitialState008,
   CfChainsWitnessPeriodBlockWitnessRangeAssethub,
   StateChainRuntimeChainflipWitnessingAssethubElectionsElectionTypes,
+  CfWebauthnAssertion,
 } from './types.js';
 
 export type ChainSubmittableExtrinsic<
@@ -8211,7 +8212,8 @@ export interface ChainTx<
     updateSettings: GenericTxCall<
       (
         unsynchronisedSettings:
-          PalletCfElectionsElectoralSystemsOraclePriceStateMachineOraclePriceSettings | undefined,
+          | PalletCfElectionsElectoralSystemsOraclePriceStateMachineOraclePriceSettings
+          | undefined,
         settings:
           | StateChainRuntimeChainflipWitnessingGenericElectionsChainlinkOraclePriceSettings
           | undefined,
@@ -11094,6 +11096,103 @@ export interface ChainTx<
                 CfChainsWitnessPeriodBlockWitnessRangeAssethub,
                 StateChainRuntimeChainflipWitnessingAssethubElectionsElectionTypes,
               ];
+            };
+          };
+        },
+        ChainKnownTypes
+      >
+    >;
+
+    /**
+     * Generic pallet tx call
+     **/
+    [callName: string]: GenericTxCall<TxCall<ChainKnownTypes>>;
+  };
+  /**
+   * Pallet `WebAuthn`'s transaction calls
+   **/
+  webAuthn: {
+    /**
+     * Registers the credential in a `navigator.credentials.create()` response. The
+     * ceremony's challenge must be [`Pallet::registration_challenge`] for the submitter,
+     * which binds the attestation to this chain and sponsor.
+     *
+     * The submitter sponsors the new account: it has no native key, so it can't submit
+     * its own registration.
+     *
+     * @param {BytesLike} attestationObject
+     * @param {BytesLike} clientDataJson
+     **/
+    registerCredential: GenericTxCall<
+      (
+        attestationObject: BytesLike,
+        clientDataJson: BytesLike,
+      ) => ChainSubmittableExtrinsic<
+        {
+          pallet: 'WebAuthn';
+          palletCall: {
+            name: 'RegisterCredential';
+            params: { attestationObject: BytesLike; clientDataJson: BytesLike };
+          };
+        },
+        ChainKnownTypes
+      >
+    >;
+
+    /**
+     *
+     * @param {BytesLike} rpId
+     * @param {Array<BytesLike>} trustAnchors
+     **/
+    setRelyingParty: GenericTxCall<
+      (
+        rpId: BytesLike,
+        trustAnchors: Array<BytesLike>,
+      ) => ChainSubmittableExtrinsic<
+        {
+          pallet: 'WebAuthn';
+          palletCall: {
+            name: 'SetRelyingParty';
+            params: { rpId: BytesLike; trustAnchors: Array<BytesLike> };
+          };
+        },
+        ChainKnownTypes
+      >
+    >;
+
+    /**
+     * Dispatches `call` as `account_id`, authorised by an assertion from its credential over
+     * [`Pallet::dispatch_challenge`]. Submitted as a general transaction that nobody signs;
+     * [`Pallet::authorize_dispatch_as`] checks it before it enters the pool and again in the
+     * block.
+     *
+     * Succeeds even if `call` fails (see [`Event::Dispatched`]), so that the nonce bump and
+     * the fee stick and the assertion can't be replayed.
+     *
+     * @param {AccountId32Like} accountId
+     * @param {number} nonce
+     * @param {number} validUntil
+     * @param {StateChainRuntimeRuntimeCallLike} call
+     * @param {CfWebauthnAssertion} assertion
+     **/
+    dispatchAs: GenericTxCall<
+      (
+        accountId: AccountId32Like,
+        nonce: number,
+        validUntil: number,
+        call: StateChainRuntimeRuntimeCallLike,
+        assertion: CfWebauthnAssertion,
+      ) => ChainSubmittableExtrinsic<
+        {
+          pallet: 'WebAuthn';
+          palletCall: {
+            name: 'DispatchAs';
+            params: {
+              accountId: AccountId32Like;
+              nonce: number;
+              validUntil: number;
+              call: StateChainRuntimeRuntimeCallLike;
+              assertion: CfWebauthnAssertion;
             };
           };
         },

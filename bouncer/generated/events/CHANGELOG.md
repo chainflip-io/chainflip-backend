@@ -61,5 +61,6 @@ New or removed pallets:
   TronIngressEgress: added
   TronVault: added
   Validator: added
+  WebAuthn: added
   Witnesser: added
 

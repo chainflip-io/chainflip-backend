@@ -6447,4 +6447,25 @@ export interface ChainEvents extends GenericChainEvents {
      **/
     [prop: string]: GenericPalletEvent;
   };
+  /**
+   * Pallet `WebAuthn`'s events
+   **/
+  webAuthn: {
+    CredentialRegistered: GenericPalletEvent<
+      'WebAuthn',
+      'CredentialRegistered',
+      { accountId: AccountId32; aaguid: FixedBytes<16>; sponsor: AccountId32 }
+    >;
+    RelyingPartyUpdated: GenericPalletEvent<'WebAuthn', 'RelyingPartyUpdated', null>;
+    Dispatched: GenericPalletEvent<
+      'WebAuthn',
+      'Dispatched',
+      { accountId: AccountId32; result: Result<[], DispatchError> }
+    >;
+
+    /**
+     * Generic pallet event
+     **/
+    [prop: string]: GenericPalletEvent;
+  };
 }

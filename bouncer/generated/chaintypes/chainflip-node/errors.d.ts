@@ -3364,4 +3364,18 @@ export interface ChainErrors extends GenericChainErrors {
      **/
     [error: string]: GenericPalletError;
   };
+  /**
+   * Pallet `WebAuthn`'s errors
+   **/
+  webAuthn: {
+    RelyingPartyNotConfigured: GenericPalletError;
+    InvalidAttestation: GenericPalletError;
+    AlreadyRegistered: GenericPalletError;
+    FeePaymentFailed: GenericPalletError;
+
+    /**
+     * Generic pallet error
+     **/
+    [error: string]: GenericPalletError;
+  };
 }

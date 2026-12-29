@@ -327,6 +327,7 @@ import type {
   CfChainsHubAssethubTrackedData,
   PalletCfElectionsElectoralSystemsCompositeTuple5ImplsCompositeElectionPropertiesHeightWitnesserPropertiesAssethub,
   PalletCfElectionsConsensusHistory008,
+  PalletCfWebauthnCredential,
 } from './types.js';
 
 export interface ChainStorage extends GenericChainStorage {
@@ -8996,7 +8997,8 @@ export interface ChainStorage extends GenericChainStorage {
       (
         arg: PalletCfElectionsSharedDataHash,
       ) =>
-        PalletCfElectionsVoteStorageCompositeTuple6ImplsCompositeSharedDataBhwVoteBsc | undefined,
+        | PalletCfElectionsVoteStorageCompositeTuple6ImplsCompositeSharedDataBhwVoteBsc
+        | undefined,
       PalletCfElectionsSharedDataHash
     >;
 
@@ -9421,6 +9423,38 @@ export interface ChainStorage extends GenericChainStorage {
      * @param {Callback<PalletCfElectionsElectionPalletStatus | undefined> =} callback
      **/
     status: GenericStorageQuery<() => PalletCfElectionsElectionPalletStatus | undefined>;
+
+    /**
+     * Generic pallet storage query
+     **/
+    [storage: string]: GenericStorageQuery;
+  };
+  /**
+   * Pallet `WebAuthn`'s storage queries
+   **/
+  webAuthn: {
+    /**
+     *
+     * @param {Callback<Bytes> =} callback
+     **/
+    relyingPartyId: GenericStorageQuery<() => Bytes>;
+
+    /**
+     * DER certificates of the FIDO issuing CAs whose attestations are accepted.
+     *
+     * @param {Callback<Array<Bytes>> =} callback
+     **/
+    trustAnchors: GenericStorageQuery<() => Array<Bytes>>;
+
+    /**
+     *
+     * @param {AccountId32Like} arg
+     * @param {Callback<PalletCfWebauthnCredential | undefined> =} callback
+     **/
+    credentials: GenericStorageQuery<
+      (arg: AccountId32Like) => PalletCfWebauthnCredential | undefined,
+      AccountId32
+    >;
 
     /**
      * Generic pallet storage query
