@@ -222,7 +222,6 @@ impl<B: Default> From<RpcAccountInfoCommonItems<B>> for super::RpcAccountInfoCom
 			bond: value.bond,
 			estimated_redeemable_balance: value.estimated_redeemable_balance,
 			bound_redeem_address: value.bound_redeem_address,
-			restricted_balances: value.restricted_balances,
 			current_delegation_status: value.current_delegation_status,
 			upcoming_delegation_status: value.upcoming_delegation_status,
 		}
@@ -264,7 +263,6 @@ impl From<ValidatorInfo> for super::ValidatorInfo {
 			is_online: old.is_online,
 			is_bidding: old.is_bidding,
 			bound_redeem_address: old.bound_redeem_address,
-			restricted_balances: old.restricted_balances,
 			estimated_redeemable_balance: old.estimated_redeemable_balance,
 			operator: old.operator,
 			max_bid: None,
@@ -289,7 +287,7 @@ impl From<super::ValidatorInfo> for ValidatorInfo {
 			is_bidding: current.is_bidding,
 			bound_redeem_address: current.bound_redeem_address,
 			apy_bp: None,
-			restricted_balances: current.restricted_balances,
+			restricted_balances: Default::default(),
 			estimated_redeemable_balance: current.estimated_redeemable_balance,
 			operator: current.operator,
 		}

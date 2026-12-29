@@ -311,7 +311,6 @@ fn registered_validator_must_retain_minimum_stake() {
 			Funding::rebalance(
 				RuntimeOrigin::signed(VALIDATOR.clone()),
 				recipient,
-				None,
 				RedemptionAmount::Exact(EXCESS + 1),
 			),
 			Error::<Runtime>::BelowRequiredStake

@@ -219,11 +219,11 @@ async fn run_cli() -> Result<()> {
 						RedeemDestination::parse_external(eth_address, executor_address)?
 					).await?;
 				},
-				Rebalance { amount, recipient_account_id, restricted_address } => {
+				Rebalance { amount, recipient_account_id } => {
 					request_rebalance_or_redemption(
 						api,
 						amount,
-						RedeemDestination::parse_internal(recipient_account_id, restricted_address)?
+						RedeemDestination::parse_internal(recipient_account_id)?
 					).await?;
 				},
 				BindRedeemAddress { eth_address } => {
@@ -300,7 +300,7 @@ fn flipperino_to_flip_string(atomic_amount: u128) -> String {
 
 enum RedeemDestination {
 	External { redeem_address: EthereumAddress, executor_address: Option<EthereumAddress> },
-	Internal { recipient_account_id: AccountId32, restricted_address: Option<EthereumAddress> },
+	Internal { recipient_account_id: AccountId32 },
 }
 
 impl RedeemDestination {
@@ -319,22 +319,12 @@ impl RedeemDestination {
 				.transpose()?,
 		})
 	}
-	fn parse_internal(
-		recipient_account_id: String,
-		restricted_address: Option<String>,
-	) -> Result<Self> {
+	fn parse_internal(recipient_account_id: String) -> Result<Self> {
 		use std::str::FromStr;
 		Ok(Self::Internal {
 			recipient_account_id: AccountId32::from_str(&recipient_account_id)
 				.map_err(|err| anyhow::anyhow!("Failed to parse AccountId: {}", err))
 				.context("Invalid account ID provided")?,
-			restricted_address: restricted_address
-				.map(|address| {
-					clean_hex_address::<[u8; 20]>(&address)
-						.context("Invalid address")
-						.map(EthereumAddress::from)
-				})
-				.transpose()?,
 		})
 	}
 }
@@ -386,11 +376,11 @@ async fn request_rebalance_or_redemption(
 				redeem_address,
 			);
 		},
-		RedeemDestination::Internal { recipient_account_id, restricted_address } => {
+		RedeemDestination::Internal { recipient_account_id } => {
 			println!("Waiting for finality...");
 			let RebalanceOutcome { source_account_id, recipient_account_id, amount } = api
 				.operator_api()
-				.request_rebalance(redeem_amount, restricted_address, recipient_account_id)
+				.request_rebalance(redeem_amount, recipient_account_id)
 				.await?;
 
 			println!(

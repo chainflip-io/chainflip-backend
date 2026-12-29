@@ -1980,13 +1980,6 @@ export type PalletCfFundingCall =
    **/
   | { name: 'UpdateMinimumFunding'; params: { minimumFunding: bigint } }
   /**
-   * Adds/Removes restricted addresses to the list of restricted addresses.
-   **/
-  | {
-      name: 'UpdateRestrictedAddresses';
-      params: { addressesToAdd: Array<H160>; addressesToRemove: Array<H160> };
-    }
-  /**
    * Binds an account to a redeem address. This is used to allow an account to redeem
    * their funds only to a specific address.
    **/
@@ -2014,16 +2007,10 @@ export type PalletCfFundingCall =
    * have the same bound redeem address.
    * - If the source account is currently bidding, the destination account must also be
    * bidding. Bidding accounts cannot rebalance at all while a rotation is in progress.
-   * - If the funds to be transferred are associated with a restricted address, the
-   * restrictions will be transferred to the destination account.
    **/
   | {
       name: 'Rebalance';
-      params: {
-        recipientAccountId: AccountId32;
-        redemptionAddress?: H160 | undefined;
-        amount: PalletCfFundingRedemptionAmount;
-      };
+      params: { recipientAccountId: AccountId32; amount: PalletCfFundingRedemptionAmount };
     }
   /**
    * Processes the deposit and sc call via ethereum. If the call cannot be decoded, we still
@@ -2065,13 +2052,6 @@ export type PalletCfFundingCallLike =
    **/
   | { name: 'UpdateMinimumFunding'; params: { minimumFunding: bigint } }
   /**
-   * Adds/Removes restricted addresses to the list of restricted addresses.
-   **/
-  | {
-      name: 'UpdateRestrictedAddresses';
-      params: { addressesToAdd: Array<H160>; addressesToRemove: Array<H160> };
-    }
-  /**
    * Binds an account to a redeem address. This is used to allow an account to redeem
    * their funds only to a specific address.
    **/
@@ -2099,16 +2079,10 @@ export type PalletCfFundingCallLike =
    * have the same bound redeem address.
    * - If the source account is currently bidding, the destination account must also be
    * bidding. Bidding accounts cannot rebalance at all while a rotation is in progress.
-   * - If the funds to be transferred are associated with a restricted address, the
-   * restrictions will be transferred to the destination account.
    **/
   | {
       name: 'Rebalance';
-      params: {
-        recipientAccountId: AccountId32Like;
-        redemptionAddress?: H160 | undefined;
-        amount: PalletCfFundingRedemptionAmount;
-      };
+      params: { recipientAccountId: AccountId32Like; amount: PalletCfFundingRedemptionAmount };
     }
   /**
    * Processes the deposit and sc call via ethereum. If the call cannot be decoded, we still
@@ -13404,14 +13378,6 @@ export type PalletCfFundingEvent =
    **/
   | { name: 'RedemptionExpired'; data: { accountId: AccountId32; txHash: FixedBytes<32> } }
   /**
-   * A new restricted address has been added
-   **/
-  | { name: 'AddedRestrictedAddress'; data: { address: H160 } }
-  /**
-   * A restricted address has been removed
-   **/
-  | { name: 'RemovedRestrictedAddress'; data: { address: H160 } }
-  /**
    * A funding attempt has failed.
    **/
   | {
@@ -17892,11 +17858,7 @@ export type PalletCfFlipError =
 
 export type PalletSessionHoldReason = 'Keys';
 
-export type PalletCfFundingPendingRedemptionInfo = {
-  total: bigint;
-  restricted: bigint;
-  redeemAddress: H160;
-};
+export type PalletCfFundingPendingRedemptionInfo = { total: bigint; redeemAddress: H160 };
 
 /**
  * The `Error` enum of this pallet.
@@ -17914,14 +17876,6 @@ export type PalletCfFundingError =
    * When requesting a redemption, you must not have an amount below the minimum.
    **/
   | 'BelowMinimumFunding'
-  /**
-   * When requesting a redemption, all restricted balances must be above the minimum.
-   **/
-  | 'RestrictedBalanceBelowMinimumFunding'
-  /**
-   * There are not enough unrestricted funds to process the redemption.
-   **/
-  | 'InsufficientUnrestrictedFunds'
   /**
    * Minimum funding amount must be greater than the redemption tax.
    **/
@@ -21886,7 +21840,6 @@ export type StateChainRuntimeRuntimeApisCustomApiTypesValidatorInfo = {
   isOnline: boolean;
   isBidding: boolean;
   boundRedeemAddress?: H160 | undefined;
-  restrictedBalances: Array<[H160, bigint]>;
   estimatedRedeemableBalance: bigint;
   operator?: AccountId32 | undefined;
   bid: bigint;
@@ -22582,7 +22535,6 @@ export type StateChainRuntimeRuntimeApisCustomApiTypesRpcAccountInfoCommonItems 
   bond: bigint;
   estimatedRedeemableBalance: bigint;
   boundRedeemAddress?: H160 | undefined;
-  restrictedBalances: Array<[H160, bigint]>;
   currentDelegationStatus?: StateChainRuntimeRuntimeApisCustomApiTypesDelegationInfo | undefined;
   upcomingDelegationStatus?: StateChainRuntimeRuntimeApisCustomApiTypesDelegationInfo | undefined;
 };

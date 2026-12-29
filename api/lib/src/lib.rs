@@ -465,14 +465,12 @@ pub trait OperatorApi:
 	async fn request_rebalance(
 		&self,
 		amount: RedemptionAmount,
-		redemption_address: Option<EthereumAddress>,
 		recipient_account_id: AccountId32,
 	) -> Result<RebalanceOutcome> {
 		let extrinsic_data = self
 			.submit_signed_extrinsic_with_dry_run(pallet_cf_funding::Call::rebalance {
 				amount,
 				recipient_account_id,
-				redemption_address,
 			})
 			.await?
 			.until_finalized()

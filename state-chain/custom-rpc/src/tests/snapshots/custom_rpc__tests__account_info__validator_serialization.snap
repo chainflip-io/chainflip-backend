@@ -47,10 +47,6 @@ expression: "serde_json::to_string_pretty(&wrapper).unwrap()"
   "bond": "0x56bc75e2d63100000",
   "estimated_redeemable_balance": "0x15af1d78b58c40000",
   "bound_redeem_address": "0x4444444444444444444444444444444444444444",
-  "restricted_balances": {
-    "0x5555555555555555555555555555555555555555": "0x8ac7230489e80000",
-    "0x6666666666666666666666666666666666666666": "0x4563918244f40000"
-  },
   "current_delegation_status": {
     "operator": "5F9ivoEHM7GSydYLC3cozfNwZEpJoTnLd96auGkjtqVUSM86",
     "bid": "0x1158e460913d00000"

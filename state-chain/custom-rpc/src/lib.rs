@@ -97,15 +97,16 @@ use state_chain_runtime::{
 		custom_api::CustomRuntimeApi,
 		elections_api::ElectoralRuntimeApi,
 		types::{
-			AuctionState, BoostPoolDepth, BrokerInfo, CcmData, ChainAccounts, DelegationSnapshot,
-			DispatchErrorWithMessage, EncodedNonNativeCall, EncodedNonNativeCallGeneric,
-			EncodingType, EvmCallDetails, FailingWitnessValidators, FeeTypes, IngressEvents,
-			LendingPosition, LiquidityProviderBoostPoolInfo, LiquidityProviderInfo, NetworkFees,
-			NonceOrAccount, OpenedDepositChannels, OperatorInfo, RewardDistributionEstimate,
-			RpcAccountInfoCommonItems, RpcLendingConfig, RpcLendingPool, RuntimeApiAccountInfo,
-			RuntimeApiPenalty, ShouldSweep, SimulateSwapAdditionalOrder, SimulatedSwapInformation,
-			TradingStrategyInfo, TradingStrategyLimits, TransactionScreeningEvents, ValidatorInfo,
-			VaultAddresses, VaultSwapDetails,
+			before_version_20400, AuctionState, BoostPoolDepth, BrokerInfo, CcmData, ChainAccounts,
+			DelegationSnapshot, DispatchErrorWithMessage, EncodedNonNativeCall,
+			EncodedNonNativeCallGeneric, EncodingType, EvmCallDetails, FailingWitnessValidators,
+			FeeTypes, IngressEvents, LendingPosition, LiquidityProviderBoostPoolInfo,
+			LiquidityProviderInfo, NetworkFees, NonceOrAccount, OpenedDepositChannels,
+			OperatorInfo, RewardDistributionEstimate, RpcAccountInfoCommonItems, RpcLendingConfig,
+			RpcLendingPool, RuntimeApiAccountInfo, RuntimeApiPenalty, ShouldSweep,
+			SimulateSwapAdditionalOrder, SimulatedSwapInformation, TradingStrategyInfo,
+			TradingStrategyLimits, TransactionScreeningEvents, ValidatorInfo, VaultAddresses,
+			VaultSwapDetails,
 		},
 	},
 	safe_mode::RuntimeSafeMode,
@@ -365,7 +366,7 @@ impl From<account_info_before_api_v7::RpcAccountInfo> for RpcAccountInfoWrapper 
 				is_bidding,
 				bound_redeem_address,
 				apy_bp: _,
-				restricted_balances,
+				restricted_balances: _,
 				estimated_redeemable_balance,
 			} => Self {
 				common_items: RpcAccountInfoCommonItems {
@@ -373,7 +374,6 @@ impl From<account_info_before_api_v7::RpcAccountInfo> for RpcAccountInfoWrapper 
 					asset_balances: any::AssetMap::default(),
 					estimated_redeemable_balance,
 					bound_redeem_address,
-					restricted_balances,
 					bond,
 					..Default::default()
 				},
@@ -530,7 +530,6 @@ pub struct RpcAccountInfoV2 {
 	pub is_online: bool,
 	pub is_bidding: bool,
 	pub bound_redeem_address: Option<EvmAddress>,
-	pub restricted_balances: BTreeMap<EvmAddress, u128>,
 	pub estimated_redeemable_balance: NumberOrHex,
 }
 
@@ -2376,10 +2375,10 @@ where
 
 				let common_items = if api_version < 16 {
 					#[expect(deprecated)]
-					try_migrate_from_historical_type(
-						v20000,
-						api.cf_common_account_info_before_version_16(hash, &account_id)?,
-					)
+					try_migrate_from_historical_type::<
+						_,
+						before_version_20400::RpcAccountInfoCommonItems<_>,
+					>(v20000, api.cf_common_account_info_before_version_16(hash, &account_id)?)
 					.map_err(|_err| {
 						CfApiError::ErrorObject(ErrorObject::owned(
 							ErrorCode::InternalError.code(),
@@ -2387,12 +2386,13 @@ where
 							None::<()>,
 						))
 					})?
+					.into()
 				} else if api_version < 17 {
 					#[expect(deprecated)]
-					try_migrate_from_historical_type(
-						v20100,
-						api.cf_common_account_info_before_version_17(hash, &account_id)?,
-					)
+					try_migrate_from_historical_type::<
+						_,
+						before_version_20400::RpcAccountInfoCommonItems<_>,
+					>(v20100, api.cf_common_account_info_before_version_17(hash, &account_id)?)
 					.map_err(|_err| {
 						CfApiError::ErrorObject(ErrorObject::owned(
 							ErrorCode::InternalError.code(),
@@ -2400,9 +2400,18 @@ where
 							None::<()>,
 						))
 					})?
+					.into()
 				} else if api_version < 19 {
 					#[expect(deprecated)]
 					api.cf_common_account_info_before_version_19(
+						hash,
+						&account_id,
+						ShouldSweep::Yes,
+					)?
+					.into()
+				} else if api_version < 20400 {
+					#[expect(deprecated)]
+					api.cf_common_account_info_before_version_20400(
 						hash,
 						&account_id,
 						ShouldSweep::Yes,
@@ -2622,7 +2631,6 @@ where
 			is_online: account_info.is_online,
 			is_bidding: account_info.is_bidding,
 			bound_redeem_address: account_info.bound_redeem_address,
-			restricted_balances: account_info.restricted_balances,
 			estimated_redeemable_balance: account_info.estimated_redeemable_balance.into(),
 		})
 	}

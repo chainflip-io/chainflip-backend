@@ -175,16 +175,6 @@ export interface ChainErrors extends GenericChainErrors {
     BelowMinimumFunding: GenericPalletError;
 
     /**
-     * When requesting a redemption, all restricted balances must be above the minimum.
-     **/
-    RestrictedBalanceBelowMinimumFunding: GenericPalletError;
-
-    /**
-     * There are not enough unrestricted funds to process the redemption.
-     **/
-    InsufficientUnrestrictedFunds: GenericPalletError;
-
-    /**
      * Minimum funding amount must be greater than the redemption tax.
      **/
     InvalidMinimumFundingUpdate: GenericPalletError;

@@ -16,7 +16,7 @@
 
 use super::*;
 use cf_chains::{address::ToHumanreadableAddress, instances::ChainInstanceFor, Chain};
-use cf_primitives::{AssetAmount, EpochIndex, FlipBalance};
+use cf_primitives::{AssetAmount, EpochIndex};
 use cf_rpc_types::SwapChannelInfo;
 use cf_utilities::task_scope;
 use codec::Decode;
@@ -157,24 +157,6 @@ impl QueryApi {
 		Ok(self
 			.state_chain_client
 			.storage_map_entry::<pallet_cf_funding::BoundExecutorAddress<state_chain_runtime::Runtime>>(
-				block_hash,
-				&account_id,
-			)
-			.await?)
-	}
-
-	pub async fn get_restricted_balances(
-		&self,
-		block_hash: Option<state_chain_runtime::Hash>,
-		account_id: Option<state_chain_runtime::AccountId>,
-	) -> Result<BTreeMap<EthereumAddress, FlipBalance>> {
-		let block_hash =
-			block_hash.unwrap_or_else(|| self.state_chain_client.latest_finalized_block().hash);
-		let account_id = account_id.unwrap_or_else(|| self.state_chain_client.account_id());
-
-		Ok(self
-			.state_chain_client
-			.storage_map_entry::<pallet_cf_funding::RestrictedBalances<state_chain_runtime::Runtime>>(
 				block_hash,
 				&account_id,
 			)

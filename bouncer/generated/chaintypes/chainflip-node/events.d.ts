@@ -511,24 +511,6 @@ export interface ChainEvents extends GenericChainEvents {
     >;
 
     /**
-     * A new restricted address has been added
-     **/
-    AddedRestrictedAddress: GenericPalletEvent<
-      'Funding',
-      'AddedRestrictedAddress',
-      { address: H160 }
-    >;
-
-    /**
-     * A restricted address has been removed
-     **/
-    RemovedRestrictedAddress: GenericPalletEvent<
-      'Funding',
-      'RemovedRestrictedAddress',
-      { address: H160 }
-    >;
-
-    /**
      * A funding attempt has failed.
      **/
     FailedFundingAttempt: GenericPalletEvent<

@@ -44,7 +44,6 @@ fn test_no_account_serialization() {
 			bond: 0u32.into(),
 			estimated_redeemable_balance: 0u32.into(),
 			bound_redeem_address: None,
-			restricted_balances: BTreeMap::new(),
 			current_delegation_status: Some(DelegationInfo {
 				operator: AccountId32::new([0x77; 32]),
 				bid: 1000000000000000000u128.into(), // 1 FLIP
@@ -109,9 +108,6 @@ fn test_broker_serialization() {
 			bond: 10000000000000000000u128.into(), // 10 FLIP
 			estimated_redeemable_balance: 4000000000000000000u128.into(),
 			bound_redeem_address: Some(H160::from([0xaa; 20])),
-			restricted_balances: BTreeMap::from_iter(vec![
-				(H160::from([0xbb; 20]), 2000000000000000000u128.into()), // 2 FLIP restricted
-			]),
 			current_delegation_status: None,
 			upcoming_delegation_status: None,
 		},
@@ -252,7 +248,6 @@ fn test_lp_serialization() {
 			bond: 0u32.into(),
 			estimated_redeemable_balance: 1000000000000000000u128.into(), // 1 FLIP
 			bound_redeem_address: None,
-			restricted_balances: BTreeMap::new(),
 			current_delegation_status: None,
 			upcoming_delegation_status: None,
 		},
@@ -310,10 +305,6 @@ fn test_validator_serialization() {
 			bond: (FLIPPERINOS_PER_FLIP * 100).into(), // 100 FLIP
 			estimated_redeemable_balance: (FLIPPERINOS_PER_FLIP * 25).into(), // 25 FLIP
 			bound_redeem_address: Some(H160::from([0x44; 20])),
-			restricted_balances: BTreeMap::from_iter(vec![
-				(H160::from([0x55; 20]), (FLIPPERINOS_PER_FLIP * 10).into()), // 10 FLIP
-				(H160::from([0x66; 20]), (FLIPPERINOS_PER_FLIP * 5).into()),  // 5 FLIP
-			]),
 			current_delegation_status: Some(DelegationInfo {
 				operator: AccountId32::new([0x88; 32]),
 				bid: (FLIPPERINOS_PER_FLIP * 20).into(), // 20 FLIP
@@ -349,7 +340,6 @@ fn test_all_account_infos_serialization() {
 			bond: (FLIPPERINOS_PER_FLIP * 100).into(),
 			estimated_redeemable_balance: (FLIPPERINOS_PER_FLIP * 25).into(),
 			bound_redeem_address: None,
-			restricted_balances: BTreeMap::new(),
 			current_delegation_status: None,
 			upcoming_delegation_status: None,
 		},

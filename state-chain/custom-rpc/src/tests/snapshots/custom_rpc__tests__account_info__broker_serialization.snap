@@ -47,9 +47,6 @@ expression: "serde_json::to_string_pretty(&wrapper).unwrap()"
   "bond": "0x8ac7230489e80000",
   "estimated_redeemable_balance": "0x3782dace9d900000",
   "bound_redeem_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  "restricted_balances": {
-    "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "0x1bc16d674ec80000"
-  },
   "role": "broker",
   "earned_fees": {
     "Ethereum": {

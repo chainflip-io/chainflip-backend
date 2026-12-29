@@ -238,7 +238,6 @@ impl From<validator_info_before_v7::ValidatorInfo> for ValidatorInfo {
 			is_online: old.is_online,
 			is_bidding: old.is_bidding,
 			bound_redeem_address: old.bound_redeem_address,
-			restricted_balances: old.restricted_balances,
 			estimated_redeemable_balance: old.estimated_redeemable_balance,
 			operator: None,
 			max_bid: None,
@@ -261,7 +260,6 @@ pub struct ValidatorInfo {
 	pub is_online: bool,
 	pub is_bidding: bool,
 	pub bound_redeem_address: Option<EvmAddress>,
-	pub restricted_balances: BTreeMap<EvmAddress, AssetAmount>,
 	pub estimated_redeemable_balance: AssetAmount,
 	pub operator: Option<AccountId32>,
 	/// The validator's direct bid for the next auction (before delegation, if any, is applied).
@@ -874,7 +872,6 @@ pub struct RpcLendingConfig {
 	pub minimum_update_supply_amount_usd: U256,
 }
 
-#[cf_proc_macros::generate_module]
 #[derive(Encode, Decode, TypeInfo, Serialize, Deserialize, Clone, Default, Debug)]
 #[serde(bound(deserialize = "Balance: Deserialize<'de> + Default"))]
 pub struct RpcAccountInfoCommonItems<Balance> {
@@ -889,25 +886,10 @@ pub struct RpcAccountInfoCommonItems<Balance> {
 	pub estimated_redeemable_balance: Balance,
 	#[serde(skip_serializing_if = "Option::is_none")]
 	pub bound_redeem_address: Option<EvmAddress>,
-	#[serde(skip_serializing_if = "BTreeMap::is_empty")]
-	pub restricted_balances: BTreeMap<EvmAddress, Balance>,
 	#[serde(skip_serializing_if = "Option::is_none")]
 	pub current_delegation_status: Option<DelegationInfo<Balance>>,
 	#[serde(skip_serializing_if = "Option::is_none")]
 	pub upcoming_delegation_status: Option<DelegationInfo<Balance>>,
-}
-
-impl<Balance: HasChangelog> HasChangelog for RpcAccountInfoCommonItems<Balance>
-where
-	Balance: Default,
-	<Balance as HasVersion<v20100>>::HistoricalType: Default,
-	<Balance as HasVersion<v20200>>::HistoricalType: Default,
-	<Balance as HasVersion<v20300>>::HistoricalType: Default,
-{
-	type if_unspecified = _RpcAccountInfoCommonItems::see_field_changelogs;
-	type in_20200 = _RpcAccountInfoCommonItems::see_field_changelogs_and_also<
-		_RpcAccountInfoCommonItems::field::account_id::Added,
-	>;
 }
 
 impl<A> RpcAccountInfoCommonItems<A> {
@@ -923,11 +905,6 @@ impl<A> RpcAccountInfoCommonItems<A> {
 			bond: f(self.bond)?,
 			estimated_redeemable_balance: f(self.estimated_redeemable_balance)?,
 			bound_redeem_address: self.bound_redeem_address,
-			restricted_balances: self
-				.restricted_balances
-				.into_iter()
-				.map(|(k, v)| Ok((k, f(v)?)))
-				.collect::<Result<_, E>>()?,
 			upcoming_delegation_status: self
 				.upcoming_delegation_status
 				.map(|d| d.try_map_bid(&f))

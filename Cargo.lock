@@ -9225,6 +9225,7 @@ dependencies = [
  "log",
  "pallet-cf-flip",
  "parity-scale-codec",
+ "proptest",
  "scale-info",
  "serde",
  "sp-core",
