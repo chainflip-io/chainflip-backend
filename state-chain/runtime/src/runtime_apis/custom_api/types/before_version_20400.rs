@@ -151,11 +151,56 @@ pub struct RuntimeApiAccountInfoWrapper {
 
 impl From<RuntimeApiAccountInfoWrapper> for super::RuntimeApiAccountInfoWrapper {
 	fn from(value: RuntimeApiAccountInfoWrapper) -> Self {
-		Self { common_items: value.common_items, role: value.role.into() }
+		Self { common_items: value.common_items.into(), role: value.role.into() }
 	}
 }
 
-// ValidatorInfo before `apy_bp` was removed along with emissions.
+// RpcAccountInfoCommonItems before `restricted_balances` was removed.
+#[cf_proc_macros::generate_module]
+#[derive(Encode, Decode, TypeInfo, Clone, Default, Debug)]
+pub struct RpcAccountInfoCommonItems<Balance> {
+	pub account_id: Option<AccountId32>,
+	pub vanity_name: VanityName,
+	pub flip_balance: Balance,
+	pub asset_balances: cf_chains::assets::any::AssetMap<Balance>,
+	pub bond: Balance,
+	pub estimated_redeemable_balance: Balance,
+	pub bound_redeem_address: Option<EvmAddress>,
+	pub restricted_balances: BTreeMap<EvmAddress, Balance>,
+	pub current_delegation_status: Option<DelegationInfo<Balance>>,
+	pub upcoming_delegation_status: Option<DelegationInfo<Balance>>,
+}
+
+impl<Balance: HasChangelog> HasChangelog for RpcAccountInfoCommonItems<Balance>
+where
+	Balance: Default,
+	<Balance as HasVersion<v20100>>::HistoricalType: Default,
+	<Balance as HasVersion<v20200>>::HistoricalType: Default,
+	<Balance as HasVersion<v20300>>::HistoricalType: Default,
+{
+	type if_unspecified = _RpcAccountInfoCommonItems::see_field_changelogs;
+	type in_20200 = _RpcAccountInfoCommonItems::see_field_changelogs_and_also<
+		_RpcAccountInfoCommonItems::field::account_id::Added,
+	>;
+}
+
+impl<B> From<RpcAccountInfoCommonItems<B>> for super::RpcAccountInfoCommonItems<B> {
+	fn from(old: RpcAccountInfoCommonItems<B>) -> Self {
+		Self {
+			account_id: old.account_id,
+			vanity_name: old.vanity_name,
+			flip_balance: old.flip_balance,
+			asset_balances: old.asset_balances,
+			bond: old.bond,
+			estimated_redeemable_balance: old.estimated_redeemable_balance,
+			bound_redeem_address: old.bound_redeem_address,
+			current_delegation_status: old.current_delegation_status,
+			upcoming_delegation_status: old.upcoming_delegation_status,
+		}
+	}
+}
+
+// ValidatorInfo before `apy_bp` and `restricted_balances` were removed.
 #[derive(Encode, Decode, Eq, PartialEq, TypeInfo, Serialize, Deserialize)]
 pub struct ValidatorInfo {
 	pub balance: AssetAmount,
@@ -193,7 +238,6 @@ impl From<ValidatorInfo> for super::ValidatorInfo {
 			is_online: old.is_online,
 			is_bidding: old.is_bidding,
 			bound_redeem_address: old.bound_redeem_address,
-			restricted_balances: old.restricted_balances,
 			estimated_redeemable_balance: old.estimated_redeemable_balance,
 			operator: old.operator,
 			bid: old.bid,

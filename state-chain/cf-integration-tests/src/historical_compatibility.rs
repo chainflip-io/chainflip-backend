@@ -28,7 +28,7 @@ use cf_utilities::{
 };
 use frame_support::sp_runtime::AccountId32;
 use state_chain_runtime::runtime_apis::custom_api::types::{
-	NetworkFees, RpcAccountInfoCommonItems, ShouldSweep,
+	before_version_20400, NetworkFees, ShouldSweep,
 };
 
 use crate::historical_compatibility::{
@@ -150,7 +150,7 @@ fn test_all_historical_runtime_calls(
                 );
                 incompatibilities.append(
                     &mut tester
-                        .test_call::<$version, (AccountId32, ShouldSweep), RpcAccountInfoCommonItems<FlipBalance>>(
+                        .test_call::<$version, (AccountId32, ShouldSweep), before_version_20400::RpcAccountInfoCommonItems<FlipBalance>>(
                             $version,
                             "CustomRuntimeApi",
                             "cf_common_account_info",

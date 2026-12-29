@@ -855,7 +855,6 @@ impl_runtime_apis! {
 					account_id,
 				).map(|redemption| redemption.redeem_amount).unwrap_or_default(),
 				bound_redeem_address: pallet_cf_funding::BoundRedeemAddress::<Runtime>::get(account_id),
-				restricted_balances: Default::default(),
 				current_delegation_status,
 				upcoming_delegation_status,
 			}
@@ -884,7 +883,6 @@ impl_runtime_apis! {
 				is_online: HeartbeatQualification::<Runtime>::is_qualified(account_id),
 				is_bidding,
 				bound_redeem_address,
-				restricted_balances: Default::default(),
 				estimated_redeemable_balance,
 				operator: pallet_cf_validator::OperatorChoice::<Runtime>::get(account_id),
 				max_bid: pallet_cf_validator::ValidatorMaxBid::<Runtime>::get(account_id),

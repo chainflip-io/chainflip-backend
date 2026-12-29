@@ -294,7 +294,7 @@ impl From<LiquidityProviderInfo> for super::LiquidityProviderInfo {
 }
 
 pub type RpcAccountInfoCommonItems<Balance: HasChangelog + Default>
-	= <super::RpcAccountInfoCommonItems<Balance> as HasVersion<v20100>>::HistoricalType
+	= <before_version_20400::RpcAccountInfoCommonItems<Balance> as HasVersion<v20100>>::HistoricalType
 where
 	<Balance as HasVersion<v20300>>::HistoricalType: Default,
 	<Balance as HasVersion<v20200>>::HistoricalType: Default,
