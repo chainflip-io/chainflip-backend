@@ -1312,13 +1312,6 @@ export interface ChainStorage extends GenericChainStorage {
     >;
 
     /**
-     * The absolute minimum number of authority nodes for the next epoch.
-     *
-     * @param {Callback<number> =} callback
-     **/
-    authoritySetMinSize: GenericStorageQuery<() => number>;
-
-    /**
      * Auction parameters.
      *
      * @param {Callback<PalletCfValidatorAuctionResolverSetSizeParameters> =} callback

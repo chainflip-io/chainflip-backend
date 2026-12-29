@@ -91,9 +91,6 @@ pub enum PalletConfigUpdate {
 	EpochDuration {
 		blocks: u32,
 	},
-	AuthoritySetMinSize {
-		min_size: AuthorityCount,
-	},
 	AuctionParameters {
 		parameters: SetSizeParameters,
 	},
@@ -115,7 +112,7 @@ pub enum PalletConfigUpdate {
 type RuntimeRotationState<T> =
 	RotationState<<T as Chainflip>::ValidatorId, <T as Chainflip>::Amount>;
 
-pub const STORAGE_VERSION_U16: u16 = 12;
+pub const STORAGE_VERSION_U16: u16 = 13;
 pub const STORAGE_VERSION: StorageVersion = StorageVersion::new(STORAGE_VERSION_U16);
 
 // Might be better to add the enum inside a struct rather than struct inside enum
@@ -320,11 +317,6 @@ pub mod pallet {
 	pub type HistoricalActiveEpochs<T: Config> =
 		StorageMap<_, Twox64Concat, ValidatorIdOf<T>, Vec<(EpochIndex, T::Amount)>, ValueQuery>;
 
-	/// The absolute minimum number of authority nodes for the next epoch.
-	#[pallet::storage]
-	#[pallet::getter(fn authority_set_min_size)]
-	pub type AuthoritySetMinSize<T> = StorageValue<_, AuthorityCount, ValueQuery>;
-
 	/// Auction parameters.
 	#[pallet::storage]
 	#[pallet::getter(fn auction_parameters)]
@@ -514,8 +506,6 @@ pub mod pallet {
 		InvalidAccountPeerMappingSignature,
 		/// Invalid redemption period.
 		InvalidRedemptionPeriod,
-		/// Invalid minimum authority set size.
-		InvalidAuthoritySetMinSize,
 		/// Auction parameters are invalid.
 		InvalidAuctionParameters,
 		/// The dynamic set size ranges are inconsistent.
@@ -774,14 +764,6 @@ pub mod pallet {
 					<MinimumValidatorStake<T>>::set(
 						FLIPPERINOS_PER_FLIP.saturating_mul(min_stake.into()).into(),
 					);
-				},
-				PalletConfigUpdate::AuthoritySetMinSize { min_size } => {
-					ensure!(
-						min_size <= <Self as EpochInfo>::current_authority_count(),
-						Error::<T>::InvalidAuthoritySetMinSize
-					);
-
-					AuthoritySetMinSize::<T>::put(min_size);
 				},
 				PalletConfigUpdate::EpochDuration { blocks } => {
 					ensure!(blocks > 0, Error::<T>::InvalidEpochDuration);
@@ -1524,7 +1506,6 @@ pub mod pallet {
 		pub epoch_duration: BlockNumberFor<T>,
 		pub bond: T::Amount,
 		pub redemption_period_as_percentage: Percent,
-		pub authority_set_min_size: AuthorityCount,
 		pub auction_parameters: SetSizeParameters,
 		pub max_authority_set_contraction_percentage: Percent,
 	}
@@ -1536,7 +1517,6 @@ pub mod pallet {
 				epoch_duration: Zero::zero(),
 				bond: Default::default(),
 				redemption_period_as_percentage: Zero::zero(),
-				authority_set_min_size: Zero::zero(),
 				auction_parameters: SetSizeParameters {
 					min_size: 3,
 					max_size: 15,
@@ -1555,7 +1535,6 @@ pub mod pallet {
 			EpochDuration::<T>::set(self.epoch_duration);
 			CurrentRotationPhase::<T>::set(RotationPhase::Idle);
 			RedemptionPeriodAsPercentage::<T>::set(self.redemption_period_as_percentage);
-			AuthoritySetMinSize::<T>::set(self.authority_set_min_size);
 			MaxAuthoritySetContractionPercentage::<T>::set(
 				self.max_authority_set_contraction_percentage,
 			);
