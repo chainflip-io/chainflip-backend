@@ -1,7 +1,8 @@
 #!/bin/bash
 binary=./target/${1:-release}/chainflip-node
 steps=20
-repeat=10
+repetitions=10
+min_duration=10
 
 while [ $# -gt 0 ]; do
     if [[ $1 == "--"* ]]; then
@@ -17,9 +18,13 @@ BINARY=$binary
 # Number of steps across component ranges
 STEPS=$steps
 # Number of times we repeat a benchmark
-REPEAT=$repeat
+REPEAT=$repetitions
+# Minimum time in seconds to keep sampling each benchmark. The analysis needs memory quadratic in the
+# number of samples, so very fast benchmarks can run out of memory if this is too high. With 0, there
+# can be too few samples to fit storage items that are only accessed for some component values.
+MIN_DURATION=$min_duration
 
-echo "Benchmarking $BINARY with $STEPS steps and $REPEAT repetitions"
+echo "Benchmarking $BINARY with $STEPS steps, $REPEAT repetitions and a minimum duration of ${MIN_DURATION}s"
 
 # Template file by which we generate the weight files
 TEMPLATE=state-chain/chainflip-weight-template.hbs
@@ -37,6 +42,7 @@ for pallet in $pallets ; do
     --output "state-chain/pallets/$pallet/src/weights.rs" \
     --steps="$STEPS" \
     --repeat="$REPEAT" \
+    --min-duration="$MIN_DURATION" \
     --template="$TEMPLATE" \
     --chain=dev-3
 
