@@ -25,7 +25,8 @@ echo "Benchmarking $BINARY with $STEPS steps and $REPEAT repetitions"
 TEMPLATE=state-chain/chainflip-weight-template.hbs
 echo "Executing benchmarks..."
 
-pallets=$(ls state-chain/pallets | grep -v .md)
+# Skip pallets that have no benchmarks, since the benchmark command fails for them.
+pallets=$(ls state-chain/pallets/*/src/benchmarking.rs | cut -d/ -f3)
 
 # Use dev-3 to run the benchmarks (required by Broadcast pallet)
 for pallet in $pallets ; do
