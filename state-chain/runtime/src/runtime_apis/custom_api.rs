@@ -59,17 +59,21 @@ use sp_api::decl_runtime_apis;
 
 // READ THIS BEFORE UPDATING THIS TRAIT:
 //
+// The api_version of every custom runtime API equals the runtime's `spec_version` (checked by the
+// `runtime_api_versions_match_spec_version` test), and is bumped together with it. Versions up to
+// 22 predate this convention: they describe released runtimes and must not be renumbered.
+//
+// Below, $VERSION is the spec_version of the release that the change will ship in, for example
+// #[changed_in(20400)]. A method needs at most one entry per release: if it already has one for
+// $VERSION, the old signature is already recorded.
+//
 // ## When changing an existing method:
-//  - Bump the api_version of the trait, for example from #[api_version(2)] to #[api_version(3)].
-//  - Annotate the old method with #[changed_in($VERSION)] where $VERSION is the *new* api_version,
-//    for example #[changed_in(3)].
+//  - Annotate the old method with #[changed_in($VERSION)].
 //  - Handle the old method in the custom rpc implementation using runtime_api().api_version().
 //
 // ## When adding a new method:
-//  - Bump the api_version of the trait, for example from #[api_version(2)] to #[api_version(3)].
 //  - Create a dummy method with the same name, but no args and no return value.
-//  - Annotate the dummy method with #[changed_in($VERSION)] where $VERSION is the *new*
-//    api_version.
+//  - Annotate the dummy method with #[changed_in($VERSION)].
 //  - Handle the dummy method gracefully in the custom rpc implementation using
 //    runtime_api().api_version().
 //
@@ -79,7 +83,7 @@ use sp_api::decl_runtime_apis;
 // `#[renamed($OLD_NAME, $VERSION)]` attribute which will handle renaming
 // of apis automatically.
 decl_runtime_apis!(
-	#[api_version(24)]
+	#[api_version(20400)]
 	pub trait CustomRuntimeApi {
 		/// Returns true if the current phase is the auction phase.
 		fn cf_is_auction_phase() -> bool;
@@ -109,8 +113,8 @@ decl_runtime_apis!(
 		fn cf_validator_info(account_id: &AccountId32) -> validator_info_before_v7::ValidatorInfo;
 		#[changed_in(19)]
 		fn cf_validator_info(account_id: &AccountId32) -> before_version_19::ValidatorInfo;
-		#[changed_in(23)]
-		fn cf_validator_info(account_id: &AccountId32) -> before_version_23::ValidatorInfo;
+		#[changed_in(20400)]
+		fn cf_validator_info(account_id: &AccountId32) -> before_version_20400::ValidatorInfo;
 		fn cf_validator_info(account_id: &AccountId32) -> ValidatorInfo;
 		#[changed_in(7)]
 		fn cf_operator_info();
@@ -225,7 +229,7 @@ decl_runtime_apis!(
 			account_id: AccountId32,
 		) -> before_version_15::BrokerInfo<<Bitcoin as Chain>::ChainAccount>;
 		fn cf_broker_info(account_id: AccountId32) -> BrokerInfo<<Bitcoin as Chain>::ChainAccount>;
-		#[changed_in(24)]
+		#[changed_in(20400)]
 		fn cf_broker_recovery_account();
 		/// The stored recovery account link, even if the account no longer has the LP role.
 		fn cf_broker_recovery_account(broker: AccountId32) -> Option<AccountId32>;
@@ -277,8 +281,8 @@ decl_runtime_apis!(
 		fn cf_safe_mode_statuses() -> types::before_version_17::RuntimeSafeMode;
 		#[changed_in(19)]
 		fn cf_safe_mode_statuses() -> types::before_version_19::RuntimeSafeMode;
-		#[changed_in(23)]
-		fn cf_safe_mode_statuses() -> types::before_version_23::RuntimeSafeMode;
+		#[changed_in(20400)]
+		fn cf_safe_mode_statuses() -> types::before_version_20400::RuntimeSafeMode;
 		fn cf_safe_mode_statuses() -> RuntimeSafeMode;
 		fn cf_pools() -> Vec<PoolPairsMap<Asset>>;
 		fn cf_swap_retry_delay_blocks() -> u32;
@@ -442,10 +446,10 @@ decl_runtime_apis!(
 		fn cf_all_account_infos(
 			roles: Option<Vec<AccountRole>>,
 		) -> Vec<before_version_19::RuntimeApiAccountInfoWrapper>;
-		#[changed_in(23)]
+		#[changed_in(20400)]
 		fn cf_all_account_infos(
 			roles: Option<Vec<AccountRole>>,
-		) -> Vec<before_version_23::RuntimeApiAccountInfoWrapper>;
+		) -> Vec<before_version_20400::RuntimeApiAccountInfoWrapper>;
 		fn cf_all_account_infos(
 			roles: Option<Vec<AccountRole>>,
 		) -> Vec<RuntimeApiAccountInfoWrapper>;

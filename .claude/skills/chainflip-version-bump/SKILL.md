@@ -94,6 +94,8 @@ In `state-chain/runtime/src/lib.rs`:
 spec_version: X_YY_00,  // e.g. 2_01_00 -> 2_02_00
 ```
 
+Set `#[api_version(XYY00)]` to the same number in `custom_api.rs`, `elections_api.rs` and `monitoring_api.rs` (in `state-chain/runtime/src/runtime_apis/`). Patch bumps on `release/*` branches need this too. The `runtime_api_versions_match_spec_version` test checks it. Don't change existing `#[changed_in(N)]` attributes.
+
 ### 4. Clean Up Runtime Migrations
 
 **`state-chain/runtime/src/lib.rs` - AllMigrations:**
