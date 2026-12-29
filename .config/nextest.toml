@@ -1,0 +1,2 @@
+# 0.9.125 to 0.9.149 can run arbitrary code from a shared recording (GHSA-vc25-qg58-w57c).
+nextest-version = "0.9.150"
