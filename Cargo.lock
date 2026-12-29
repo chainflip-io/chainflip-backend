@@ -2527,26 +2527,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "chainflip-broker-api"
-version = "2.4.0"
-dependencies = [
- "anyhow",
- "cf-chains",
- "cf-rpc-apis",
- "chainflip-api",
- "clap",
- "custom-rpc",
- "futures",
- "jsonrpsee",
- "sc-rpc",
- "substrate-build-script-utils",
- "tokio",
- "tracing",
- "tracing-subscriber",
- "utilities",
-]
-
-[[package]]
 name = "chainflip-cli"
 version = "2.4.0"
 dependencies = [
@@ -2695,29 +2675,6 @@ dependencies = [
  "url",
  "utilities",
  "zeroize",
-]
-
-[[package]]
-name = "chainflip-lp-api"
-version = "2.4.0"
-dependencies = [
- "anyhow",
- "cf-amm-math",
- "cf-primitives",
- "cf-rpc-apis",
- "chainflip-api",
- "clap",
- "custom-rpc",
- "futures",
- "jsonrpsee",
- "pallet-cf-pools",
- "sc-rpc",
- "sp-core",
- "substrate-build-script-utils",
- "tokio",
- "tracing",
- "tracing-subscriber",
- "utilities",
 ]
 
 [[package]]

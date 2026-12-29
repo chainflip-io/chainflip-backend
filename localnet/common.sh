@@ -5,7 +5,7 @@ export LOCALNET_NODES=("bashful" "doc" "dopey")
 # `setup_vaults` forces, so every node count runs on the 1-node external-chain images.
 export GENESIS_NODE="${LOCALNET_NODES[0]}"
 export INIT_RPC_PORT=9944
-export REQUIRED_BINARIES="engine-runner chainflip-node chainflip-broker-api chainflip-lp-api"
+export REQUIRED_BINARIES="engine-runner chainflip-node"
 # The native (non-docker) processes that `destroy` is allowed to kill.
 export LOCALNET_BINARIES="$REQUIRED_BINARIES solana-test-validator"
 export INIT_CONTAINERS="eth-init solana-init"
@@ -304,12 +304,6 @@ build-localnet() {
   SELECTED_NODES=$SELECTED_NODES \
   ./$LOCALNET_INIT_DIR/scripts/start-all-engines.sh
 
-  step "🕺 Starting Broker API ..."
-  KEYS_DIR=$KEYS_DIR ./$LOCALNET_INIT_DIR/scripts/start-broker-api.sh $BINARY_ROOT_PATH
-
-  step "🤑 Starting LP API ..."
-  KEYS_DIR=$KEYS_DIR ./$LOCALNET_INIT_DIR/scripts/start-lp-api.sh $BINARY_ROOT_PATH
-
   # These only need the State Chain node, so they don't wait for the engines or for each other.
   run_in_background start_deposit_monitor
   run_in_background start_indexer
@@ -396,7 +390,7 @@ yeet() {
 
 logs() {
   echo "🤖 Which service would you like to tail?"
-  select SERVICE in node engine broker lp polkadot1 polkadot2 assethub geth bitcoin solana poster sequencer staker debug redis tron all deposit-monitor; do
+  select SERVICE in node engine polkadot1 polkadot2 assethub geth bitcoin solana poster sequencer staker debug redis tron all deposit-monitor; do
     if [[ $SERVICE == "all" ]]; then
       $DOCKER_COMPOSE_CMD -f localnet/docker-compose.yml -p "chainflip-localnet" logs --follow
       tail -f $CHAINFLIP_BASE_PATH/*/chainflip-*.log
@@ -438,12 +432,6 @@ logs() {
       select NODE in bashful doc dopey; do
         tail -f $CHAINFLIP_BASE_PATH/$NODE/chainflip-$SERVICE.*log
       done
-    fi
-    if [[ $SERVICE == "broker" ]]; then
-      tail -f $CHAINFLIP_BASE_PATH/chainflip-broker-api.*log
-    fi
-    if [[ $SERVICE == "lp" ]]; then
-      tail -f $CHAINFLIP_BASE_PATH/chainflip-lp-api.*log
     fi
     if [[ $SERVICE == "solana" ]]; then
       tail -f $SOLANA_BASE_PATH/solana.*log

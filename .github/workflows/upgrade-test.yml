@@ -270,8 +270,7 @@ jobs:
             --runtime ./../upgrade-to-runtime/state_chain_runtime.compact.compressed.wasm \
             --try_runtime
 
-          ./commands/start_dm_localnet_apis.ts \
-            --bins ./../upgrade-to-bins \
+          ./commands/restart_deposit_monitor.ts \
             --localnet_init ./../localnet/init
 
       - name: Run bouncer after upgrade 🙅‍♂️
@@ -312,18 +311,6 @@ jobs:
         continue-on-error: true
         run: |
           cat /tmp/chainflip/*/chainflip-node.*log
-
-      - name: Print chainflip-broker-api logs 💼
-        if: inputs.run-job || failure() || cancelled()
-        continue-on-error: true
-        run: |
-          cat /tmp/chainflip/chainflip-broker-api.*log
-
-      - name: Print chainflip-lp-api logs 🤑
-        if: inputs.run-job || failure() || cancelled()
-        continue-on-error: true
-        run: |
-          cat /tmp/chainflip/chainflip-lp-api.*log
 
       - name: Print chainflip-deposit-monitor logs 🔬
         if: inputs.run-job || failure() || cancelled()

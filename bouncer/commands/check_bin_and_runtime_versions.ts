@@ -42,25 +42,18 @@ async function main() {
   const runtimeTomlVersion = await tomlVersion(`${projectRoot}/state-chain/runtime/Cargo.toml`);
   const nodeTomlVersion = await tomlVersion(`${projectRoot}/state-chain/node/Cargo.toml`);
   const cliTomlVersion = await tomlVersion(`${projectRoot}/api/bin/chainflip-cli/Cargo.toml`);
-  const lpApiTomlVersion = await tomlVersion(`${projectRoot}/api/bin/chainflip-lp-api/Cargo.toml`);
   const apiLibTomlVersion = await tomlVersion(`${projectRoot}/api/lib/Cargo.toml`);
   const runnerTomlVersion = await tomlVersion(`${projectRoot}/engine-runner-bin/Cargo.toml`);
   const dylibTomlVersion = await tomlVersion(`${projectRoot}/engine-dylib/Cargo.toml`);
   // The engine gets the version from this file
   const procMacrosVersion = await tomlVersion(`${projectRoot}/engine-proc-macros/Cargo.toml`);
 
-  const brokerTomlVersion = await tomlVersion(
-    `${projectRoot}/api/bin/chainflip-broker-api/Cargo.toml`,
-  );
-
   if (!(
     engineTomlVersion === runtimeTomlVersion &&
     runtimeTomlVersion === nodeTomlVersion &&
     nodeTomlVersion === cliTomlVersion &&
-    cliTomlVersion === lpApiTomlVersion &&
-    lpApiTomlVersion === brokerTomlVersion &&
-    apiLibTomlVersion === brokerTomlVersion &&
-    brokerTomlVersion === runnerTomlVersion &&
+    cliTomlVersion === apiLibTomlVersion &&
+    apiLibTomlVersion === runnerTomlVersion &&
     runnerTomlVersion === dylibTomlVersion &&
     dylibTomlVersion === procMacrosVersion
   )) {

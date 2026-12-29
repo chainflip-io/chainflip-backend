@@ -4,9 +4,7 @@ cargo-features = ["profile-rustflags"]
 resolver = "2"
 
 members = [
-	"api/bin/chainflip-broker-api",
 	"api/bin/chainflip-cli",
-	"api/bin/chainflip-lp-api",
 	"api/bin/chainflip-elections-tracker",
 	"api/cf-rpc-apis",
 	"api/cf-rpc-types",

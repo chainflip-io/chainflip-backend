@@ -36,8 +36,6 @@ jobs:
           - engine/Cargo.toml
           - engine-runner-bin/Cargo.toml
           - api/bin/chainflip-cli/Cargo.toml
-          - api/bin/chainflip-broker-api/Cargo.toml
-          - api/bin/chainflip-lp-api/Cargo.toml
           - state-chain/runtime/Cargo.toml
     steps:
       - name: Checkout 🛒

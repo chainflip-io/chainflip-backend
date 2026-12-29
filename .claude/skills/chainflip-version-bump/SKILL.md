@@ -38,9 +38,7 @@ grep -r '^version = "OLD_VER"' --include='Cargo.toml' -l
 
 Crates that need version bumps (may vary - search to confirm):
 
-- `api/bin/chainflip-broker-api/Cargo.toml`
 - `api/bin/chainflip-cli/Cargo.toml`
-- `api/bin/chainflip-lp-api/Cargo.toml`
 - `api/lib/Cargo.toml`
 - `engine/Cargo.toml`
 - `engine/p2p/Cargo.toml`

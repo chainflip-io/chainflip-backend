@@ -8,9 +8,7 @@ initContainer:
     pullPolicy: IfNotPresent
     tag: "20.04"
 
-signingKeyFile: /etc/chainflip/keys/signing_key_file
 nodeKeyFile: /etc/chainflip/keys/node_key_file
-stateChainWsEndpoint: ws://localhost:9944
 
 role: "archive" # genesis, archive, validator
 
@@ -56,30 +54,6 @@ engine:
         http_endpoint: ""
         basic_auth_user: "flip"
         basic_auth_password: "flip"
-
-brokerApi:
-  enabled: false
-  image:
-    tag: "latest"
-    repository: ghcr.io/chainflip-io/chainflip-backend/chainflip-broker-api
-    pullPolicy: IfNotPresent
-  containerPort: 8080
-  resources: {}
-
-lpApi:
-  enabled: false
-  image:
-    tag: "latest"
-    repository: ghcr.io/chainflip-io/chainflip-backend/chainflip-lp-api
-    pullPolicy: IfNotPresent
-  containerPort: 10589
-  resources: {}
-#    limits:
-#      cpu: 1500m
-#      memory: 2048Mi
-#    requests:
-#      cpu: 500m
-#      memory: 1024Mi
 
 imagePullSecrets:
   - name: dockerconfigjson

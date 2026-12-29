@@ -8,11 +8,9 @@ import {
   compareSemVer,
   killEngines,
   killNodes,
-  killProcess,
   startEngines,
   startNodes,
   waitForNoPendingBroadcasts,
-  waitForPortOpen,
 } from 'shared/utils';
 import { bumpSpecVersionAgainstNetwork } from 'shared/utils/spec_version';
 import { compileBinaries } from 'shared/utils/compile_binaries';
@@ -53,39 +51,6 @@ function createGitWorkspaceAt(
     logger.info('Commit checked out successfully in new workspace.');
   } catch (error) {
     console.error(`Error: ${error}`);
-  }
-}
-
-async function startBrokerAndLpApi(
-  localnetInitPath: string,
-  binaryPath: string,
-  keysDir: string,
-  logger: Logger = globalLogger,
-) {
-  logger.info(
-    `Starting new broker and lp-api from binaryPath: ${binaryPath} and keysDir: ${keysDir}`,
-  );
-
-  await execWithLog(
-    `${localnetInitPath}/scripts/start-broker-api.sh`,
-    [`${binaryPath}`],
-    'start-broker-api',
-    {
-      KEYS_DIR: keysDir,
-    },
-  );
-
-  await execWithLog(
-    `${localnetInitPath}/scripts/start-lp-api.sh`,
-    [`${binaryPath}`],
-    'start-lp-api',
-    {
-      KEYS_DIR: keysDir,
-    },
-  );
-
-  for (const port of [10997, 10589]) {
-    await waitForPortOpen(port, 40000);
   }
 }
 
@@ -181,20 +146,10 @@ export async function upgradeBinaries<A = []>(
   cf.info('Binary upgrade complete. binaries updated but on-chain runtime version is unchanged.');
 }
 
-export async function restartDepositMonitorAndLpAndBrokerApi(
+export async function restartDepositMonitor(
   localnetInitPath: string,
-  binaryPath: string,
   logger: Logger = globalLogger,
 ) {
-  const KEYS_DIR = `${localnetInitPath}/keys`;
-
-  // Kill broker and lp-api processes and wait for them to exit.
-  for (const processName of ['chainflip-broker-api', 'chainflip-lp-api']) {
-    await killProcess(processName, logger);
-  }
-  await startBrokerAndLpApi(localnetInitPath, binaryPath, KEYS_DIR, logger);
-  logger.info('Started new broker and lp-api.');
-
   // No need to docker compose stop the deposit monitor because docker compose up would do
   // it if the DM image or env have changed
   await startDepositMonitor(localnetInitPath, logger);
@@ -212,7 +167,7 @@ async function upgradeNoBuild<A = []>(
 
   await submitRuntimeUpgradeWithRestrictions(cf, runtimePath, undefined, undefined, true);
 
-  await restartDepositMonitorAndLpAndBrokerApi(localnetInitPath, binaryPath, cf.logger);
+  await restartDepositMonitor(localnetInitPath, cf.logger);
 }
 
 // Upgrades a bouncer network from the commit currently running on localnet to the provided git reference (commit, branch, tag).
