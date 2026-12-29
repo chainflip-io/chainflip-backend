@@ -18445,7 +18445,7 @@ export type PalletCfGovernanceError =
   /**
    * At least one emergency preset must be given.
    **/
-  | 'NoEmergencyPresets';
+  | { name: 'NoEmergencyPresets' };
 
 export type PalletCfGovernanceCouncilInvalidCouncil =
   | 'TooDeep'
