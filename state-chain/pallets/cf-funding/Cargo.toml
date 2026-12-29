@@ -39,6 +39,7 @@ sp-std = { workspace = true }
 serde = { workspace = true, features = ["derive", "alloc"] }
 
 [dev-dependencies]
+proptest = { workspace = true, default-features = true }
 pallet-cf-flip = { workspace = true, default-features = true }
 cf-test-utilities = { workspace = true, default-features = true }
 cf-utilities = { workspace = true, default-features = true }

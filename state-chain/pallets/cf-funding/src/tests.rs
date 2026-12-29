@@ -34,6 +34,8 @@ use frame_support::{assert_noop, assert_ok, traits::OriginTrait};
 use pallet_cf_flip::Bonder;
 use sp_runtime::AccountId32;
 
+mod proptests;
+
 const ETH_DUMMY_ADDR: EthereumAddress = H160([42u8; 20]);
 const ETH_ZERO_ADDRESS: EthereumAddress = H160([0u8; 20]);
 const TX_HASH: pallet::EthTransactionHash = [211u8; 32];
