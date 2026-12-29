@@ -101,28 +101,6 @@ mod benchmarks {
 	}
 
 	#[benchmark]
-	fn update_restricted_addresses(a: Linear<1, 100>, b: Linear<1, 100>, c: Linear<1, 100>) {
-		for i in 0..c {
-			let some_balance = FlipBalance::<T>::from(100_u32);
-			let some_account: AccountId<T> = account("doogle", 0, i);
-			let balances: BTreeMap<EthereumAddress, FlipBalance<T>> =
-				BTreeMap::from([(Default::default(), some_balance)]);
-			RestrictedBalances::<T>::insert(some_account, balances);
-		}
-		let call = Call::<T>::update_restricted_addresses {
-			addresses_to_add: (1..a as u32).map(|_| Default::default()).collect::<Vec<_>>(),
-			addresses_to_remove: (1..b as u32).map(|_| Default::default()).collect::<Vec<_>>(),
-		};
-
-		#[block]
-		{
-			assert_ok!(
-				call.dispatch_bypass_filter(T::EnsureGovernance::try_successful_origin().unwrap())
-			);
-		}
-	}
-
-	#[benchmark]
 	fn bind_executor_address() {
 		let caller: T::AccountId = whitelisted_caller();
 
@@ -148,7 +126,7 @@ mod benchmarks {
 		T::AccountRoleRegistry::deregister_as_validator(&sender).unwrap();
 
 		#[extrinsic_call]
-		rebalance(RawOrigin::Signed(sender), recipient, Default::default(), RedemptionAmount::Max);
+		rebalance(RawOrigin::Signed(sender), recipient, RedemptionAmount::Max);
 	}
 
 	#[benchmark]

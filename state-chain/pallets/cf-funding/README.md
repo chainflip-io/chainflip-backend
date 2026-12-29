@@ -32,9 +32,7 @@ A validator can have at most one open redemption at any given time. They must ei
 
 #### Redemption Tax
 
-A 'Redemption Tax' is levied to compensate the network for the cost of a redemption (threshold signature, foreign call to the Eth network, etc), and to discourage frequent small redemptions. By default, for restricted addresses, the tax is paid by the redeeming account, meaning: If the account controls restricted balances, and a redemption is made to one of its restricted addresses, the tax is deducted from the restricted balance where possible.
-
-For example: Account `A` controls 150 FLIP, and 100 FLIP are held on behalf of the restricted address `0xB`. If `0xB` requests a redemption of 50 FLIP to their restricted address, then the deduction from the restricted balance would be (50 FLIP + REDEMPTION_TAX).
+A 'Redemption Tax' is levied to compensate the network for the cost of a redemption (threshold signature, foreign call to the Eth network, etc), and to discourage frequent small redemptions.
 
 ### Redemption Restrictions
 
@@ -81,15 +79,3 @@ Note, address binding is a one-off *irreversible* operation.
 > *Example:*
 >
 > *A service provider wants to integrate with Chainflip's funding/redeeming mechanism. To this end they want to ensure that they are in full control of when the redeemed funds are actually swept into the redemption account. In order to achieve this, they bind the executor address to a known Ethereum account. Without this it's technically possible for anyone to submit the `executeRedemption` call on their behalf.*
-
-#### Restricted Balances
-
-Certain funding *sources* are considered restricted, such that funds originating from that source can only be redeemed back to whence they came. In order to enforce this, we track the amount of funds added from restricted addresses and ensure that the account always has enough funds to cover its obligations to these addresses.
-
-This is used primarily to enforce vesting restrictions. Some of the FLIP tokens in existence may be locked in a vesting contract that controls when the tokens can be freely accessed. In the meantime, we still would like the tokens to be used productively in the protocol. However this is not possible without restricting the funds, since otherwise the vesting restrictions can be trivially circumvented by funding an account and immediately redeeming to any other address.
-
-> *Example:*
->
-> *The address `0xabc` is marked as restricted because it is a smart contract holding FLIP for early investors.*
->
-> *Imagine an account has 1,000 FLIP funded from address `0xabc` and earns a return of 10 FLIP after some period of time. Subject to other restrictions (bond etc.) those 10 FLIP can be redeemed to any address. Any more than that can only be redeemed from the restricted balance of 1,000 FLIP, and only to the originating address `0xabc`.*

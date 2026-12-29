@@ -52,7 +52,6 @@ pub trait WeightInfo {
 	fn update_minimum_funding() -> Weight;
 	fn update_redemption_tax() -> Weight;
 	fn bind_redeem_address() -> Weight;
-	fn update_restricted_addresses(a: u32, b: u32, c: u32, ) -> Weight;
 	fn bind_executor_address() -> Weight;
 	fn rebalance() -> Weight;
 	fn execute_sc_call() -> Weight;
@@ -65,8 +64,6 @@ impl<T: frame_system::Config> WeightInfo for PalletWeight<T> {
 	/// Proof: `Environment::RuntimeSafeMode` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
 	/// Storage: `Funding::PendingRedemptions` (r:1 w:1)
 	/// Proof: `Funding::PendingRedemptions` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// Storage: `Funding::RestrictedBalances` (r:1 w:1)
-	/// Proof: `Funding::RestrictedBalances` (`max_values`: None, `max_size`: None, mode: `Measured`)
 	/// Storage: `Funding::BoundExecutorAddress` (r:1 w:0)
 	/// Proof: `Funding::BoundExecutorAddress` (`max_values`: None, `max_size`: None, mode: `Measured`)
 	/// Storage: `Funding::BoundRedeemAddress` (r:1 w:0)
@@ -183,29 +180,6 @@ impl<T: frame_system::Config> WeightInfo for PalletWeight<T> {
 			.saturating_add(T::DbWeight::get().reads(1_u64))
 			.saturating_add(T::DbWeight::get().writes(1_u64))
 	}
-	/// Storage: `Funding::RestrictedBalances` (r:101 w:100)
-	/// Proof: `Funding::RestrictedBalances` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// Storage: `Funding::RestrictedAddresses` (r:0 w:1)
-	/// Proof: `Funding::RestrictedAddresses` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// The range of component `a` is `[1, 100]`.
-	/// The range of component `b` is `[1, 100]`.
-	/// The range of component `c` is `[1, 100]`.
-	fn update_restricted_addresses(_a: u32, b: u32, c: u32, ) -> Weight {
-		// Proof Size summary in bytes:
-		//  Measured:  `172 + c * (92 ±0)`
-		//  Estimated: `3633 + b * (9 ±1) + c * (2567 ±1)`
-		// Minimum execution time: 375_086_000 picoseconds.
-		Weight::from_parts(376_700_000, 3633)
-			// Standard Error: 5_228_034
-			.saturating_add(Weight::from_parts(204_749_489, 0).saturating_mul(b.into()))
-			// Standard Error: 5_228_034
-			.saturating_add(Weight::from_parts(199_969_331, 0).saturating_mul(c.into()))
-			.saturating_add(T::DbWeight::get().reads((1_u64).saturating_mul(c.into())))
-			.saturating_add(T::DbWeight::get().writes(1_u64))
-			.saturating_add(T::DbWeight::get().writes((1_u64).saturating_mul(c.into())))
-			.saturating_add(Weight::from_parts(0, 9).saturating_mul(b.into()))
-			.saturating_add(Weight::from_parts(0, 2567).saturating_mul(c.into()))
-	}
 	/// Storage: `Funding::BoundExecutorAddress` (r:1 w:1)
 	/// Proof: `Funding::BoundExecutorAddress` (`max_values`: None, `max_size`: None, mode: `Measured`)
 	fn bind_executor_address() -> Weight {
@@ -233,8 +207,6 @@ impl<T: frame_system::Config> WeightInfo for PalletWeight<T> {
 	/// Proof: `Funding::BoundExecutorAddress` (`max_values`: None, `max_size`: None, mode: `Measured`)
 	/// Storage: `Funding::BoundRedeemAddress` (r:2 w:1)
 	/// Proof: `Funding::BoundRedeemAddress` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// Storage: `Funding::RestrictedBalances` (r:1 w:1)
-	/// Proof: `Funding::RestrictedBalances` (`max_values`: None, `max_size`: None, mode: `Measured`)
 	/// Storage: `Funding::MinimumFunding` (r:1 w:0)
 	/// Proof: `Funding::MinimumFunding` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
 	/// Storage: `Flip::Account` (r:2 w:2)
@@ -301,8 +273,6 @@ impl WeightInfo for () {
 	/// Proof: `Environment::RuntimeSafeMode` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
 	/// Storage: `Funding::PendingRedemptions` (r:1 w:1)
 	/// Proof: `Funding::PendingRedemptions` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// Storage: `Funding::RestrictedBalances` (r:1 w:1)
-	/// Proof: `Funding::RestrictedBalances` (`max_values`: None, `max_size`: None, mode: `Measured`)
 	/// Storage: `Funding::BoundExecutorAddress` (r:1 w:0)
 	/// Proof: `Funding::BoundExecutorAddress` (`max_values`: None, `max_size`: None, mode: `Measured`)
 	/// Storage: `Funding::BoundRedeemAddress` (r:1 w:0)
@@ -419,29 +389,6 @@ impl WeightInfo for () {
 			.saturating_add(ParityDbWeight::get().reads(1_u64))
 			.saturating_add(ParityDbWeight::get().writes(1_u64))
 	}
-	/// Storage: `Funding::RestrictedBalances` (r:101 w:100)
-	/// Proof: `Funding::RestrictedBalances` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// Storage: `Funding::RestrictedAddresses` (r:0 w:1)
-	/// Proof: `Funding::RestrictedAddresses` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// The range of component `a` is `[1, 100]`.
-	/// The range of component `b` is `[1, 100]`.
-	/// The range of component `c` is `[1, 100]`.
-	fn update_restricted_addresses(_a: u32, b: u32, c: u32, ) -> Weight {
-		// Proof Size summary in bytes:
-		//  Measured:  `172 + c * (92 ±0)`
-		//  Estimated: `3633 + b * (9 ±1) + c * (2567 ±1)`
-		// Minimum execution time: 375_086_000 picoseconds.
-		Weight::from_parts(376_700_000, 3633)
-			// Standard Error: 5_228_034
-			.saturating_add(Weight::from_parts(204_749_489, 0).saturating_mul(b.into()))
-			// Standard Error: 5_228_034
-			.saturating_add(Weight::from_parts(199_969_331, 0).saturating_mul(c.into()))
-			.saturating_add(ParityDbWeight::get().reads((1_u64).saturating_mul(c.into())))
-			.saturating_add(ParityDbWeight::get().writes(1_u64))
-			.saturating_add(ParityDbWeight::get().writes((1_u64).saturating_mul(c.into())))
-			.saturating_add(Weight::from_parts(0, 9).saturating_mul(b.into()))
-			.saturating_add(Weight::from_parts(0, 2567).saturating_mul(c.into()))
-	}
 	/// Storage: `Funding::BoundExecutorAddress` (r:1 w:1)
 	/// Proof: `Funding::BoundExecutorAddress` (`max_values`: None, `max_size`: None, mode: `Measured`)
 	fn bind_executor_address() -> Weight {
@@ -469,8 +416,6 @@ impl WeightInfo for () {
 	/// Proof: `Funding::BoundExecutorAddress` (`max_values`: None, `max_size`: None, mode: `Measured`)
 	/// Storage: `Funding::BoundRedeemAddress` (r:2 w:1)
 	/// Proof: `Funding::BoundRedeemAddress` (`max_values`: None, `max_size`: None, mode: `Measured`)
-	/// Storage: `Funding::RestrictedBalances` (r:1 w:1)
-	/// Proof: `Funding::RestrictedBalances` (`max_values`: None, `max_size`: None, mode: `Measured`)
 	/// Storage: `Funding::MinimumFunding` (r:1 w:0)
 	/// Proof: `Funding::MinimumFunding` (`max_values`: Some(1), `max_size`: None, mode: `Measured`)
 	/// Storage: `Flip::Account` (r:2 w:2)

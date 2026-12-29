@@ -61,19 +61,18 @@ use frame_system::pallet_prelude::OriginFor;
 pub use pallet::*;
 use scale_info::TypeInfo;
 use sp_runtime::{traits::ConstU32, BoundedVec, DispatchError};
-use sp_std::{cmp::min, collections::btree_map::BTreeMap, fmt::Debug, prelude::*};
+use sp_std::{fmt::Debug, prelude::*};
 
 #[derive(Encode, Decode, PartialEq, Debug, TypeInfo)]
 pub enum Pending {
 	Pending,
 }
-pub const STORAGE_VERSION_U16: u16 = 4;
+pub const STORAGE_VERSION_U16: u16 = 5;
 pub const STORAGE_VERSION: StorageVersion = StorageVersion::new(STORAGE_VERSION_U16);
 
 #[derive(Encode, Decode, PartialEq, Debug, TypeInfo)]
 pub struct PendingRedemptionInfo<FlipBalance> {
 	pub total: FlipBalance,
-	pub restricted: FlipBalance,
 	pub redeem_address: EthereumAddress,
 }
 
@@ -83,12 +82,8 @@ pub struct Redemption<T: Config> {
 	pub redeem_amount: T::Amount,
 	/// The Fee that will be charged for the redemption, on top of the redeem_amount.
 	pub redemption_fee: T::Amount,
-	/// The amount of the redemption that is restricted.
-	pub restricted_redeem_amount: T::Amount,
 	/// The account that is redeeming.
 	pub account_id: T::AccountId,
-	/// The Ethereum address to take into account for any redemption restrictions.
-	pub redemption_address: Option<EthereumAddress>,
 	/// Whether this redemption would leave the account with a zero balance, in which case the
 	/// account's role needs to be deregistered before the funds can leave it.
 	pub empties_account: bool,
@@ -98,113 +93,32 @@ impl<T: Config> Redemption<T> {
 	pub fn for_redeem(
 		account_id: &T::AccountId,
 		amount: RedemptionAmount<FlipBalance<T>>,
-		redemption_address: &EthereumAddress,
 	) -> Result<Self, Error<T>> {
-		Self::new(
-			account_id,
-			amount,
-			Some(redemption_address),
-			RedemptionTax::<T>::get(),
-			&RestrictedBalances::<T>::get(account_id),
-			Some(redemption_address),
-			MinimumFunding::<T>::get(),
-		)
+		Self::new(account_id, amount, RedemptionTax::<T>::get())
 	}
 	pub fn for_rebalance(
 		source_account_id: &T::AccountId,
 		amount: RedemptionAmount<FlipBalance<T>>,
-		redemption_address: Option<EthereumAddress>,
 	) -> Result<Self, Error<T>> {
-		Self::new(
-			source_account_id,
-			amount,
-			redemption_address.as_ref(),
-			Zero::zero(),
-			&RestrictedBalances::<T>::get(source_account_id),
-			redemption_address.as_ref(),
-			MinimumFunding::<T>::get(),
-		)
+		Self::new(source_account_id, amount, Zero::zero())
 	}
 	pub fn for_rpc(account_id: &T::AccountId) -> Result<Self, Error<T>> {
-		Self::new(
-			account_id,
-			RedemptionAmount::Max,
-			None,
-			RedemptionTax::<T>::get(),
-			&RestrictedBalances::<T>::get(account_id),
-			None,
-			MinimumFunding::<T>::get(),
-		)
+		Self::for_redeem(account_id, RedemptionAmount::Max)
 	}
 
 	/// Creates a new Redemption instance, ensuring that the account has sufficient balance.
 	fn new(
 		account_id: &T::AccountId,
 		amount: RedemptionAmount<FlipBalance<T>>,
-		redemption_address: Option<&EthereumAddress>,
 		redemption_fee: FlipBalance<T>,
-		restricted_balances: &BTreeMap<EthereumAddress, FlipBalance<T>>,
-		bound_redeem_address: Option<&EthereumAddress>,
-		minimum_funding: FlipBalance<T>,
 	) -> Result<Self, Error<T>> {
-		if let Some(address) = redemption_address {
-			if let Some(bound_address) = bound_redeem_address {
-				ensure!(
-					bound_address == address || restricted_balances.contains_key(address),
-					Error::<T>::AccountBindingRestrictionViolated
-				);
-			}
-		}
-
-		let total_restricted = restricted_balances.values().copied().sum::<FlipBalance<T>>();
 		let account_balance = T::Flip::balance(account_id);
 		let bond = T::Flip::bond(account_id);
-
-		// If the account balance is less than the total restricted balance, we need to
-		// capture this deficit and account for it during balance checks. This scenario is
-		// unlikely, but possible if an account is slashed, for example.
-		//
-		// Example:
-		// - Account balance: 100
-		// - Bond: 0
-		// - Total restricted balance: 150 (A: 100, B: 50)
-		// - Restricted deficit: 150 - 100 = 50
-		//
-		// In the above example, even before the withdrawal, the account is 50 FLIP short of the
-		// total restricted balance. If we apply restricted balance checks naively (ignoring the
-		// deficit), it would be impossible to redeem any funds because the remainder would
-		// *always* be too little to cover the restricted total.
-		//
-		// This is what is captured by `restricted_deficit` below.
-		let restricted_deficit = total_restricted.saturating_sub(account_balance);
-
-		// Calculate how much restricted balance would remain after this redemption
-		let (restricted_debit_amount, remaining_restricted) =
-			if let Some(address) = redemption_address {
-				// If redeeming from a specific restricted address, reduce that restriction
-				let available_restricted =
-					restricted_balances.get(address).copied().unwrap_or_default();
-				let restricted_debit_amount = match amount {
-					RedemptionAmount::Max => available_restricted,
-					RedemptionAmount::Exact(desired) =>
-						min(desired + redemption_fee, available_restricted),
-				};
-				(
-					restricted_debit_amount,
-					total_restricted
-						.saturating_sub(restricted_deficit)
-						.saturating_sub(restricted_debit_amount),
-				)
-			} else {
-				// If not redeeming from a restricted address, only account for the deficit
-				(Zero::zero(), total_restricted.saturating_sub(restricted_deficit))
-			};
 
 		let required_stake = T::RedemptionChecker::required_stake(account_id);
 
 		// Available funds are total balance minus the largest amount that must stay in the account.
-		let liquid_balance =
-			account_balance.saturating_sub(bond.max(remaining_restricted).max(required_stake));
+		let liquid_balance = account_balance.saturating_sub(bond.max(required_stake));
 
 		let applied_fee = match amount {
 			RedemptionAmount::Max if liquid_balance == account_balance => Zero::zero(),
@@ -227,20 +141,14 @@ impl<T: Config> Redemption<T> {
 		ensure!(remaining_balance >= bond, Error::<T>::BondViolation);
 		ensure!(remaining_balance >= required_stake, Error::<T>::BelowRequiredStake);
 		ensure!(
-			remaining_balance >= remaining_restricted,
-			Error::<T>::InsufficientUnrestrictedFunds
-		);
-		ensure!(
-			remaining_balance == Zero::zero() || remaining_balance >= minimum_funding,
+			remaining_balance == Zero::zero() || remaining_balance >= MinimumFunding::<T>::get(),
 			Error::<T>::BelowMinimumFunding
 		);
 
 		Ok(Redemption {
 			redeem_amount,
 			redemption_fee: applied_fee,
-			restricted_redeem_amount: restricted_debit_amount.saturating_sub(applied_fee),
 			account_id: account_id.clone(),
-			redemption_address: redemption_address.cloned(),
 			empties_account: remaining_balance.is_zero(),
 		})
 	}
@@ -279,52 +187,6 @@ impl<T: Config> Redemption<T> {
 			Error::<T>::InsufficientBalance
 		);
 		Ok(())
-	}
-
-	/// Apply required changes to the restricted balances of affected accounts.
-	///
-	/// Restricted balances of the source account will be reduced by the total debit amount, and if
-	/// a target account is provided, the restricted balance of the target account will be
-	/// increased by the redeem amount.
-	pub fn update_restricted_balances(
-		&self,
-		target: Option<&T::AccountId>,
-	) -> Result<(), Error<T>> {
-		let Some(restricted_address) = self.redemption_address else {
-			// If no redemption address is specified, we don't need to update restricted balances.
-			return Ok(());
-		};
-
-		RestrictedBalances::<T>::mutate(&self.account_id, |source_restricted_balances| {
-			// If necessary, update account restrictions.
-			if let Some(restricted_balance) =
-				source_restricted_balances.get_mut(&restricted_address)
-			{
-				// Use the full debit amount here - fees are paid by restricted funds by default.
-				restricted_balance.saturating_reduce(self.total_debit_amount());
-				// ensure that the remaining restricted balance is zero or above MinimumFunding
-				ensure!(
-					restricted_balance.is_zero() ||
-						*restricted_balance >= MinimumFunding::<T>::get(),
-					Error::<T>::RestrictedBalanceBelowMinimumFunding
-				);
-
-				if restricted_balance.is_zero() {
-					source_restricted_balances.remove(&restricted_address);
-				}
-				if let Some(target) = target {
-					RestrictedBalances::<T>::mutate(target, |restrictions| {
-						restrictions
-							.entry(restricted_address)
-							.and_modify(|balance| *balance += self.redeem_amount)
-							.or_insert(self.redeem_amount);
-					});
-				}
-				Ok(())
-			} else {
-				Ok(())
-			}
-		})
 	}
 }
 
@@ -466,21 +328,6 @@ pub mod pallet {
 	pub type BoundExecutorAddress<T: Config> =
 		StorageMap<_, Blake2_128Concat, AccountId<T>, EthereumAddress, OptionQuery>;
 
-	/// List of restricted addresses
-	#[pallet::storage]
-	pub type RestrictedAddresses<T: Config> =
-		StorageMap<_, Blake2_128Concat, EthereumAddress, (), OptionQuery>;
-
-	/// Map that bookkeeps the restricted balances for each address
-	#[pallet::storage]
-	pub type RestrictedBalances<T: Config> = StorageMap<
-		_,
-		Blake2_128Concat,
-		AccountId<T>,
-		BTreeMap<EthereumAddress, FlipBalance<T>>,
-		ValueQuery,
-	>;
-
 	/// Map of bound addresses for accounts.
 	#[pallet::storage]
 	pub type BoundRedeemAddress<T: Config> =
@@ -526,12 +373,6 @@ pub mod pallet {
 
 		/// A redemption has expired without being executed.
 		RedemptionExpired { account_id: AccountId<T>, tx_hash: EthTransactionHash },
-
-		/// A new restricted address has been added
-		AddedRestrictedAddress { address: EthereumAddress },
-
-		/// A restricted address has been removed
-		RemovedRestrictedAddress { address: EthereumAddress },
 
 		/// A funding attempt has failed.
 		FailedFundingAttempt {
@@ -589,12 +430,6 @@ pub mod pallet {
 
 		/// When requesting a redemption, you must not have an amount below the minimum.
 		BelowMinimumFunding,
-
-		/// When requesting a redemption, all restricted balances must be above the minimum.
-		RestrictedBalanceBelowMinimumFunding,
-
-		/// There are not enough unrestricted funds to process the redemption.
-		InsufficientUnrestrictedFunds,
 
 		/// Minimum funding amount must be greater than the redemption tax.
 		InvalidMinimumFundingUpdate,
@@ -686,26 +521,18 @@ pub mod pallet {
 				Error::<T>::PendingRedemption
 			);
 
-			let restricted_balances = RestrictedBalances::<T>::get(&account_id);
-
-			// Ignore executor binding restrictions for withdrawals of restricted funds.
-			if !restricted_balances.contains_key(&address) {
-				if let Some(bound_executor) = BoundExecutorAddress::<T>::get(&account_id) {
-					ensure!(
-						executor == Some(bound_executor),
-						Error::<T>::ExecutorBindingRestrictionViolated
-					);
-				}
-			}
-			if let Some(bound_address) = BoundRedeemAddress::<T>::get(&account_id) {
+			if let Some(bound_executor) = BoundExecutorAddress::<T>::get(&account_id) {
 				ensure!(
-					bound_address == address || restricted_balances.contains_key(&address),
-					Error::<T>::AccountBindingRestrictionViolated
+					executor == Some(bound_executor),
+					Error::<T>::ExecutorBindingRestrictionViolated
 				);
 			}
+			if let Some(bound_address) = BoundRedeemAddress::<T>::get(&account_id) {
+				ensure!(bound_address == address, Error::<T>::AccountBindingRestrictionViolated);
+			}
 
-			let redemption @ Redemption { redeem_amount, restricted_redeem_amount, .. } =
-				Redemption::<T>::for_redeem(&account_id, amount, &address)?;
+			let redemption @ Redemption { redeem_amount, .. } =
+				Redemption::<T>::for_redeem(&account_id, amount)?;
 
 			T::RedemptionChecker::ensure_can_redeem_amount(
 				&account_id,
@@ -715,7 +542,6 @@ pub mod pallet {
 			redemption.deregister_account_if_emptied()?;
 
 			redemption.take_fee()?;
-			redemption.update_restricted_balances(None)?;
 
 			// Update the account balance.
 			if redeem_amount > Zero::zero() {
@@ -734,11 +560,7 @@ pub mod pallet {
 
 				PendingRedemptions::<T>::insert(
 					&account_id,
-					PendingRedemptionInfo {
-						total: redeem_amount,
-						restricted: restricted_redeem_amount,
-						redeem_address: address,
-					},
+					PendingRedemptionInfo { total: redeem_amount, redeem_address: address },
 				);
 
 				Self::deposit_event(Event::RedemptionRequested {
@@ -771,33 +593,6 @@ pub mod pallet {
 			);
 			MinimumFunding::<T>::put(minimum_funding);
 			Self::deposit_event(Event::MinimumFundingUpdated { new_minimum: minimum_funding });
-			Ok(())
-		}
-
-		/// Adds/Removes restricted addresses to the list of restricted addresses.
-		#[pallet::call_index(7)]
-		#[pallet::weight(T::WeightInfo::update_restricted_addresses(addresses_to_add.len() as u32, addresses_to_remove.len() as u32, 10_u32))]
-		pub fn update_restricted_addresses(
-			origin: OriginFor<T>,
-			addresses_to_add: Vec<EthereumAddress>,
-			addresses_to_remove: Vec<EthereumAddress>,
-		) -> DispatchResult {
-			T::EnsureGovernance::ensure_origin(origin)?;
-			for address in addresses_to_add {
-				RestrictedAddresses::<T>::insert(address, ());
-				Self::deposit_event(Event::AddedRestrictedAddress { address });
-			}
-			for address in addresses_to_remove {
-				RestrictedAddresses::<T>::remove(address);
-				for account_id in RestrictedBalances::<T>::iter_keys() {
-					RestrictedBalances::<T>::mutate(&account_id, |balances| {
-						if balances.contains_key(&address) {
-							balances.remove(&address);
-						}
-					});
-				}
-				Self::deposit_event(Event::RemovedRestrictedAddress { address });
-			}
 			Ok(())
 		}
 
@@ -864,14 +659,11 @@ pub mod pallet {
 		///     have the same bound redeem address.
 		///   - If the source account is currently bidding, the destination account must also be
 		///     bidding. Bidding accounts cannot rebalance at all while a rotation is in progress.
-		///   - If the funds to be transferred are associated with a restricted address, the
-		///     restrictions will be transferred to the destination account.
 		#[pallet::call_index(11)]
 		#[pallet::weight(T::WeightInfo::rebalance())]
 		pub fn rebalance(
 			origin: OriginFor<T>,
 			recipient_account_id: AccountId<T>,
-			redemption_address: Option<EthereumAddress>,
 			amount: RedemptionAmount<FlipBalance<T>>,
 		) -> DispatchResult {
 			let source_account_id = ensure_signed(origin)?;
@@ -901,11 +693,9 @@ pub mod pallet {
 				Error::<T>::AccountBindingRestrictionViolated
 			);
 
-			let redemption =
-				Redemption::<T>::for_rebalance(&source_account_id, amount, redemption_address)?;
+			let redemption = Redemption::<T>::for_rebalance(&source_account_id, amount)?;
 			redemption.deregister_account_if_emptied()?;
 			redemption.take_fee()?;
-			redemption.update_restricted_balances(Some(&recipient_account_id))?;
 
 			T::Flip::try_transfer(
 				redemption.redeem_amount,
@@ -1094,22 +884,12 @@ impl<T: Config> Pallet<T> {
 		account_id: AccountId<T>,
 		tx_hash: EthTransactionHash,
 	) -> DispatchResult {
-		let pending_redemption =
+		let _ =
 			PendingRedemptions::<T>::take(&account_id).ok_or(Error::<T>::NoPendingRedemption)?;
 
 		T::Flip::revert_redemption(&account_id).inspect_err(|e| {
 			log_or_panic!("Pending redemption for {account_id:?} has no reserve: {e:?}");
 		})?;
-
-		// If the address is still restricted, we update the restricted balances again.
-		if RestrictedAddresses::<T>::contains_key(pending_redemption.redeem_address) {
-			RestrictedBalances::<T>::mutate(&account_id, |restricted_balances| {
-				restricted_balances
-					.entry(pending_redemption.redeem_address)
-					.and_modify(|balance| *balance += pending_redemption.restricted)
-					.or_insert(pending_redemption.restricted);
-			});
-		}
 
 		Self::deposit_event(Event::<T>::RedemptionExpired { account_id, tx_hash });
 		Ok(())
@@ -1144,7 +924,6 @@ impl<T: Config> Pallet<T> {
 /// leaves the network.
 impl<T: Config> OnKilledAccount<T::AccountId> for Pallet<T> {
 	fn on_killed_account(account_id: &T::AccountId) {
-		RestrictedBalances::<T>::remove(account_id);
 		BoundExecutorAddress::<T>::remove(account_id);
 		BoundRedeemAddress::<T>::remove(account_id);
 		ParentAccount::<T>::remove(account_id);
@@ -1195,7 +974,6 @@ impl<T: Config> SpawnAccount for Pallet<T> {
 		Self::rebalance(
 			OriginFor::<T>::signed(parent_account_id.clone()),
 			sub_account_id.clone(),
-			None,
 			RedemptionAmount::Exact(initial_balance),
 		)?;
 
@@ -1226,14 +1004,7 @@ impl<T: Config> FundAccount for Pallet<T> {
 		let total_balance = Self::add_funds_to_account(&account_id, amount);
 		match source {
 			// Deposited directly into the Gateway, so these funds are already backed.
-			FundingSource::EthTransaction { funder, .. } =>
-				if RestrictedAddresses::<T>::contains_key(funder) {
-					RestrictedBalances::<T>::mutate(account_id.clone(), |map| {
-						map.entry(funder)
-							.and_modify(|balance| *balance += amount)
-							.or_insert(amount);
-					});
-				},
+			FundingSource::EthTransaction { .. } => {},
 			// Every other source credits Flip that is held in the Vault, so an equivalent amount
 			// must be moved across to keep the Gateway fully backed.
 			FundingSource::FreeBalance |
