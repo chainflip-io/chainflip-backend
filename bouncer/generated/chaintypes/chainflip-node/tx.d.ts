@@ -949,28 +949,6 @@ export interface ChainTx<
     >;
 
     /**
-     * Adds/Removes restricted addresses to the list of restricted addresses.
-     *
-     * @param {Array<H160>} addressesToAdd
-     * @param {Array<H160>} addressesToRemove
-     **/
-    updateRestrictedAddresses: GenericTxCall<
-      (
-        addressesToAdd: Array<H160>,
-        addressesToRemove: Array<H160>,
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'Funding';
-          palletCall: {
-            name: 'UpdateRestrictedAddresses';
-            params: { addressesToAdd: Array<H160>; addressesToRemove: Array<H160> };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
      * Binds an account to a redeem address. This is used to allow an account to redeem
      * their funds only to a specific address.
      *
@@ -1040,17 +1018,13 @@ export interface ChainTx<
      * have the same bound redeem address.
      * - If the source account is currently bidding, the destination account must also be
      * bidding. Bidding accounts cannot rebalance at all while a rotation is in progress.
-     * - If the funds to be transferred are associated with a restricted address, the
-     * restrictions will be transferred to the destination account.
      *
      * @param {AccountId32Like} recipientAccountId
-     * @param {H160 | undefined} redemptionAddress
      * @param {PalletCfFundingRedemptionAmount} amount
      **/
     rebalance: GenericTxCall<
       (
         recipientAccountId: AccountId32Like,
-        redemptionAddress: H160 | undefined,
         amount: PalletCfFundingRedemptionAmount,
       ) => ChainSubmittableExtrinsic<
         {
@@ -1059,7 +1033,6 @@ export interface ChainTx<
             name: 'Rebalance';
             params: {
               recipientAccountId: AccountId32Like;
-              redemptionAddress: H160 | undefined;
               amount: PalletCfFundingRedemptionAmount;
             };
           };

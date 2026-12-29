@@ -987,25 +987,6 @@ export interface ChainStorage extends GenericChainStorage {
     >;
 
     /**
-     * List of restricted addresses
-     *
-     * @param {H160} arg
-     * @param {Callback<[] | undefined> =} callback
-     **/
-    restrictedAddresses: GenericStorageQuery<(arg: H160) => [] | undefined, H160>;
-
-    /**
-     * Map that bookkeeps the restricted balances for each address
-     *
-     * @param {AccountId32Like} arg
-     * @param {Callback<Array<[H160, bigint]>> =} callback
-     **/
-    restrictedBalances: GenericStorageQuery<
-      (arg: AccountId32Like) => Array<[H160, bigint]>,
-      AccountId32
-    >;
-
-    /**
      * Map of bound addresses for accounts.
      *
      * @param {AccountId32Like} arg
