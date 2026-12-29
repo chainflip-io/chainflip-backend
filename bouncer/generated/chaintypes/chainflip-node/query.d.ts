@@ -60,7 +60,7 @@ import type {
   SpConsensusGrandpaAppPublic,
   PalletCfGovernanceProposal,
   PalletCfGovernanceActiveProposal,
-  PalletCfGovernanceGovernanceCouncil,
+  PalletCfGovernanceCouncil,
   PalletCfTokenholderGovernanceProposal,
   CfPrimitivesChainsForeignChain,
   PalletCfReputationReputationReputationTracker,
@@ -364,11 +364,13 @@ export interface ChainStorage extends GenericChainStorage {
     blockWeight: GenericStorageQuery<() => FrameSupportDispatchPerDispatchClass>;
 
     /**
-     * Total length (in bytes) for all extrinsics put together, for the current block.
+     * Total size (in bytes) of the current block.
+     *
+     * Tracks the size of the header and all extrinsics.
      *
      * @param {Callback<number | undefined> =} callback
      **/
-    allExtrinsicsLen: GenericStorageQuery<() => number | undefined>;
+    blockSize: GenericStorageQuery<() => number | undefined>;
 
     /**
      * Map of block numbers to block hashes.
@@ -450,6 +452,13 @@ export interface ChainStorage extends GenericChainStorage {
      * @param {Callback<FrameSystemLastRuntimeUpgradeInfo | undefined> =} callback
      **/
     lastRuntimeUpgrade: GenericStorageQuery<() => FrameSystemLastRuntimeUpgradeInfo | undefined>;
+
+    /**
+     * Number of blocks till the pending code upgrade is applied.
+     *
+     * @param {Callback<number | undefined> =} callback
+     **/
+    blocksTillUpgrade: GenericStorageQuery<() => number | undefined>;
 
     /**
      * True if we have upgraded so that `type RefCount` is `u32`. False (default) if not.
@@ -1052,6 +1061,18 @@ export interface ChainStorage extends GenericChainStorage {
     vanityNames: GenericStorageQuery<() => Array<[AccountId32, Bytes]>>;
 
     /**
+     * Whether [`Call::spawn_sub_account`] and [`Call::as_sub_account`] are enabled.
+     *
+     * Sub-accounts are disabled pending a redesign; governance can enable them, e.g. on testnets.
+     * An unset value reads as `false` (`ValueQuery` over `bool`), so they are disabled on any
+     * chain where governance hasn't explicitly enabled them, without needing a migration or
+     * genesis config.
+     *
+     * @param {Callback<boolean> =} callback
+     **/
+    subAccountsEnabled: GenericStorageQuery<() => boolean>;
+
+    /**
      * Generic pallet storage query
      **/
     [storage: string]: GenericStorageQuery;
@@ -1071,6 +1092,15 @@ export interface ChainStorage extends GenericChainStorage {
      * @param {Callback<PalletTransactionPaymentReleases> =} callback
      **/
     storageVersion: GenericStorageQuery<() => PalletTransactionPaymentReleases>;
+
+    /**
+     * The `OnChargeTransaction` stores the withdrawn tx fee here.
+     *
+     * Use `withdraw_txfee` and `remaining_txfee` to access from outside the crate.
+     *
+     * @param {Callback<[] | undefined> =} callback
+     **/
+    txPaymentCredit: GenericStorageQuery<() => [] | undefined>;
 
     /**
      * Generic pallet storage query
@@ -1282,13 +1312,6 @@ export interface ChainStorage extends GenericChainStorage {
     >;
 
     /**
-     * The absolute minimum number of authority nodes for the next epoch.
-     *
-     * @param {Callback<number> =} callback
-     **/
-    authoritySetMinSize: GenericStorageQuery<() => number>;
-
-    /**
      * Auction parameters.
      *
      * @param {Callback<PalletCfValidatorAuctionResolverSetSizeParameters> =} callback
@@ -1401,12 +1424,29 @@ export interface ChainStorage extends GenericChainStorage {
      * The max bid determines how much of the delegator's balance can be used
      * used by the operator when bidding for an authority slot.
      *
+     * Must only be written via `set_delegation_choice` / `take_delegation_choice`, which keep
+     * [`DelegatorsByOperator`] in sync. Checked in `try_state`.
+     *
      * @param {AccountId32Like} arg
      * @param {Callback<[AccountId32, bigint] | undefined> =} callback
      **/
     delegationChoice: GenericStorageQuery<
       (arg: AccountId32Like) => [AccountId32, bigint] | undefined,
       AccountId32
+    >;
+
+    /**
+     * Reverse index of [`DelegationChoice`]: operator -> delegator, so an operator's delegators
+     * can be found without scanning every delegator on the network.
+     *
+     * Must only be written via `set_delegation_choice` / `take_delegation_choice`.
+     *
+     * @param {[AccountId32Like, AccountId32Like]} arg
+     * @param {Callback<[] | undefined> =} callback
+     **/
+    delegatorsByOperator: GenericStorageQuery<
+      (arg: [AccountId32Like, AccountId32Like]) => [] | undefined,
+      [AccountId32, AccountId32]
     >;
 
     /**
@@ -1513,6 +1553,17 @@ export interface ChainStorage extends GenericChainStorage {
       (arg: [SpCoreCryptoKeyTypeId, BytesLike]) => AccountId32 | undefined,
       [SpCoreCryptoKeyTypeId, Bytes]
     >;
+
+    /**
+     * Accounts whose keys were set via `SessionInterface` (external path) without
+     * incrementing the consumer reference or placing a key deposit. `do_purge_keys`
+     * only decrements consumers for accounts that were registered through the local
+     * session pallet.
+     *
+     * @param {AccountId32Like} arg
+     * @param {Callback<[] | undefined> =} callback
+     **/
+    externallySetKeys: GenericStorageQuery<(arg: AccountId32Like) => [] | undefined, AccountId32>;
 
     /**
      * Generic pallet storage query
@@ -1716,11 +1767,11 @@ export interface ChainStorage extends GenericChainStorage {
     expiryTime: GenericStorageQuery<() => bigint>;
 
     /**
-     * Accounts in the current governance set.
+     * The body whose approvals decide governance proposals.
      *
-     * @param {Callback<PalletCfGovernanceGovernanceCouncil> =} callback
+     * @param {Callback<PalletCfGovernanceCouncil> =} callback
      **/
-    members: GenericStorageQuery<() => PalletCfGovernanceGovernanceCouncil>;
+    members: GenericStorageQuery<() => PalletCfGovernanceCouncil>;
 
     /**
      * Generic pallet storage query
@@ -8938,8 +8989,7 @@ export interface ChainStorage extends GenericChainStorage {
       (
         arg: PalletCfElectionsSharedDataHash,
       ) =>
-        | PalletCfElectionsVoteStorageCompositeTuple6ImplsCompositeSharedDataBhwVoteBsc
-        | undefined,
+        PalletCfElectionsVoteStorageCompositeTuple6ImplsCompositeSharedDataBhwVoteBsc | undefined,
       PalletCfElectionsSharedDataHash
     >;
 

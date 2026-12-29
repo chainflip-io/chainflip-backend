@@ -29,7 +29,7 @@ pub use weights::WeightInfo;
 pub mod migrations;
 
 mod auction_resolver;
-mod benchmarking;
+pub mod benchmarking;
 mod delegation;
 mod rotation_state;
 
@@ -66,7 +66,7 @@ use sp_std::{
 	prelude::*,
 };
 
-use crate::rotation_state::RotationState;
+pub use crate::rotation_state::RotationState;
 
 pub use pallet_grandpa::GrandpaVoteDelegation;
 use sp_consensus_grandpa::AuthorityId as GrandpaAuthorityId;
@@ -91,9 +91,6 @@ pub enum PalletConfigUpdate {
 	EpochDuration {
 		blocks: u32,
 	},
-	AuthoritySetMinSize {
-		min_size: AuthorityCount,
-	},
 	AuctionParameters {
 		parameters: SetSizeParameters,
 	},
@@ -115,20 +112,12 @@ pub enum PalletConfigUpdate {
 type RuntimeRotationState<T> =
 	RotationState<<T as Chainflip>::ValidatorId, <T as Chainflip>::Amount>;
 
-pub const STORAGE_VERSION_U16: u16 = 11;
+pub const STORAGE_VERSION_U16: u16 = 13;
 pub const STORAGE_VERSION: StorageVersion = StorageVersion::new(STORAGE_VERSION_U16);
 
 // Might be better to add the enum inside a struct rather than struct inside enum
 #[derive(
-	Clone,
-	PartialEq,
-	Eq,
-	Default,
-	Encode,
-	Decode,
-	DecodeWithMemTracking,
-	TypeInfo,
-	RuntimeDebugNoBound,
+	Clone, PartialEq, Eq, Default, Encode, Decode, DecodeWithMemTracking, TypeInfo, DebugNoBound,
 )]
 #[scale_info(skip_type_params(T))]
 pub enum RotationPhase<T: Config> {
@@ -328,11 +317,6 @@ pub mod pallet {
 	pub type HistoricalActiveEpochs<T: Config> =
 		StorageMap<_, Twox64Concat, ValidatorIdOf<T>, Vec<(EpochIndex, T::Amount)>, ValueQuery>;
 
-	/// The absolute minimum number of authority nodes for the next epoch.
-	#[pallet::storage]
-	#[pallet::getter(fn authority_set_min_size)]
-	pub type AuthoritySetMinSize<T> = StorageValue<_, AuthorityCount, ValueQuery>;
-
 	/// Auction parameters.
 	#[pallet::storage]
 	#[pallet::getter(fn auction_parameters)]
@@ -410,9 +394,20 @@ pub mod pallet {
 	///
 	/// The max bid determines how much of the delegator's balance can be used
 	/// used by the operator when bidding for an authority slot.
+	///
+	/// Must only be written via `set_delegation_choice` / `take_delegation_choice`, which keep
+	/// [`DelegatorsByOperator`] in sync. Checked in `try_state`.
 	#[pallet::storage]
 	pub type DelegationChoice<T: Config> =
 		StorageMap<_, Identity, T::AccountId, (T::AccountId, T::Amount), OptionQuery>;
+
+	/// Reverse index of [`DelegationChoice`]: operator -> delegator, so an operator's delegators
+	/// can be found without scanning every delegator on the network.
+	///
+	/// Must only be written via `set_delegation_choice` / `take_delegation_choice`.
+	#[pallet::storage]
+	pub type DelegatorsByOperator<T: Config> =
+		StorageDoubleMap<_, Identity, T::AccountId, Identity, T::AccountId, (), OptionQuery>;
 
 	/// Maps a validator to the operator that manages it.
 	#[pallet::storage]
@@ -511,8 +506,6 @@ pub mod pallet {
 		InvalidAccountPeerMappingSignature,
 		/// Invalid redemption period.
 		InvalidRedemptionPeriod,
-		/// Invalid minimum authority set size.
-		InvalidAuthoritySetMinSize,
 		/// Auction parameters are invalid.
 		InvalidAuctionParameters,
 		/// The dynamic set size ranges are inconsistent.
@@ -656,9 +649,12 @@ pub mod pallet {
 							let num_failed_candidates = offenders.intersection(&rotation_state.authority_candidates()).count();
 							// TODO: Punish a bit more here? Some of these nodes are already an authority and have failed to participate in handover.
 							// So given they're already not going to be in the set, excluding them from the set may not be enough punishment.
-							if num_failed_candidates > 0 {
+							// With no offenders at all, this may be a failed key verification, which
+							// `key_handover` can't resume from: only a new keygen can.
+							if num_failed_candidates > 0 || offenders.is_empty() {
 								log::warn!(
-									"{num_failed_candidates} authority candidate(s) failed to participate in key handover. Retrying from keygen.",
+									"Key handover failed, blaming {num_failed_candidates} authority candidate(s) out of {} offender(s). Retrying from keygen.",
+									offenders.len(),
 								);
 								if let Err(error) =
 									Self::try_restart_keygen(rotation_state, &offenders, "handover failure")
@@ -726,6 +722,25 @@ pub mod pallet {
 				Default::default()
 			}
 		}
+
+		#[cfg(feature = "try-runtime")]
+		fn try_state(
+			_n: BlockNumberFor<T>,
+		) -> Result<(), frame_support::sp_runtime::TryRuntimeError> {
+			for (delegator, (operator, _)) in DelegationChoice::<T>::iter() {
+				frame_support::ensure!(
+					DelegatorsByOperator::<T>::contains_key(&operator, &delegator),
+					"DelegationChoice entry missing from DelegatorsByOperator"
+				);
+			}
+			for (operator, delegator, ()) in DelegatorsByOperator::<T>::iter() {
+				frame_support::ensure!(
+					DelegationChoice::<T>::get(&delegator).is_some_and(|(op, _)| op == operator),
+					"DelegatorsByOperator entry has no matching DelegationChoice"
+				);
+			}
+			Ok(())
+		}
 	}
 
 	#[pallet::call]
@@ -749,14 +764,6 @@ pub mod pallet {
 					<MinimumValidatorStake<T>>::set(
 						FLIPPERINOS_PER_FLIP.saturating_mul(min_stake.into()).into(),
 					);
-				},
-				PalletConfigUpdate::AuthoritySetMinSize { min_size } => {
-					ensure!(
-						min_size <= <Self as EpochInfo>::current_authority_count(),
-						Error::<T>::InvalidAuthoritySetMinSize
-					);
-
-					AuthoritySetMinSize::<T>::put(min_size);
 				},
 				PalletConfigUpdate::EpochDuration { blocks } => {
 					ensure!(blocks > 0, Error::<T>::InvalidEpochDuration);
@@ -937,32 +944,8 @@ pub mod pallet {
 		#[pallet::call_index(7)]
 		#[pallet::weight(T::ValidatorWeightInfo::deregister_as_validator())]
 		pub fn deregister_as_validator(origin: OriginFor<T>) -> DispatchResult {
-			let account_id = T::AccountRoleRegistry::ensure_validator(origin.clone())?;
-
-			let validator_id = ValidatorIdOf::<T>::from_ref(&account_id);
-
-			// Revoke any active GRANDPA delegation before purging keys.
-			if let Some(grandpa_key) = Self::grandpa_key_for(validator_id) {
-				let _ = T::GrandpaDelegation::remove_vote_delegation(grandpa_key);
-			}
-
-			// This can only error if the validator didn't register any keys, in which case we want
-			// to continue with the deregistration anyway.
-			let _ = pallet_session::Pallet::<T>::purge_keys(origin);
-
-			if let Some((peer_id, _, _)) = AccountPeerMapping::<T>::take(&account_id) {
-				MappedPeers::<T>::remove(peer_id);
-				T::CfePeerRegistration::peer_deregistered(validator_id.clone(), peer_id);
-			}
-
-			Self::do_remove_from_operator(account_id.clone());
-
-			ClaimedValidators::<T>::remove(&account_id);
-			ValidatorMaxBid::<T>::remove(&account_id);
-
-			T::AccountRoleRegistry::deregister_as_validator(&account_id)?;
-
-			Ok(())
+			let account_id = T::AccountRoleRegistry::ensure_validator(origin)?;
+			T::AccountRoleRegistry::deregister_as_validator(&account_id)
 		}
 
 		/// Signals a non-bidding node's intent to start bidding, and participate in the
@@ -1136,13 +1119,10 @@ pub mod pallet {
 						Exceptions::<T>::try_mutate(&operator, |allowed| {
 							allowed.clear();
 							// Any existing delegators need be added to the allowed list.
-							for (delegator, (assigned_operator, _)) in DelegationChoice::<T>::iter()
-							{
-								if assigned_operator == operator {
-									allowed
-										.try_insert(delegator)
-										.map_err(|_| Error::<T>::TooManyExceptions)?;
-								}
+							for delegator in DelegatorsByOperator::<T>::iter_key_prefix(&operator) {
+								allowed
+									.try_insert(delegator)
+									.map_err(|_| Error::<T>::TooManyExceptions)?;
 							}
 							Ok::<_, Error<T>>(())
 						})?;
@@ -1180,19 +1160,15 @@ pub mod pallet {
 
 			// If the delegator is currently delegating to this operator, we need to
 			// undelegate them first.
-			let _ = DelegationChoice::<T>::try_mutate_exists(&delegator, |maybe_operator_choice| {
-				if let Some((assigned_operator, max_bid)) = maybe_operator_choice.take() {
-					if assigned_operator == operator {
-						Self::deposit_event(Event::Undelegated {
-							delegator: delegator.clone(),
-							operator: operator.clone(),
-							max_bid,
-						});
-						return Ok(());
-					}
+			if DelegatorsByOperator::<T>::contains_key(&operator, &delegator) {
+				if let Some((_, max_bid)) = Self::take_delegation_choice(&delegator) {
+					Self::deposit_event(Event::Undelegated {
+						delegator: delegator.clone(),
+						operator: operator.clone(),
+						max_bid,
+					});
 				}
-				Err(())
-			});
+			}
 
 			match OperatorSettingsLookup::<T>::get(&operator)
 				.unwrap_or_default()
@@ -1293,44 +1269,7 @@ pub mod pallet {
 		#[pallet::weight(T::ValidatorWeightInfo::deregister_as_operator())]
 		pub fn deregister_as_operator(origin: OriginFor<T>) -> DispatchResult {
 			let operator = T::AccountRoleRegistry::ensure_operator(origin)?;
-			ensure!(
-				CurrentRotationPhase::<T>::get() == RotationPhase::Idle,
-				Error::<T>::RotationInProgress
-			);
-
-			for (validator, ()) in Self::get_all_associations_by_operator(
-				&operator,
-				AssociationToOperator::Validator,
-				|_, _| (),
-			) {
-				OperatorChoice::<T>::remove(&validator);
-				Self::deposit_event(Event::ValidatorRemovedFromOperator {
-					validator,
-					operator: operator.clone(),
-				});
-			}
-
-			for (delegator, ()) in Self::get_all_associations_by_operator(
-				&operator,
-				AssociationToOperator::Delegator,
-				|_, _| (),
-			) {
-				if let Some((_, max_bid)) = DelegationChoice::<T>::take(&delegator) {
-					Self::deposit_event(Event::Undelegated {
-						delegator,
-						operator: operator.clone(),
-						max_bid,
-					});
-				}
-			}
-
-			ManagedValidators::<T>::remove(&operator);
-			Exceptions::<T>::remove(&operator);
-			OperatorSettingsLookup::<T>::remove(&operator);
-
-			T::AccountRoleRegistry::deregister_as_operator(&operator)?;
-
-			Ok(())
+			T::AccountRoleRegistry::deregister_as_operator(&operator)
 		}
 
 		#[pallet::call_index(18)]
@@ -1422,7 +1361,7 @@ pub mod pallet {
 				Error::<T>::DelegationAmountBelowMinimum
 			);
 
-			DelegationChoice::<T>::insert(&delegator, (operator, new_max_bid));
+			Self::set_delegation_choice(&delegator, operator, new_max_bid);
 
 			Ok(())
 		}
@@ -1467,7 +1406,7 @@ pub mod pallet {
 			}
 
 			if new_max_bid.is_zero() {
-				DelegationChoice::<T>::remove(&delegator);
+				Self::take_delegation_choice(&delegator);
 				Self::deposit_event(Event::Undelegated {
 					delegator: delegator.clone(),
 					operator: current_operator,
@@ -1567,7 +1506,6 @@ pub mod pallet {
 		pub epoch_duration: BlockNumberFor<T>,
 		pub bond: T::Amount,
 		pub redemption_period_as_percentage: Percent,
-		pub authority_set_min_size: AuthorityCount,
 		pub auction_parameters: SetSizeParameters,
 		pub max_authority_set_contraction_percentage: Percent,
 	}
@@ -1579,7 +1517,6 @@ pub mod pallet {
 				epoch_duration: Zero::zero(),
 				bond: Default::default(),
 				redemption_period_as_percentage: Zero::zero(),
-				authority_set_min_size: Zero::zero(),
 				auction_parameters: SetSizeParameters {
 					min_size: 3,
 					max_size: 15,
@@ -1598,7 +1535,6 @@ pub mod pallet {
 			EpochDuration::<T>::set(self.epoch_duration);
 			CurrentRotationPhase::<T>::set(RotationPhase::Idle);
 			RedemptionPeriodAsPercentage::<T>::set(self.redemption_period_as_percentage);
-			AuthoritySetMinSize::<T>::set(self.authority_set_min_size);
 			MaxAuthoritySetContractionPercentage::<T>::set(
 				self.max_authority_set_contraction_percentage,
 			);
@@ -1724,7 +1660,7 @@ impl<T: Config> Pallet<T> {
 
 	/// Removes a validator from an operator's managed pool, cleaning up both storage items and
 	/// emitting the `ValidatorRemovedFromOperator` event. This is the single source of truth for
-	/// this operation, called from both `remove_validator` and `deregister_as_validator`.
+	/// this operation, called from both `remove_validator` and validator deregistration.
 	fn do_remove_from_operator(validator: T::AccountId) {
 		if let Some(operator) = OperatorChoice::<T>::take(&validator) {
 			ManagedValidators::<T>::mutate(&operator, |validators| {
@@ -2251,16 +2187,51 @@ impl<T: Config> Pallet<T> {
 		match association {
 			AssociationToOperator::Validator =>
 				ManagedValidators::<T>::get(operator).into_iter().map(apply_f).collect(),
-			AssociationToOperator::Delegator => DelegationChoice::<T>::iter()
-				.filter_map(|(account_id, (managing_operator, max_bid))| {
-					if managing_operator == *operator {
-						Some((account_id.clone(), f(&account_id, Some(max_bid))))
-					} else {
-						None
-					}
-				})
-				.collect(),
+			AssociationToOperator::Delegator =>
+				DelegatorsByOperator::<T>::iter_key_prefix(operator)
+					.filter_map(|account_id| {
+						let Some((_, max_bid)) = DelegationChoice::<T>::get(&account_id) else {
+							cf_runtime_utilities::log_or_panic!(
+								"DelegatorsByOperator entry without DelegationChoice: operator={:?}, delegator={:?}",
+								operator,
+								account_id
+							);
+							return None;
+						};
+						let r = f(&account_id, Some(max_bid));
+						Some((account_id, r))
+					})
+					.collect(),
 		}
+	}
+
+	pub(crate) fn set_delegation_choice(
+		delegator: &T::AccountId,
+		operator: T::AccountId,
+		max_bid: T::Amount,
+	) {
+		match DelegationChoice::<T>::get(delegator) {
+			// Only the max bid is changing, so the index entry is already correct.
+			Some((previous_operator, _)) if previous_operator == operator => {},
+			Some((previous_operator, _)) => {
+				DelegatorsByOperator::<T>::remove(&previous_operator, delegator);
+				DelegatorsByOperator::<T>::insert(&operator, delegator, ());
+			},
+			None => {
+				DelegatorsByOperator::<T>::insert(&operator, delegator, ());
+			},
+		}
+		DelegationChoice::<T>::insert(delegator, (operator, max_bid));
+	}
+
+	pub(crate) fn take_delegation_choice(
+		delegator: &T::AccountId,
+	) -> Option<(T::AccountId, T::Amount)> {
+		let choice = DelegationChoice::<T>::take(delegator);
+		if let Some((operator, _)) = &choice {
+			DelegatorsByOperator::<T>::remove(operator, delegator);
+		}
+		choice
 	}
 
 	/// Only an LP can delegate
@@ -2599,11 +2570,26 @@ impl<T: Config> RedemptionCheck for Pallet<T> {
 			Err(Error::<T>::StillBidding.into())
 		}
 	}
+
+	fn required_stake(validator_id: &Self::ValidatorId) -> Self::Amount {
+		if T::AccountRoleRegistry::has_account_role(validator_id.into_ref(), AccountRole::Validator)
+		{
+			MinimumValidatorStake::<T>::get()
+		} else {
+			Zero::zero()
+		}
+	}
 }
 
-pub struct ValidatorDeregistrationCheck<T>(PhantomData<T>);
+/// This pallet's deregistration hooks, in run order.
+pub type PalletDeregistrationHooks<T> =
+	(ValidatorDeregistrationHooks<T>, DelegatorDeregistrationHooks<T>);
 
-impl<T: Config> DeregistrationHooks for ValidatorDeregistrationCheck<T> {
+/// Deregistration checks and cleanup for the Validator and Operator roles, so that these roles can
+/// be deregistered through [AccountRoleRegistry] without going through this pallet's extrinsics.
+pub struct ValidatorDeregistrationHooks<T>(PhantomData<T>);
+
+impl<T: Config> DeregistrationHooks for ValidatorDeregistrationHooks<T> {
 	type AccountId = T::AccountId;
 	type Error = Error<T>;
 
@@ -2615,6 +2601,11 @@ impl<T: Config> DeregistrationHooks for ValidatorDeregistrationCheck<T> {
 
 			ensure!(!EpochHistory::<T>::is_keyholder(validator_id), Error::<T>::StillKeyHolder);
 		} else if T::AccountRoleRegistry::has_account_role(account_id, AccountRole::Operator) {
+			// Delegations can't be removed mid-rotation.
+			ensure!(
+				CurrentRotationPhase::<T>::get() == RotationPhase::Idle,
+				Error::<T>::RotationInProgress
+			);
 			ensure!(
 				((Pallet::<T>::last_expired_epoch() + 1)..=Pallet::<T>::current_epoch()).all(
 					|epoch_index| !DelegationSnapshots::<T>::contains_key(epoch_index, account_id)
@@ -2625,11 +2616,80 @@ impl<T: Config> DeregistrationHooks for ValidatorDeregistrationCheck<T> {
 
 		Ok(())
 	}
+
+	fn on_deregistered(account_id: &Self::AccountId, account_role: AccountRole) {
+		match account_role {
+			AccountRole::Validator => Self::on_validator_deregistered(account_id),
+			AccountRole::Operator => Self::on_operator_deregistered(account_id),
+			_ => {},
+		}
+	}
 }
 
-pub struct DelegatorDeregistrationCheck<T>(PhantomData<T>);
+impl<T: Config> ValidatorDeregistrationHooks<T> {
+	fn on_validator_deregistered(account_id: &T::AccountId) {
+		let validator_id = ValidatorIdOf::<T>::from_ref(account_id);
 
-impl<T: Config> DeregistrationHooks for DelegatorDeregistrationCheck<T> {
+		// Revoke any active GRANDPA delegation before purging keys.
+		if let Some(grandpa_key) = Pallet::<T>::grandpa_key_for(validator_id) {
+			let _ = T::GrandpaDelegation::remove_vote_delegation(grandpa_key);
+		}
+
+		// This can only error if the validator didn't register any keys, in which case we want
+		// to continue with the deregistration anyway.
+		let _ = pallet_session::Pallet::<T>::purge_keys(
+			frame_system::RawOrigin::Signed(account_id.clone()).into(),
+		);
+
+		if let Some((peer_id, _, _)) = AccountPeerMapping::<T>::take(account_id) {
+			MappedPeers::<T>::remove(peer_id);
+			T::CfePeerRegistration::peer_deregistered(validator_id.clone(), peer_id);
+		}
+
+		Pallet::<T>::do_remove_from_operator(account_id.clone());
+
+		ClaimedValidators::<T>::remove(account_id);
+		ValidatorMaxBid::<T>::remove(account_id);
+	}
+
+	fn on_operator_deregistered(operator: &T::AccountId) {
+		for (validator, ()) in Pallet::<T>::get_all_associations_by_operator(
+			operator,
+			AssociationToOperator::Validator,
+			|_, _| (),
+		) {
+			OperatorChoice::<T>::remove(&validator);
+			Pallet::<T>::deposit_event(Event::ValidatorRemovedFromOperator {
+				validator,
+				operator: operator.clone(),
+			});
+		}
+
+		for (delegator, ()) in Pallet::<T>::get_all_associations_by_operator(
+			operator,
+			AssociationToOperator::Delegator,
+			|_, _| (),
+		) {
+			if let Some((_, max_bid)) = Pallet::<T>::take_delegation_choice(&delegator) {
+				Pallet::<T>::deposit_event(Event::Undelegated {
+					delegator,
+					operator: operator.clone(),
+					max_bid,
+				});
+			}
+		}
+
+		// Defensive: the loop above should already have emptied this prefix.
+		let _ = DelegatorsByOperator::<T>::clear_prefix(operator, u32::MAX, None);
+		ManagedValidators::<T>::remove(operator);
+		Exceptions::<T>::remove(operator);
+		OperatorSettingsLookup::<T>::remove(operator);
+	}
+}
+
+pub struct DelegatorDeregistrationHooks<T>(PhantomData<T>);
+
+impl<T: Config> DeregistrationHooks for DelegatorDeregistrationHooks<T> {
 	type AccountId = T::AccountId;
 	type Error = Error<T>;
 
@@ -2644,7 +2704,7 @@ pub struct DelegatedAccountCleanup<T>(PhantomData<T>);
 
 impl<T: Config> OnKilledAccount<T::AccountId> for DelegatedAccountCleanup<T> {
 	fn on_killed_account(account_id: &T::AccountId) {
-		if let Some((operator, max_bid)) = DelegationChoice::<T>::take(account_id) {
+		if let Some((operator, max_bid)) = Pallet::<T>::take_delegation_choice(account_id) {
 			Pallet::<T>::deposit_event(Event::Undelegated {
 				delegator: account_id.clone(),
 				operator,

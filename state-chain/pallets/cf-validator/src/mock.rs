@@ -62,7 +62,12 @@ impl frame_system::Config for Test {
 	type Block = Block;
 }
 
-impl_mock_chainflip!(Test);
+impl_mock_chainflip!(
+	Test,
+	AccountRoleRegistry = cf_traits::mocks::account_role_registry::MockAccountRoleRegistryWithHooks<
+		crate::PalletDeregistrationHooks<Test>,
+	>
+);
 
 impl_opaque_keys! {
 	pub struct MockSessionKeys {
@@ -74,6 +79,11 @@ impl From<UintAuthorityId> for MockSessionKeys {
 	fn from(dummy: UintAuthorityId) -> Self {
 		Self { dummy }
 	}
+}
+
+/// Proof that `owner` holds the private keys of `keys`, as `pallet_session::set_keys` requires.
+pub fn create_set_keys_proof(owner: ValidatorId, keys: &MockSessionKeys) -> Vec<u8> {
+	keys.clone().create_ownership_proof(&owner.encode()).unwrap().encode()
 }
 
 impl pallet_cf_flip::Config for Test {
@@ -283,7 +293,6 @@ cf_test_utilities::impl_test_helpers! {
 			epoch_duration: EPOCH_DURATION,
 			bond: GENESIS_BOND,
 			redemption_period_as_percentage: REDEMPTION_PERCENTAGE_AT_GENESIS,
-			authority_set_min_size: MIN_AUTHORITY_SIZE,
 			auction_parameters: SetSizeParameters {
 				min_size: MIN_AUTHORITY_SIZE,
 				max_size: MAX_AUTHORITY_SIZE,

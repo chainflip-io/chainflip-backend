@@ -17,7 +17,6 @@ import type {
   AccountId32Like,
   FixedBytes,
   Percent,
-  FixedU128,
   Result,
 } from 'dedot/codecs';
 import type {
@@ -51,10 +50,12 @@ import type {
   SpConsensusGrandpaEquivocationProof,
   StateChainRuntimeChainflipKeyOwnerProofCurrentSessionProof,
   PalletCfGovernanceExecutionMode,
+  PalletCfGovernanceCouncil,
   PalletCfTokenholderGovernanceProposal,
   StateChainRuntimeChainflipOffencesOffence,
   PalletCfReputationPenalty,
   CfChainsChainState,
+  PalletCfChainTrackingPalletConfigUpdate,
   CfChainsChainStatePolkadot,
   CfChainsChainStateBitcoin,
   CfChainsEvmAggKey,
@@ -1188,6 +1189,26 @@ export interface ChainTx<
     >;
 
     /**
+     * Enables or disables [`Call::spawn_sub_account`] and [`Call::as_sub_account`].
+     *
+     * The dispatch origin of this function must be governance.
+     *
+     * @param {boolean} enabled
+     **/
+    setSubAccountsEnabled: GenericTxCall<
+      (enabled: boolean) => ChainSubmittableExtrinsic<
+        {
+          pallet: 'AccountRoles';
+          palletCall: {
+            name: 'SetSubAccountsEnabled';
+            params: { enabled: boolean };
+          };
+        },
+        ChainKnownTypes
+      >
+    >;
+
+    /**
      * Generic pallet tx call
      **/
     [callName: string]: GenericTxCall<TxCall<ChainKnownTypes>>;
@@ -1813,14 +1834,16 @@ export interface ChainTx<
   session: {
     /**
      * Sets the session key(s) of the function caller to `keys`.
+     *
      * Allows an account to set its session key prior to becoming a validator.
      * This doesn't take effect until the next session.
      *
-     * The dispatch origin of this function must be signed.
-     *
-     * ## Complexity
-     * - `O(1)`. Actual cost depends on the number of length of `T::Keys::key_ids()` which is
-     * fixed.
+     * - `origin`: The dispatch origin of this function must be signed.
+     * - `keys`: The new session keys to set. These are the public keys of all sessions keys
+     * setup in the runtime.
+     * - `proof`: The proof that `origin` has access to the private keys of `keys`. See
+     * [`impl_opaque_keys`](sp_runtime::impl_opaque_keys) for more information about the
+     * proof format.
      *
      * @param {StateChainRuntimeOpaqueSessionKeys} keys
      * @param {BytesLike} proof
@@ -1850,10 +1873,6 @@ export interface ChainTx<
      * convertible to a validator ID using the chain's typical addressing system (this usually
      * means being a controller account) or directly convertible into a validator ID (which
      * usually means being a stash account).
-     *
-     * ## Complexity
-     * - `O(1)` in number of key types. Actual cost depends on the number of length of
-     * `T::Keys::key_ids()` which is fixed.
      *
      **/
     purgeKeys: GenericTxCall<
@@ -2006,32 +2025,6 @@ export interface ChainTx<
     >;
 
     /**
-     * Sets a new set of governance members
-     * **Can only be called via the Governance Origin**
-     *
-     * Sets a new set of governance members. Note that this can be called with an empty vector
-     * to remove the possibility to govern the chain at all.
-     *
-     * @param {Array<AccountId32Like>} newMembers
-     * @param {number} newThreshold
-     **/
-    newMembershipSet: GenericTxCall<
-      (
-        newMembers: Array<AccountId32Like>,
-        newThreshold: number,
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'Governance';
-          palletCall: {
-            name: 'NewMembershipSet';
-            params: { newMembers: Array<AccountId32Like>; newThreshold: number };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
      * Performs a runtime upgrade of the Chainflip runtime
      * **Can only be called via the Governance Origin**
      *
@@ -2148,6 +2141,27 @@ export interface ChainTx<
           palletCall: {
             name: 'DispatchWhitelistedCall';
             params: { approvedId: number };
+          };
+        },
+        ChainKnownTypes
+      >
+    >;
+
+    /**
+     * Replaces the council.
+     * **Can only be called via the Governance Origin**
+     *
+     * Expires all active proposals, since they were approved under the old council.
+     *
+     * @param {PalletCfGovernanceCouncil} newCouncil
+     **/
+    setCouncil: GenericTxCall<
+      (newCouncil: PalletCfGovernanceCouncil) => ChainSubmittableExtrinsic<
+        {
+          pallet: 'Governance';
+          palletCall: {
+            name: 'SetCouncil';
+            params: { newCouncil: PalletCfGovernanceCouncil };
           };
         },
         ChainKnownTypes
@@ -2324,19 +2338,19 @@ export interface ChainTx<
     >;
 
     /**
-     * Update the fee multiplier with the provided value
+     * Apply a list of configuration updates to the pallet.
      *
      * Requires Governance.
      *
-     * @param {FixedU128} newFeeMultiplier
+     * @param {Array<PalletCfChainTrackingPalletConfigUpdate>} updates
      **/
-    updateFeeMultiplier: GenericTxCall<
-      (newFeeMultiplier: FixedU128) => ChainSubmittableExtrinsic<
+    updatePalletConfig: GenericTxCall<
+      (updates: Array<PalletCfChainTrackingPalletConfigUpdate>) => ChainSubmittableExtrinsic<
         {
           pallet: 'EthereumChainTracking';
           palletCall: {
-            name: 'UpdateFeeMultiplier';
-            params: { newFeeMultiplier: FixedU128 };
+            name: 'UpdatePalletConfig';
+            params: { updates: Array<PalletCfChainTrackingPalletConfigUpdate> };
           };
         },
         ChainKnownTypes
@@ -2371,19 +2385,19 @@ export interface ChainTx<
     >;
 
     /**
-     * Update the fee multiplier with the provided value
+     * Apply a list of configuration updates to the pallet.
      *
      * Requires Governance.
      *
-     * @param {FixedU128} newFeeMultiplier
+     * @param {Array<PalletCfChainTrackingPalletConfigUpdate>} updates
      **/
-    updateFeeMultiplier: GenericTxCall<
-      (newFeeMultiplier: FixedU128) => ChainSubmittableExtrinsic<
+    updatePalletConfig: GenericTxCall<
+      (updates: Array<PalletCfChainTrackingPalletConfigUpdate>) => ChainSubmittableExtrinsic<
         {
           pallet: 'PolkadotChainTracking';
           palletCall: {
-            name: 'UpdateFeeMultiplier';
-            params: { newFeeMultiplier: FixedU128 };
+            name: 'UpdatePalletConfig';
+            params: { updates: Array<PalletCfChainTrackingPalletConfigUpdate> };
           };
         },
         ChainKnownTypes
@@ -2418,19 +2432,19 @@ export interface ChainTx<
     >;
 
     /**
-     * Update the fee multiplier with the provided value
+     * Apply a list of configuration updates to the pallet.
      *
      * Requires Governance.
      *
-     * @param {FixedU128} newFeeMultiplier
+     * @param {Array<PalletCfChainTrackingPalletConfigUpdate>} updates
      **/
-    updateFeeMultiplier: GenericTxCall<
-      (newFeeMultiplier: FixedU128) => ChainSubmittableExtrinsic<
+    updatePalletConfig: GenericTxCall<
+      (updates: Array<PalletCfChainTrackingPalletConfigUpdate>) => ChainSubmittableExtrinsic<
         {
           pallet: 'BitcoinChainTracking';
           palletCall: {
-            name: 'UpdateFeeMultiplier';
-            params: { newFeeMultiplier: FixedU128 };
+            name: 'UpdatePalletConfig';
+            params: { updates: Array<PalletCfChainTrackingPalletConfigUpdate> };
           };
         },
         ChainKnownTypes
@@ -5300,19 +5314,19 @@ export interface ChainTx<
     >;
 
     /**
-     * Update the fee multiplier with the provided value
+     * Apply a list of configuration updates to the pallet.
      *
      * Requires Governance.
      *
-     * @param {FixedU128} newFeeMultiplier
+     * @param {Array<PalletCfChainTrackingPalletConfigUpdate>} updates
      **/
-    updateFeeMultiplier: GenericTxCall<
-      (newFeeMultiplier: FixedU128) => ChainSubmittableExtrinsic<
+    updatePalletConfig: GenericTxCall<
+      (updates: Array<PalletCfChainTrackingPalletConfigUpdate>) => ChainSubmittableExtrinsic<
         {
           pallet: 'ArbitrumChainTracking';
           palletCall: {
-            name: 'UpdateFeeMultiplier';
-            params: { newFeeMultiplier: FixedU128 };
+            name: 'UpdatePalletConfig';
+            params: { updates: Array<PalletCfChainTrackingPalletConfigUpdate> };
           };
         },
         ChainKnownTypes
@@ -6780,19 +6794,19 @@ export interface ChainTx<
     >;
 
     /**
-     * Update the fee multiplier with the provided value
+     * Apply a list of configuration updates to the pallet.
      *
      * Requires Governance.
      *
-     * @param {FixedU128} newFeeMultiplier
+     * @param {Array<PalletCfChainTrackingPalletConfigUpdate>} updates
      **/
-    updateFeeMultiplier: GenericTxCall<
-      (newFeeMultiplier: FixedU128) => ChainSubmittableExtrinsic<
+    updatePalletConfig: GenericTxCall<
+      (updates: Array<PalletCfChainTrackingPalletConfigUpdate>) => ChainSubmittableExtrinsic<
         {
           pallet: 'SolanaChainTracking';
           palletCall: {
-            name: 'UpdateFeeMultiplier';
-            params: { newFeeMultiplier: FixedU128 };
+            name: 'UpdatePalletConfig';
+            params: { updates: Array<PalletCfChainTrackingPalletConfigUpdate> };
           };
         },
         ChainKnownTypes
@@ -6895,19 +6909,19 @@ export interface ChainTx<
     >;
 
     /**
-     * Update the fee multiplier with the provided value
+     * Apply a list of configuration updates to the pallet.
      *
      * Requires Governance.
      *
-     * @param {FixedU128} newFeeMultiplier
+     * @param {Array<PalletCfChainTrackingPalletConfigUpdate>} updates
      **/
-    updateFeeMultiplier: GenericTxCall<
-      (newFeeMultiplier: FixedU128) => ChainSubmittableExtrinsic<
+    updatePalletConfig: GenericTxCall<
+      (updates: Array<PalletCfChainTrackingPalletConfigUpdate>) => ChainSubmittableExtrinsic<
         {
           pallet: 'AssethubChainTracking';
           palletCall: {
-            name: 'UpdateFeeMultiplier';
-            params: { newFeeMultiplier: FixedU128 };
+            name: 'UpdatePalletConfig';
+            params: { updates: Array<PalletCfChainTrackingPalletConfigUpdate> };
           };
         },
         ChainKnownTypes
@@ -8197,8 +8211,7 @@ export interface ChainTx<
     updateSettings: GenericTxCall<
       (
         unsynchronisedSettings:
-          | PalletCfElectionsElectoralSystemsOraclePriceStateMachineOraclePriceSettings
-          | undefined,
+          PalletCfElectionsElectoralSystemsOraclePriceStateMachineOraclePriceSettings | undefined,
         settings:
           | StateChainRuntimeChainflipWitnessingGenericElectionsChainlinkOraclePriceSettings
           | undefined,
@@ -9111,19 +9124,19 @@ export interface ChainTx<
     >;
 
     /**
-     * Update the fee multiplier with the provided value
+     * Apply a list of configuration updates to the pallet.
      *
      * Requires Governance.
      *
-     * @param {FixedU128} newFeeMultiplier
+     * @param {Array<PalletCfChainTrackingPalletConfigUpdate>} updates
      **/
-    updateFeeMultiplier: GenericTxCall<
-      (newFeeMultiplier: FixedU128) => ChainSubmittableExtrinsic<
+    updatePalletConfig: GenericTxCall<
+      (updates: Array<PalletCfChainTrackingPalletConfigUpdate>) => ChainSubmittableExtrinsic<
         {
           pallet: 'TronChainTracking';
           palletCall: {
-            name: 'UpdateFeeMultiplier';
-            params: { newFeeMultiplier: FixedU128 };
+            name: 'UpdatePalletConfig';
+            params: { updates: Array<PalletCfChainTrackingPalletConfigUpdate> };
           };
         },
         ChainKnownTypes
@@ -9939,19 +9952,19 @@ export interface ChainTx<
     >;
 
     /**
-     * Update the fee multiplier with the provided value
+     * Apply a list of configuration updates to the pallet.
      *
      * Requires Governance.
      *
-     * @param {FixedU128} newFeeMultiplier
+     * @param {Array<PalletCfChainTrackingPalletConfigUpdate>} updates
      **/
-    updateFeeMultiplier: GenericTxCall<
-      (newFeeMultiplier: FixedU128) => ChainSubmittableExtrinsic<
+    updatePalletConfig: GenericTxCall<
+      (updates: Array<PalletCfChainTrackingPalletConfigUpdate>) => ChainSubmittableExtrinsic<
         {
           pallet: 'BscChainTracking';
           palletCall: {
-            name: 'UpdateFeeMultiplier';
-            params: { newFeeMultiplier: FixedU128 };
+            name: 'UpdatePalletConfig';
+            params: { updates: Array<PalletCfChainTrackingPalletConfigUpdate> };
           };
         },
         ChainKnownTypes

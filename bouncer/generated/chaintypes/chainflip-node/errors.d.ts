@@ -276,6 +276,12 @@ export interface ChainErrors extends GenericChainErrors {
     SubAccountIdDerivationFailed: GenericPalletError;
 
     /**
+     * The withdrawal would leave the account below the stake its role requires (e.g. the
+     * minimum validator stake). Deregister the account first to withdraw the rest.
+     **/
+    BelowRequiredStake: GenericPalletError;
+
+    /**
      * Generic pallet error
      **/
     [error: string]: GenericPalletError;
@@ -308,6 +314,11 @@ export interface ChainErrors extends GenericChainErrors {
      * Failed to derive the sub-account id.
      **/
     SubAccountIdDerivationFailed: GenericPalletError;
+
+    /**
+     * Sub-accounts are currently disabled.
+     **/
+    SubAccountsDisabled: GenericPalletError;
 
     /**
      * Generic pallet error
@@ -376,11 +387,6 @@ export interface ChainErrors extends GenericChainErrors {
      * Invalid redemption period.
      **/
     InvalidRedemptionPeriod: GenericPalletError;
-
-    /**
-     * Invalid minimum authority set size.
-     **/
-    InvalidAuthoritySetMinSize: GenericPalletError;
 
     /**
      * Auction parameters are invalid.
@@ -718,7 +724,7 @@ export interface ChainErrors extends GenericChainErrors {
     NotEnoughAuthoritiesCfesAtTargetVersion: GenericPalletError;
 
     /**
-     * The provided council is invalid: either empty or threshold > members.len()
+     * The council can never reach quorum, or exceeds the size limits.
      **/
     InvalidCouncil: GenericPalletError;
 
@@ -1426,6 +1432,11 @@ export interface ChainErrors extends GenericChainErrors {
      * The account is already bonded, so the broker bond can't be applied.
      **/
     AccountBonded: GenericPalletError;
+
+    /**
+     * The FLIP to send to the gateway is too small relative to the egress fee.
+     **/
+    FlipToGatewayAmountBelowThreshold: GenericPalletError;
 
     /**
      * Generic pallet error

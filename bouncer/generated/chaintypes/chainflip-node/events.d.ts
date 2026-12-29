@@ -3,12 +3,11 @@
 import type { GenericChainEvents, GenericPalletEvent } from 'dedot/types';
 import type {
   DispatchError,
-  AccountId32,
   H256,
+  AccountId32,
   H160,
   Bytes,
   FixedBytes,
-  FixedU128,
   Result,
 } from 'dedot/codecs';
 import type {
@@ -41,12 +40,12 @@ import type {
   PalletCfValidatorDelegationChange,
   CfPrimitivesWitnessingTaskName,
   SpConsensusGrandpaAppPublic,
-  PalletCfGovernanceGovernanceCouncil,
   PalletCfTokenholderGovernanceProposal,
   CfPrimitivesChainsForeignChain,
   StateChainRuntimeChainflipOffencesOffence,
   PalletCfReputationPenalty,
   CfChainsChainState,
+  PalletCfChainTrackingPalletConfigUpdate,
   CfChainsChainStatePolkadot,
   CfChainsChainStateBitcoin,
   CfChainsEvmAggKey,
@@ -191,9 +190,9 @@ export interface ChainEvents extends GenericChainEvents {
     >;
 
     /**
-     * `:code` was updated.
+     * `:code` was updated to the code with the given hash.
      **/
-    CodeUpdated: GenericPalletEvent<'System', 'CodeUpdated', null>;
+    CodeUpdated: GenericPalletEvent<'System', 'CodeUpdated', { hash: H256 }>;
 
     /**
      * A new account was created.
@@ -654,6 +653,11 @@ export interface ChainEvents extends GenericChainEvents {
       'SubAccountCallExecuted',
       { accountId: AccountId32; subAccountId: AccountId32; subAccountIndex: number }
     >;
+    SubAccountsEnabledSet: GenericPalletEvent<
+      'AccountRoles',
+      'SubAccountsEnabledSet',
+      { enabled: boolean }
+    >;
 
     /**
      * Generic pallet event
@@ -1064,13 +1068,10 @@ export interface ChainEvents extends GenericChainEvents {
     >;
 
     /**
-     * New governance council set
+     * The council was replaced. Carries the flattened members rather than the
+     * council itself: the event schema generator can't express a recursive type (PRO-3155).
      **/
-    NewGovernanceCouncil: GenericPalletEvent<
-      'Governance',
-      'NewGovernanceCouncil',
-      { newCouncil: PalletCfGovernanceGovernanceCouncil }
-    >;
+    NewCouncil: GenericPalletEvent<'Governance', 'NewCouncil', { members: Array<AccountId32> }>;
 
     /**
      * Generic pallet event
@@ -1203,12 +1204,12 @@ export interface ChainEvents extends GenericChainEvents {
     >;
 
     /**
-     * The fee multiplier for this chain has been updated.
+     * A pallet config item has been updated.
      **/
-    FeeMultiplierUpdated: GenericPalletEvent<
+    PalletConfigUpdated: GenericPalletEvent<
       'EthereumChainTracking',
-      'FeeMultiplierUpdated',
-      { newFeeMultiplier: FixedU128 }
+      'PalletConfigUpdated',
+      { update: PalletCfChainTrackingPalletConfigUpdate }
     >;
 
     /**
@@ -1230,12 +1231,12 @@ export interface ChainEvents extends GenericChainEvents {
     >;
 
     /**
-     * The fee multiplier for this chain has been updated.
+     * A pallet config item has been updated.
      **/
-    FeeMultiplierUpdated: GenericPalletEvent<
+    PalletConfigUpdated: GenericPalletEvent<
       'PolkadotChainTracking',
-      'FeeMultiplierUpdated',
-      { newFeeMultiplier: FixedU128 }
+      'PalletConfigUpdated',
+      { update: PalletCfChainTrackingPalletConfigUpdate }
     >;
 
     /**
@@ -1257,12 +1258,12 @@ export interface ChainEvents extends GenericChainEvents {
     >;
 
     /**
-     * The fee multiplier for this chain has been updated.
+     * A pallet config item has been updated.
      **/
-    FeeMultiplierUpdated: GenericPalletEvent<
+    PalletConfigUpdated: GenericPalletEvent<
       'BitcoinChainTracking',
-      'FeeMultiplierUpdated',
-      { newFeeMultiplier: FixedU128 }
+      'PalletConfigUpdated',
+      { update: PalletCfChainTrackingPalletConfigUpdate }
     >;
 
     /**
@@ -3599,12 +3600,12 @@ export interface ChainEvents extends GenericChainEvents {
     >;
 
     /**
-     * The fee multiplier for this chain has been updated.
+     * A pallet config item has been updated.
      **/
-    FeeMultiplierUpdated: GenericPalletEvent<
+    PalletConfigUpdated: GenericPalletEvent<
       'ArbitrumChainTracking',
-      'FeeMultiplierUpdated',
-      { newFeeMultiplier: FixedU128 }
+      'PalletConfigUpdated',
+      { update: PalletCfChainTrackingPalletConfigUpdate }
     >;
 
     /**
@@ -4633,12 +4634,12 @@ export interface ChainEvents extends GenericChainEvents {
     >;
 
     /**
-     * The fee multiplier for this chain has been updated.
+     * A pallet config item has been updated.
      **/
-    FeeMultiplierUpdated: GenericPalletEvent<
+    PalletConfigUpdated: GenericPalletEvent<
       'SolanaChainTracking',
-      'FeeMultiplierUpdated',
-      { newFeeMultiplier: FixedU128 }
+      'PalletConfigUpdated',
+      { update: PalletCfChainTrackingPalletConfigUpdate }
     >;
 
     /**
@@ -4772,12 +4773,12 @@ export interface ChainEvents extends GenericChainEvents {
     >;
 
     /**
-     * The fee multiplier for this chain has been updated.
+     * A pallet config item has been updated.
      **/
-    FeeMultiplierUpdated: GenericPalletEvent<
+    PalletConfigUpdated: GenericPalletEvent<
       'AssethubChainTracking',
-      'FeeMultiplierUpdated',
-      { newFeeMultiplier: FixedU128 }
+      'PalletConfigUpdated',
+      { update: PalletCfChainTrackingPalletConfigUpdate }
     >;
 
     /**
@@ -5538,12 +5539,12 @@ export interface ChainEvents extends GenericChainEvents {
     >;
 
     /**
-     * The fee multiplier for this chain has been updated.
+     * A pallet config item has been updated.
      **/
-    FeeMultiplierUpdated: GenericPalletEvent<
+    PalletConfigUpdated: GenericPalletEvent<
       'TronChainTracking',
-      'FeeMultiplierUpdated',
-      { newFeeMultiplier: FixedU128 }
+      'PalletConfigUpdated',
+      { update: PalletCfChainTrackingPalletConfigUpdate }
     >;
 
     /**
@@ -5975,12 +5976,12 @@ export interface ChainEvents extends GenericChainEvents {
     >;
 
     /**
-     * The fee multiplier for this chain has been updated.
+     * A pallet config item has been updated.
      **/
-    FeeMultiplierUpdated: GenericPalletEvent<
+    PalletConfigUpdated: GenericPalletEvent<
       'BscChainTracking',
-      'FeeMultiplierUpdated',
-      { newFeeMultiplier: FixedU128 }
+      'PalletConfigUpdated',
+      { update: PalletCfChainTrackingPalletConfigUpdate }
     >;
 
     /**

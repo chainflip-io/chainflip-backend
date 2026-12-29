@@ -273,7 +273,7 @@ impl<T: Config> LimitOrderUpdate<T> {
 
 #[derive(
 	Clone,
-	RuntimeDebugNoBound,
+	DebugNoBound,
 	PartialEq,
 	Eq,
 	Encode,
@@ -2625,9 +2625,12 @@ impl<T: Config> Pallet<T> {
 	}
 }
 
-pub struct OpenOrdersDeregistrationCheck<T>(sp_std::marker::PhantomData<T>);
+/// This pallet's deregistration hooks, in run order.
+pub type PalletDeregistrationHooks<T> = OpenOrdersDeregistrationHooks<T>;
 
-impl<T: Config> DeregistrationHooks for OpenOrdersDeregistrationCheck<T> {
+pub struct OpenOrdersDeregistrationHooks<T>(sp_std::marker::PhantomData<T>);
+
+impl<T: Config> DeregistrationHooks for OpenOrdersDeregistrationHooks<T> {
 	type AccountId = T::AccountId;
 	type Error = Error<T>;
 

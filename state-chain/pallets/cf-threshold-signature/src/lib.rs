@@ -47,13 +47,10 @@ use codec::{Decode, DecodeWithMemTracking, Encode, MaxEncodedLen};
 use frame_support::{
 	dispatch::DispatchResult,
 	ensure,
-	sp_runtime::{
-		traits::{BlockNumberProvider, Saturating},
-		RuntimeDebug,
-	},
+	sp_runtime::traits::{BlockNumberProvider, Saturating},
 	traits::{DefensiveOption, EnsureOrigin, Get, StorageVersion, UnfilteredDispatchable},
 	weights::Weight,
-	RuntimeDebugNoBound,
+	DebugNoBound,
 };
 use response_status::ResponseStatus;
 use scale_info::TypeInfo;
@@ -117,7 +114,7 @@ pub enum PalletOffence {
 	FailedKeyHandover,
 }
 
-#[derive(Clone, RuntimeDebug, PartialEq, Eq, Encode, Decode, DecodeWithMemTracking, TypeInfo)]
+#[derive(Clone, Debug, PartialEq, Eq, Encode, Decode, DecodeWithMemTracking, TypeInfo)]
 pub enum RequestType<Key, Participants> {
 	/// Uses the provided key and selects new participants from the provided epoch.
 	/// This signing request will be retried until success.
@@ -138,9 +135,7 @@ pub enum RequestType<Key, Participants> {
 }
 
 /// The type of a threshold *Ceremony* i.e. after a request has been emitted, it is then a ceremony.
-#[derive(
-	Clone, Copy, RuntimeDebug, PartialEq, Eq, Encode, Decode, DecodeWithMemTracking, TypeInfo,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Encode, Decode, DecodeWithMemTracking, TypeInfo)]
 pub enum ThresholdCeremonyType<Participants> {
 	Standard,
 	KeygenVerification,
@@ -153,15 +148,7 @@ pub enum ThresholdCeremonyType<Participants> {
 }
 
 #[derive(
-	Clone,
-	Encode,
-	Decode,
-	DecodeWithMemTracking,
-	GenericTypeInfo,
-	PartialEq,
-	Eq,
-	Default,
-	RuntimeDebug,
+	Clone, Encode, Decode, DecodeWithMemTracking, GenericTypeInfo, PartialEq, Eq, Default, Debug,
 )]
 #[expand_name_with(<T::TargetChainCrypto as PalletInstanceAlias>::TYPE_INFO_SUFFIX)]
 pub struct SignerAndSignatureResult<T: Config<I>, I: 'static = ()> {
@@ -170,9 +157,7 @@ pub struct SignerAndSignatureResult<T: Config<I>, I: 'static = ()> {
 }
 
 /// The current status of a key rotation.
-#[derive(
-	PartialEq, Eq, Clone, Encode, Decode, GenericTypeInfo, EnumVariant, RuntimeDebugNoBound,
-)]
+#[derive(PartialEq, Eq, Clone, Encode, Decode, GenericTypeInfo, EnumVariant, DebugNoBound)]
 #[expand_name_with(<T::TargetChainCrypto as PalletInstanceAlias>::TYPE_INFO_SUFFIX)]
 pub enum KeyRotationStatus<T: Config<I>, I: 'static = ()> {
 	/// We are waiting for nodes to generate a new aggregate key.
@@ -244,6 +229,11 @@ const TIMEOUT_BUFFER_SECONDS: u32 =
 const NUM_SIGNING_STAGES: u32 = 4;
 /// Key handover has one more stage than keygen.
 const NUM_KEYGEN_STAGES: u32 = 10;
+
+/// How many times a key verification ceremony that fails with nobody to blame is retried before
+/// the verification fails. The bound lets a persistent failure reach the validator pallet, which
+/// can restart the rotation or abort it in safe mode; a pending verification can do neither.
+pub const MAX_BLAMELESS_KEY_VERIFICATION_RETRIES: AttemptCount = 3;
 
 /// How long each stage of a multisig ceremony may last. Engines add the stage timeout to a
 /// cumulative deadline on entering each stage, so unused time carries over to later stages.
@@ -347,6 +337,8 @@ macro_rules! handle_key_ceremony_report {
 }
 
 #[frame_support::pallet]
+// The `#[pallet::validate_unsigned]` deprecation warning expands to a unit `let` binding.
+#[expect(clippy::let_unit_value)]
 pub mod pallet {
 	use super::*;
 	use cf_chains::instances::PalletInstanceAlias;
@@ -363,7 +355,7 @@ pub mod pallet {
 	use frame_system::ensure_none;
 	/// Context for tracking the progress of a threshold signature ceremony.
 	#[derive(
-		Clone, RuntimeDebug, PartialEq, Eq, Encode, Decode, DecodeWithMemTracking, GenericTypeInfo,
+		Clone, Debug, PartialEq, Eq, Encode, Decode, DecodeWithMemTracking, GenericTypeInfo,
 	)]
 	#[expand_name_with(<T::TargetChainCrypto as PalletInstanceAlias>::TYPE_INFO_SUFFIX)]
 	pub struct CeremonyContext<T: Config<I>, I: 'static> {
@@ -388,7 +380,7 @@ pub mod pallet {
 	}
 
 	#[derive(
-		Clone, RuntimeDebug, PartialEq, Eq, Encode, Decode, DecodeWithMemTracking, GenericTypeInfo,
+		Clone, Debug, PartialEq, Eq, Encode, Decode, DecodeWithMemTracking, GenericTypeInfo,
 	)]
 	#[expand_name_with(<T::TargetChainCrypto as PalletInstanceAlias>::TYPE_INFO_SUFFIX)]
 	pub struct RequestContext<T: Config<I>, I: 'static> {
@@ -404,7 +396,7 @@ pub mod pallet {
 	}
 
 	#[derive(
-		Clone, RuntimeDebug, PartialEq, Eq, Encode, Decode, DecodeWithMemTracking, GenericTypeInfo,
+		Clone, Debug, PartialEq, Eq, Encode, Decode, DecodeWithMemTracking, GenericTypeInfo,
 	)]
 	#[expand_name_with(<T::TargetChainCrypto as PalletInstanceAlias>::TYPE_INFO_SUFFIX)]
 	pub struct RequestInstruction<T: Config<I>, I: 'static> {
@@ -970,6 +962,7 @@ pub mod pallet {
 						threshold_ceremony_type,
 						key,
 						epoch,
+						candidates: participants,
 						..
 					} = failed_ceremony_context;
 
@@ -1019,6 +1012,25 @@ pub mod pallet {
 								Event::<T, I>::MaxRetriesReachedForRequest { request_id }
 							}
 						},
+						// With nobody to blame the failure says nothing about the key (see
+						// `CeremonyContext::offenders`), and failing would discard it: retry the
+						// signing with the same participants instead.
+						ThresholdCeremonyType::KeygenVerification
+							if offenders.is_empty() &&
+								attempt_count < MAX_BLAMELESS_KEY_VERIFICATION_RETRIES =>
+						{
+							Self::new_ceremony_attempt(RequestInstruction::new(
+								request_id,
+								attempt_count.wrapping_add(1),
+								payload,
+								RequestType::KeygenVerification {
+									key,
+									epoch_index: epoch,
+									participants,
+								},
+							));
+							Event::<T, I>::RetryRequested { request_id, ceremony_id }
+						},
 						ThresholdCeremonyType::KeygenVerification => {
 							process_failed_ceremony::<T, I>(
 								request_id,
@@ -1058,7 +1070,7 @@ pub mod pallet {
 		Eq,
 		Copy,
 		Clone,
-		RuntimeDebug,
+		Debug,
 		Encode,
 		Decode,
 		DecodeWithMemTracking,

@@ -14,16 +14,12 @@ while getopts "b:n:h" opt; do
     \?) echo "Invalid option -$OPTARG" >&2 ; exit 0 ;;
   esac
 done
-if [[ -n "$NODE_COUNT" && "$NODE_COUNT" != "1" && "$NODE_COUNT" != "3" ]]; then
-  echo "❌ Invalid NODE_COUNT value: $NODE_COUNT"
-  exit 1
-fi
 
 source ./localnet/common.sh
 
 # Set default values if not provided
 export BINARY_ROOT_PATH=${BINARY_ROOT_PATH:-"./target/debug"}
-export NODE_COUNT=${NODE_COUNT:-"1-node"}
+export NODE_COUNT=${NODE_COUNT:-1}
 
 # Print the values of the variables being used
 echo "Using the following settings:"

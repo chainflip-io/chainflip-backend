@@ -63,12 +63,11 @@ use cf_primitives::{
 };
 use codec::{Decode, DecodeWithMemTracking, Encode, MaxEncodedLen};
 use frame_support::{
-	error::BadOrigin,
 	pallet_prelude::{DispatchResultWithPostInfo, Member},
 	sp_runtime::{
-		traits::{AtLeast32BitUnsigned, Bounded, MaybeSerializeDeserialize},
+		traits::{AtLeast32BitUnsigned, BadOrigin, Bounded, MaybeSerializeDeserialize},
 		BoundedVec, DispatchError, DispatchResult, FixedPointNumber, FixedPointOperand, FixedU128,
-		Percent, RuntimeDebug,
+		Percent,
 	},
 	traits::{ConstU32, EnsureOrigin, Get, IsType, UnfilteredDispatchable},
 	CloneNoBound, EqNoBound, Hashable, Parameter, PartialEqNoBound,
@@ -192,15 +191,7 @@ impl<T: Chainflip> Get<EpochIndex> for CurrentEpochIndex<T> {
 }
 
 #[derive(
-	PartialEq,
-	Eq,
-	Clone,
-	Encode,
-	Decode,
-	DecodeWithMemTracking,
-	TypeInfo,
-	MaxEncodedLen,
-	RuntimeDebug,
+	PartialEq, Eq, Clone, Encode, Decode, DecodeWithMemTracking, TypeInfo, MaxEncodedLen, Debug,
 )]
 pub struct Bid<Id, Amount> {
 	pub bidder_id: Id,
@@ -321,6 +312,11 @@ pub trait RedemptionCheck {
 	fn can_transfer(source: &Self::ValidatorId, dest: &Self::ValidatorId) -> bool {
 		Self::ensure_can_transfer(source, dest).is_ok()
 	}
+
+	/// The stake an account must keep while its current role requires one (e.g. the minimum
+	/// stake of a registered validator). Withdrawals and transfers may not take the account below
+	/// it; deregistering is the way out.
+	fn required_stake(validator_id: &Self::ValidatorId) -> Self::Amount;
 }
 
 pub trait Funding {
@@ -385,9 +381,7 @@ pub trait RewardsDistribution {
 ///
 /// A node is regarded online if we have received a heartbeat during the last heartbeat interval
 /// otherwise they are considered offline.
-#[derive(
-	Encode, Decode, DecodeWithMemTracking, TypeInfo, Clone, RuntimeDebug, PartialEq, Eq, Default,
-)]
+#[derive(Encode, Decode, DecodeWithMemTracking, TypeInfo, Clone, Debug, PartialEq, Eq, Default)]
 pub struct NetworkState<ValidatorId> {
 	/// Those nodes that are considered offline
 	pub offline: Vec<ValidatorId>,
@@ -930,36 +924,46 @@ pub trait DeregistrationHooks {
 	type AccountId;
 	type Error: Into<DispatchError>;
 
-	/// Checks for deregistration eligibility
+	/// Rejects the deregistration if the account still holds state that would be lost or
+	/// orphaned. Runs before the role is removed, regardless of which role is being deregistered.
 	fn check(account_id: &Self::AccountId) -> Result<(), Self::Error>;
 
-	/// Called on successful deregistration to possibly cleanup other state associated to the
-	/// deregistered account
+	/// Cleans up state associated with the account once the role has been removed. Must not fail:
+	/// `check` is the place to reject a deregistration.
 	fn on_deregistered(_account_id: &Self::AccountId, _account_role: AccountRole) {}
 }
 
-impl<
-		A: DeregistrationHooks,
-		B: DeregistrationHooks<AccountId = A::AccountId>,
-		C: DeregistrationHooks<AccountId = A::AccountId>,
-	> DeregistrationHooks for (A, B, C)
-{
-	type AccountId = A::AccountId;
-	type Error = DispatchError;
+/// Implements [DeregistrationHooks] for tuples, so that every hook is listed once and both `check`
+/// and `on_deregistered` are forwarded to it. Checks run in tuple order and stop at the first
+/// error.
+macro_rules! impl_deregistration_hooks_for_tuples {
+	() => {};
+	($first:ident $(, $rest:ident)*) => {
+		impl<
+			$first: DeregistrationHooks,
+			$($rest: DeregistrationHooks<AccountId = $first::AccountId>,)*
+		> DeregistrationHooks for ($first, $($rest,)*)
+		{
+			type AccountId = $first::AccountId;
+			type Error = DispatchError;
 
-	fn check(account_id: &Self::AccountId) -> Result<(), DispatchError> {
-		A::check(account_id)
-			.map_err(Into::into)
-			.and_then(|()| B::check(account_id).map_err(Into::into))
-			.and_then(|()| C::check(account_id).map_err(Into::into))
-	}
+			fn check(account_id: &Self::AccountId) -> Result<(), DispatchError> {
+				$first::check(account_id).map_err(Into::into)?;
+				$($rest::check(account_id).map_err(Into::into)?;)*
+				Ok(())
+			}
 
-	fn on_deregistered(account_id: &Self::AccountId, account_role: AccountRole) {
-		A::on_deregistered(account_id, account_role);
-		B::on_deregistered(account_id, account_role);
-		C::on_deregistered(account_id, account_role);
-	}
+			fn on_deregistered(account_id: &Self::AccountId, account_role: AccountRole) {
+				$first::on_deregistered(account_id, account_role);
+				$($rest::on_deregistered(account_id, account_role);)*
+			}
+		}
+
+		impl_deregistration_hooks_for_tuples!($($rest),*);
+	};
 }
+
+impl_deregistration_hooks_for_tuples!(A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P);
 
 #[derive(
 	PartialEqNoBound,
@@ -970,7 +974,7 @@ impl<
 	DecodeWithMemTracking,
 	TypeInfo,
 	MaxEncodedLen,
-	RuntimeDebug,
+	Debug,
 )]
 pub struct ScheduledEgressDetails<C: Chain> {
 	pub egress_id: EgressId,
@@ -1444,7 +1448,7 @@ pub trait BrokerRecoveryApi {
 /// Opaque reference to a failed deposit, e.g. its transaction id or hash.
 pub type FailedDepositReference = BoundedVec<u8, ConstU32<64>>;
 
-#[derive(Clone, RuntimeDebug, PartialEq, Eq, Encode, Decode, DecodeWithMemTracking, TypeInfo)]
+#[derive(Clone, Debug, PartialEq, Eq, Encode, Decode, DecodeWithMemTracking, TypeInfo)]
 pub enum FailedDepositRecoveryOutcome {
 	/// Egressed to the recovery account's refund address for the asset's chain.
 	Egressed {

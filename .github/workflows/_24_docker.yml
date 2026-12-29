@@ -14,6 +14,10 @@ on:
         required: false
         type: boolean
         default: false
+      ghcr_repository:
+        description: Repository namespace for GHCR images
+        type: string
+        default: ""
       save_tags:
         description: Save specific tags
         type: string
@@ -86,7 +90,7 @@ jobs:
           - generate-genesis-keys
           - chainflip-engine-databases
         docker-repo:
-          - ghcr.io/${{ github.repository }}
+          - ghcr.io/${{ inputs.ghcr_repository || github.repository }}
     runs-on: namespace-profile-default
     steps:
       - name: Checkout 🛒
@@ -124,6 +128,7 @@ jobs:
             type=ref,event=pr
 
       - name: Login to Github Container Registry 🔑
+        if: inputs.save_tags == ''
         uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
         with:
           registry: ghcr.io
@@ -138,6 +143,8 @@ jobs:
           load: ${{ inputs.save_tags != '' }}
           tags: ${{ steps.meta.outputs.tags }}
           file: ${{ needs.set-dockerfile-name.outputs.dockerfile_path }}/${{ matrix.target }}.Dockerfile
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ inputs.ghcr_repository || github.repository }}
           build-args: |
             BUILD_DATETIME=${{ needs.get-date-time.outputs.date }} ${{ needs.get-date-time.outputs.time }}
             VCS_REF=${{ github.sha }}
@@ -209,6 +216,7 @@ jobs:
             type=ref,event=pr
 
       - name: Login to DockerHub 🔑
+        if: inputs.publish_public_images
         uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
         with:
           username: ${{ secrets.CF_DOCKERHUB_USERNAME }}

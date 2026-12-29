@@ -33,7 +33,7 @@ use cf_traits::{
 use cf_utilities::{assert_matches, success_threshold_from_share_count};
 use frame_support::{
 	assert_noop, assert_ok,
-	error::BadOrigin,
+	sp_runtime::traits::BadOrigin,
 	traits::{HandleLifetime, OriginTrait},
 };
 use frame_system::RawOrigin;
@@ -122,6 +122,17 @@ fn remove_bids(bidders: Vec<ValidatorId>) {
 
 fn set_default_test_bids() {
 	add_bids([&WINNING_BIDS[..], &LOSING_BIDS[..], &[UNQUALIFIED_BID]].concat());
+}
+
+fn link_validators_to_operator(
+	operator: ValidatorId,
+	validators: impl IntoIterator<Item = ValidatorId>,
+) {
+	for validator in validators {
+		assert_ok!(ValidatorPallet::claim_validator(RuntimeOrigin::signed(operator), validator));
+		assert_ok!(ValidatorPallet::accept_operator(RuntimeOrigin::signed(validator), operator));
+		assert_eq!(OperatorChoice::<Test>::get(validator), Some(operator));
+	}
 }
 
 #[test]
@@ -802,6 +813,33 @@ mod bond_expiry {
 			assert_eq!(EpochHistory::<Test>::active_bond(&3), 99);
 		});
 	}
+
+	#[test]
+	fn every_managed_authority_is_bonded_at_least_the_epoch_bond() {
+		// The operator's pool exceeds bond * n, so a greedy split would leave one authority
+		// bonded at zero.
+		const BOND: u128 = 50;
+		const MANAGED: [u64; 3] = [100, 101, 102];
+		const INDEPENDENT: u64 = 103;
+
+		new_test_ext().execute_with(|| {
+			DelegationSnapshot::<u64, u128> {
+				operator: 1,
+				validators: MANAGED.iter().map(|v| (*v, 100)).collect(),
+				..Default::default()
+			}
+			.register_for_epoch::<Test>(ValidatorPallet::current_epoch() + 1);
+
+			ValidatorPallet::transition_to_next_epoch(
+				MANAGED.into_iter().chain([INDEPENDENT]).collect(),
+				BOND,
+			);
+
+			for authority in MANAGED.into_iter().chain([INDEPENDENT]) {
+				assert_eq!(EpochHistory::<Test>::active_bond(&authority), BOND);
+			}
+		});
+	}
 }
 
 #[test]
@@ -857,6 +895,26 @@ fn validator_registration_min_stake() {
 			Pallet::<Test>::register_as_validator(RuntimeOrigin::signed(ID)),
 			cf_traits::mocks::account_role_registry::ALREADY_REGISTERED_ERROR,
 		);
+	});
+}
+
+#[test]
+fn registered_validators_must_retain_minimum_stake() {
+	new_test_ext().then_execute_with_checks(|| {
+		const ID: u64 = 42;
+		assert_ok!(ValidatorPallet::update_pallet_config(
+			RawOrigin::Root.into(),
+			PalletConfigUpdate::MinimumValidatorStake { min_stake: 10_000 },
+		));
+		let min_stake = MinimumValidatorStake::<Test>::get();
+		assert_eq!(min_stake, 10_000 * FLIPPERINOS_PER_FLIP);
+		MockFlip::credit_funds(&ID, min_stake);
+
+		assert_eq!(ValidatorPallet::required_stake(&ID), 0);
+		assert_ok!(ValidatorPallet::register_as_validator(RuntimeOrigin::signed(ID)));
+		assert_eq!(ValidatorPallet::required_stake(&ID), min_stake);
+		assert_ok!(ValidatorPallet::deregister_as_validator(RuntimeOrigin::signed(ID)));
+		assert_eq!(ValidatorPallet::required_stake(&ID), 0);
 	});
 }
 
@@ -1087,6 +1145,16 @@ mod key_handover {
 			let offenders =
 				CANDIDATES.take(1).chain(AUTHORITIES.take(*MAX_ALLOWED_SHARING_OFFENDERS + 1));
 			failed_handover_with_offenders(offenders);
+			assert_rotation_phase_matches!(RotationPhase::KeygensInProgress(..));
+		});
+	}
+
+	#[test]
+	fn restart_from_keygen_if_nobody_is_blamed() {
+		new_test_ext().execute_with(|| {
+			// A key handover verification that fails blamelessly leaves its signer in a state
+			// that `key_handover` can't resume from.
+			failed_handover_with_offenders([]);
 			assert_rotation_phase_matches!(RotationPhase::KeygensInProgress(..));
 		});
 	}
@@ -1351,10 +1419,11 @@ fn validator_registration_and_deregistration() {
 		assert_ok!(ValidatorPallet::register_as_validator(RuntimeOrigin::signed(ALICE),));
 		assert_ok!(frame_system::Provider::<Test>::created(&ALICE)); // session keys requires a provider ref.
 		assert!(!pallet_session::NextKeys::<Test>::contains_key(ALICE));
+		let keys = MockSessionKeys::from(UintAuthorityId(ALICE));
 		assert_ok!(ValidatorPallet::set_keys(
 			RuntimeOrigin::signed(ALICE),
-			MockSessionKeys::from(UintAuthorityId(ALICE)),
-			Default::default(),
+			keys.clone(),
+			create_set_keys_proof(ALICE, &keys),
 		));
 
 		assert!(pallet_session::NextKeys::<Test>::contains_key(ALICE));
@@ -1362,7 +1431,7 @@ fn validator_registration_and_deregistration() {
 		// Deregistration is blocked while the validator is a bidder.
 		add_bids(vec![Bid { bidder_id: ALICE, amount: 100 }]);
 		assert!(matches!(
-			ValidatorDeregistrationCheck::<Test>::check(&ALICE),
+			ValidatorDeregistrationHooks::<Test>::check(&ALICE),
 			Err(Error::<Test>::StillBidding)
 		));
 
@@ -1380,6 +1449,47 @@ fn validator_registration_and_deregistration() {
 }
 
 #[test]
+fn deregistration_via_role_registry_runs_checks_and_cleanup() {
+	type Registry = <Test as Chainflip>::AccountRoleRegistry;
+	new_test_ext().execute_with(|| {
+		const OPERATOR: u64 = 1001;
+		const VALIDATOR: u64 = 2001;
+
+		assert_ok!(ValidatorPallet::register_as_operator(
+			OriginTrait::signed(OPERATOR),
+			OPERATOR_SETTINGS,
+			vanity()
+		));
+		assert_ok!(ValidatorPallet::register_as_validator(RuntimeOrigin::signed(VALIDATOR)));
+		assert_ok!(ValidatorPallet::claim_validator(OriginTrait::signed(OPERATOR), VALIDATOR));
+		assert_ok!(ValidatorPallet::accept_operator(OriginTrait::signed(VALIDATOR), OPERATOR));
+		ValidatorMaxBid::<Test>::insert(VALIDATOR, 100);
+
+		add_bids(vec![Bid { bidder_id: VALIDATOR, amount: 100 }]);
+		assert_noop!(
+			<Registry as AccountRoleRegistry<Test>>::deregister_as_validator(&VALIDATOR),
+			Error::<Test>::StillBidding
+		);
+		remove_bids(vec![VALIDATOR]);
+
+		assert_ok!(<Registry as AccountRoleRegistry<Test>>::deregister_as_validator(&VALIDATOR));
+		assert_eq!(OperatorChoice::<Test>::get(VALIDATOR), None);
+		assert!(!ManagedValidators::<Test>::get(OPERATOR).contains(&VALIDATOR));
+		assert_eq!(ValidatorMaxBid::<Test>::get(VALIDATOR), None);
+
+		CurrentRotationPhase::<Test>::set(RotationPhase::KeygensInProgress(Default::default()));
+		assert_noop!(
+			<Registry as AccountRoleRegistry<Test>>::deregister_as_operator(&OPERATOR),
+			Error::<Test>::RotationInProgress
+		);
+		CurrentRotationPhase::<Test>::set(RotationPhase::Idle);
+
+		assert_ok!(<Registry as AccountRoleRegistry<Test>>::deregister_as_operator(&OPERATOR));
+		assert_eq!(OperatorSettingsLookup::<Test>::get(OPERATOR), None);
+	});
+}
+
+#[test]
 fn validator_deregistration_after_expired_epoch() {
 	new_test_ext().execute_with(|| {
 		const RETIRING_VALIDATOR: u64 = GENESIS_AUTHORITIES[0];
@@ -1389,14 +1499,14 @@ fn validator_deregistration_after_expired_epoch() {
 		ValidatorPallet::transition_to_next_epoch(REMAINING_AUTHORITIES.to_vec(), BOND);
 
 		assert!(matches!(
-			ValidatorDeregistrationCheck::<Test>::check(&RETIRING_VALIDATOR),
+			ValidatorDeregistrationHooks::<Test>::check(&RETIRING_VALIDATOR),
 			Err(Error::<Test>::StillBidding)
 		));
 
 		assert_ok!(ValidatorPallet::stop_bidding(RuntimeOrigin::signed(RETIRING_VALIDATOR)));
 
 		assert!(matches!(
-			ValidatorDeregistrationCheck::<Test>::check(&RETIRING_VALIDATOR),
+			ValidatorDeregistrationHooks::<Test>::check(&RETIRING_VALIDATOR),
 			Err(Error::<Test>::StillKeyHolder)
 		));
 
@@ -1881,7 +1991,6 @@ fn can_update_all_config_items() {
 	new_test_ext().execute_with(|| {
 		const NEW_REDEMPTION_PERIOD_AS_PERCENTAGE: Percent = Percent::from_percent(10);
 		const NEW_MINIMUM_VALIDATOR_STAKE: u32 = 20_000;
-		const NEW_AUTHORITY_SET_MIN_SIZE: u32 = 0;
 		const NEW_EPOCH_DURATION: u32 = 1;
 		const NEW_AUCTION_PARAMETERS: SetSizeParameters =
 			SetSizeParameters { min_size: 3, max_size: 10, max_expansion: 10 };
@@ -1897,7 +2006,6 @@ fn can_update_all_config_items() {
 			MinimumValidatorStake::<Test>::get(),
 			FLIPPERINOS_PER_FLIP.saturating_mul(NEW_MINIMUM_VALIDATOR_STAKE.into())
 		);
-		assert_ne!(AuthoritySetMinSize::<Test>::get(), NEW_AUTHORITY_SET_MIN_SIZE);
 		assert_ne!(EpochDuration::<Test>::get(), NEW_EPOCH_DURATION as u64);
 		assert_ne!(AuctionParameters::<Test>::get(), NEW_AUCTION_PARAMETERS);
 		assert_ne!(MinimumReportedCfeVersion::<Test>::get(), NEW_MINIMUM_REPORTED_CFE_VERSION);
@@ -1912,7 +2020,6 @@ fn can_update_all_config_items() {
 				percentage: NEW_REDEMPTION_PERIOD_AS_PERCENTAGE,
 			},
 			PalletConfigUpdate::MinimumValidatorStake { min_stake: NEW_MINIMUM_VALIDATOR_STAKE },
-			PalletConfigUpdate::AuthoritySetMinSize { min_size: NEW_AUTHORITY_SET_MIN_SIZE },
 			PalletConfigUpdate::EpochDuration { blocks: NEW_EPOCH_DURATION },
 			PalletConfigUpdate::AuctionParameters { parameters: NEW_AUCTION_PARAMETERS },
 			PalletConfigUpdate::MinimumReportedCfeVersion {
@@ -1939,7 +2046,6 @@ fn can_update_all_config_items() {
 			MinimumValidatorStake::<Test>::get(),
 			FLIPPERINOS_PER_FLIP.saturating_mul(NEW_MINIMUM_VALIDATOR_STAKE.into())
 		);
-		assert_eq!(AuthoritySetMinSize::<Test>::get(), NEW_AUTHORITY_SET_MIN_SIZE);
 		assert_eq!(EpochDuration::<Test>::get(), NEW_EPOCH_DURATION as u64);
 		assert_eq!(AuctionParameters::<Test>::get(), NEW_AUCTION_PARAMETERS);
 		assert_eq!(MinimumReportedCfeVersion::<Test>::get(), NEW_MINIMUM_REPORTED_CFE_VERSION);
@@ -2352,7 +2458,7 @@ mod operator {
 
 			// Should fail - operator has unexpired delegation snapshots
 			assert!(matches!(
-				ValidatorDeregistrationCheck::<Test>::check(&ALICE),
+				ValidatorDeregistrationHooks::<Test>::check(&ALICE),
 				Err(Error::<Test>::OperatorStillActive)
 			));
 
@@ -2378,16 +2484,29 @@ mod operator {
 			));
 
 			// The delegation may be part of a pending snapshot, so it must stay in place until
-			// the rotation completes and the delegator is bonded.
-			CurrentRotationPhase::<Test>::set(RotationPhase::KeygensInProgress(Default::default()));
-			assert_noop!(
-				ValidatorPallet::block_delegator(OriginTrait::signed(ALICE), BOB),
-				Error::<Test>::RotationInProgress
-			);
-			assert_noop!(
-				ValidatorPallet::deregister_as_operator(OriginTrait::signed(ALICE)),
-				Error::<Test>::RotationInProgress
-			);
+			// the rotation completes and the delegator is bonded. Snapshots are registered for the
+			// incoming epoch, so the unexpired-snapshot check alone doesn't cover this.
+			for phase in [
+				RotationPhase::KeygensInProgress(Default::default()),
+				RotationPhase::KeyHandoversInProgress(Default::default()),
+				RotationPhase::ActivatingKeys(Default::default()),
+				RotationPhase::NewKeysActivated(Default::default()),
+				RotationPhase::SessionRotating(Default::default(), Default::default()),
+			] {
+				CurrentRotationPhase::<Test>::set(phase);
+				assert_noop!(
+					ValidatorPallet::undelegate(OriginTrait::signed(BOB), DelegationAmount::Max),
+					Error::<Test>::RotationInProgress
+				);
+				assert_noop!(
+					ValidatorPallet::block_delegator(OriginTrait::signed(ALICE), BOB),
+					Error::<Test>::RotationInProgress
+				);
+				assert_noop!(
+					ValidatorPallet::deregister_as_operator(OriginTrait::signed(ALICE)),
+					Error::<Test>::RotationInProgress
+				);
+			}
 
 			CurrentRotationPhase::<Test>::set(RotationPhase::Idle);
 			assert_ok!(ValidatorPallet::block_delegator(OriginTrait::signed(ALICE), BOB));
@@ -2458,7 +2577,7 @@ mod operator {
 				vanity()
 			));
 			for delegator in 0..=MAX_EXCEPTIONS_PER_OPERATOR as u64 {
-				DelegationChoice::<Test>::insert(10_000 + delegator, (ALICE, 100u128));
+				ValidatorPallet::set_delegation_choice(&(10_000 + delegator), ALICE, 100u128);
 			}
 
 			assert_noop!(
@@ -2537,6 +2656,73 @@ mod delegation {
 	}
 
 	#[test]
+	fn delegators_by_operator_index_tracks_delegation_choice() {
+		const BID: u128 = 1_000;
+		const OTHER_OPERATOR: u64 = 200;
+		const CHARLIE: u64 = 201;
+
+		let index = || DelegatorsByOperator::<Test>::iter_keys().collect::<BTreeSet<_>>();
+
+		new_test_ext().execute_with(|| {
+			for operator in [BOB, OTHER_OPERATOR] {
+				assert_ok!(ValidatorPallet::register_as_operator(
+					OriginTrait::signed(operator),
+					OPERATOR_SETTINGS,
+					vanity()
+				));
+			}
+			for delegator in [ALICE, CHARLIE] {
+				MockFlip::credit_funds(&delegator, BID);
+			}
+
+			assert_ok!(ValidatorPallet::delegate(
+				OriginTrait::signed(ALICE),
+				BOB,
+				DelegationAmount::Max
+			));
+			assert_ok!(ValidatorPallet::delegate(
+				OriginTrait::signed(CHARLIE),
+				BOB,
+				DelegationAmount::Max
+			));
+			assert_eq!(index(), BTreeSet::from([(BOB, ALICE), (BOB, CHARLIE)]));
+
+			// Switching operator moves the entry.
+			assert_ok!(ValidatorPallet::delegate(
+				OriginTrait::signed(CHARLIE),
+				OTHER_OPERATOR,
+				DelegationAmount::Max
+			));
+			assert_eq!(index(), BTreeSet::from([(BOB, ALICE), (OTHER_OPERATOR, CHARLIE)]));
+
+			// Switching to Deny only allow-lists the operator's own delegators.
+			assert_ok!(ValidatorPallet::update_operator_settings(
+				OriginTrait::signed(BOB),
+				OperatorSettings {
+					fee_bps: OPERATOR_SETTINGS.fee_bps,
+					delegation_acceptance: DelegationAcceptance::Deny,
+				}
+			));
+			assert_eq!(Exceptions::<Test>::get(BOB).into_inner(), BTreeSet::from([ALICE]));
+			assert_eq!(index(), BTreeSet::from([(BOB, ALICE), (OTHER_OPERATOR, CHARLIE)]));
+
+			// Blocking a delegator of a different operator leaves its entry alone.
+			assert_ok!(ValidatorPallet::block_delegator(OriginTrait::signed(BOB), CHARLIE));
+			assert_eq!(index(), BTreeSet::from([(BOB, ALICE), (OTHER_OPERATOR, CHARLIE)]));
+
+			assert_ok!(ValidatorPallet::block_delegator(OriginTrait::signed(BOB), ALICE));
+			assert_eq!(index(), BTreeSet::from([(OTHER_OPERATOR, CHARLIE)]));
+
+			assert_ok!(ValidatorPallet::undelegate(
+				OriginTrait::signed(CHARLIE),
+				DelegationAmount::Max
+			));
+			assert!(index().is_empty());
+			assert_eq!(DelegationChoice::<Test>::iter().count(), 0);
+		});
+	}
+
+	#[test]
 	fn delegating_account_cannot_register_as_validator_or_operator() {
 		const BID: u128 = 1_000;
 		new_test_ext().execute_with(|| {
@@ -2590,8 +2776,8 @@ mod delegation {
 				INDEPENDENT_VALIDATOR
 			)));
 
-			DelegationChoice::<Test>::insert(ALICE, (BOB, BID));
-			DelegationChoice::<Test>::insert(INDEPENDENT_VALIDATOR, (BOB, BID));
+			ValidatorPallet::set_delegation_choice(&ALICE, BOB, BID);
+			ValidatorPallet::set_delegation_choice(&INDEPENDENT_VALIDATOR, BOB, BID);
 
 			let (snapshots, independent_bidders) = ValidatorPallet::build_delegation_snapshots::<
 				<Test as crate::Config>::KeygenQualification,
@@ -2787,7 +2973,7 @@ mod delegation {
 			));
 			MockFlip::credit_funds(&ALICE, 1_000);
 
-			assert_ok!(DelegatorDeregistrationCheck::<Test>::check(&ALICE));
+			assert_ok!(DelegatorDeregistrationHooks::<Test>::check(&ALICE));
 
 			assert_ok!(ValidatorPallet::delegate(
 				OriginTrait::signed(ALICE),
@@ -2796,7 +2982,7 @@ mod delegation {
 			));
 
 			assert_matches!(
-				DelegatorDeregistrationCheck::<Test>::check(&ALICE),
+				DelegatorDeregistrationHooks::<Test>::check(&ALICE),
 				Err(Error::<Test>::StillDelegating)
 			);
 
@@ -2805,7 +2991,7 @@ mod delegation {
 				DelegationAmount::Max
 			));
 
-			assert_ok!(DelegatorDeregistrationCheck::<Test>::check(&ALICE));
+			assert_ok!(DelegatorDeregistrationHooks::<Test>::check(&ALICE));
 		});
 	}
 
@@ -2909,17 +3095,7 @@ mod delegation {
 					}
 				}
 
-				for bid in WINNING_BIDS {
-					assert_ok!(ValidatorPallet::claim_validator(
-						OriginTrait::signed(OPERATOR),
-						bid.bidder_id
-					));
-					assert_ok!(ValidatorPallet::accept_operator(
-						OriginTrait::signed(bid.bidder_id),
-						OPERATOR
-					));
-					assert!(OperatorChoice::<Test>::get(bid.bidder_id).is_some());
-				}
+				link_validators_to_operator(OPERATOR, WINNING_BIDS.map(|bid| bid.bidder_id));
 
 				set_default_test_bids();
 
@@ -3517,17 +3693,7 @@ pub mod auction_optimization {
 			OPERATOR_SETTINGS,
 			vanity()
 		));
-		for Bid { bidder_id, .. } in validators {
-			assert_ok!(ValidatorPallet::claim_validator(
-				RuntimeOrigin::signed(operator),
-				bidder_id
-			));
-			assert_ok!(ValidatorPallet::accept_operator(
-				RuntimeOrigin::signed(bidder_id),
-				operator
-			));
-			assert!(OperatorChoice::<Test>::get(bidder_id).is_some());
-		}
+		link_validators_to_operator(operator, validators.into_iter().map(|bid| bid.bidder_id));
 	}
 
 	#[test]
@@ -4330,16 +4496,7 @@ mod keygen_failure_with_delegation {
 					.collect(),
 			);
 
-			for validator in validators {
-				assert_ok!(ValidatorPallet::claim_validator(
-					OriginTrait::signed(operator),
-					validator
-				));
-				assert_ok!(ValidatorPallet::accept_operator(
-					OriginTrait::signed(validator),
-					operator
-				));
-			}
+			link_validators_to_operator(operator, validators);
 		}
 	}
 
@@ -4850,11 +5007,12 @@ mod grandpa_delegation {
 		new_test_ext().then_execute_with_checks(|| {
 			// Use a WINNING_BID account — small id so arithmetic is safe.
 			let authority = WINNING_BIDS[0].bidder_id;
-			let new_keys = UintAuthorityId(authority + 100).into();
+			let new_keys: MockSessionKeys = UintAuthorityId(authority + 100).into();
+			let proof = create_set_keys_proof(authority, &new_keys);
 			assert_ok!(ValidatorPallet::set_keys(
 				RuntimeOrigin::signed(authority),
 				new_keys,
-				vec![],
+				proof
 			));
 		});
 	}

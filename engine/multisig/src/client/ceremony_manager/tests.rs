@@ -20,7 +20,8 @@ use crate::{
 	client::{
 		self,
 		ceremony_manager::{
-			CeremonyHandle, CeremonyManager, CeremonyRequestState, SigningCeremony,
+			CeremonyHandle, CeremonyManager, CeremonyRequestState, CeremonyTrait, KeygenCeremony,
+			SigningCeremony,
 		},
 		ceremony_runner::CeremonyRunner,
 		common::{BroadcastFailureReason, SigningFailureReason, SigningStageName},
@@ -45,6 +46,10 @@ use futures::{Future, FutureExt};
 use rand::SeedableRng;
 use sp_runtime::AccountId32;
 use tokio::sync::{mpsc, oneshot};
+
+/// Upper bound on how long the ceremony manager may take to react. Generous so that a loaded CI
+/// runner doesn't fail the test; a passing test returns as soon as the event happens.
+const PROCESSING_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Run on_request_to_sign on a ceremony manager, using a dummy key and default ceremony id and
 /// data.
@@ -400,12 +405,10 @@ async fn should_cleanup_unauthorised_ceremony_if_not_participating() {
 			let _res = ceremony_request_sender
 				.send(CeremonyRequest { details: None, ceremony_id: CEREMONY_ID });
 
-			// Small delay to let the ceremony manager process the request
-			tokio::time::sleep(Duration::from_millis(50)).await;
-
-			// Check that the channel to the ceremony runner task is closed, so the task must have
-			// been aborted.
-			assert!(ceremony_runner_p2p_sender.is_closed());
+			// The channel to the ceremony runner task closes once the task has been aborted.
+			tokio::time::timeout(PROCESSING_TIMEOUT, ceremony_runner_p2p_sender.closed())
+				.await
+				.expect("ceremony runner task should have been aborted");
 
 			// Make sure that the ceremony manager did not crash and cause a false positive on the
 			// check above
@@ -421,7 +424,7 @@ async fn should_cleanup_unauthorised_ceremony_if_not_participating() {
 
 // Test that the ceremony manager will take an incoming p2p message and give it to the ceremony
 // runner. Also checks that the ceremony runner processes incoming messages.
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn should_route_p2p_message() {
 	let our_account_id = ACCOUNT_IDS[0].clone();
 	let sender_account_id = ACCOUNT_IDS[1].clone();
@@ -447,11 +450,15 @@ async fn should_route_p2p_message() {
 
 	let _result = ceremony_request_sender.send(request);
 
-	// Small delay to let the ceremony start
-	tokio::time::sleep(Duration::from_millis(50)).await;
+	// Let the ceremony start
+	tokio::time::sleep(KeygenCeremony::<EvmCryptoScheme>::START_DELAY + Duration::from_millis(50))
+		.await;
 
 	// Receive the stage 1 broadcast
-	let _stage_1_broadcast = outgoing_p2p_receiver.try_recv().unwrap();
+	let _stage_1_broadcast = tokio::time::timeout(PROCESSING_TIMEOUT, outgoing_p2p_receiver.recv())
+		.await
+		.unwrap()
+		.unwrap();
 
 	// Send a stage 1 p2p message
 	let payload = bincode::serialize(&MultisigMessage {
@@ -468,13 +475,13 @@ async fn should_route_p2p_message() {
 		.await
 		.unwrap();
 
-	// Small delay to let the ceremony manager process the message
-	tokio::time::sleep(Duration::from_millis(50)).await;
-
 	// Check that a broadcast was sent out. Meaning that the ceremony received the message and moved
 	// to stage 2.
 	assert_matches!(
-		outgoing_p2p_receiver.try_recv().unwrap(),
+		tokio::time::timeout(PROCESSING_TIMEOUT, outgoing_p2p_receiver.recv())
+			.await
+			.unwrap()
+			.unwrap(),
 		OutgoingMultisigStageMessages::Broadcast(..)
 	);
 }

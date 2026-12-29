@@ -11,10 +11,8 @@ license = "Apache-2.0"
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [dependencies]
-# Required for Solana. May differ from the workspace's version.
-curve25519-dalek = { version = "^2.1", optional = true, default-features = false, features = [
-	"u64_backend",
-] }
+# Only used to check whether a candidate PDA is on the curve, as Solana's own crates do with 4.x.
+curve25519-dalek = { workspace = true, optional = true }
 borsh = { workspace = true, features = [
 	"derive",
 	"unstable__schema",
@@ -54,7 +52,6 @@ str = ["dep:bs58"]
 scale = ["dep:codec", "dep:scale-info"]
 std = [
 	"bs58?/std",
-	"curve25519-dalek?/std",
 	"digest?/std",
 	"codec?/std",
 	"codec?/derive",

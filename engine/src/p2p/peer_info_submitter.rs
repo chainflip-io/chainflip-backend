@@ -23,10 +23,9 @@ use anyhow::Result;
 
 use cf_utilities::Port;
 use codec::Encode;
-use sp_core::H256;
 use tracing::info;
 
-use crate::p2p::PeerInfo;
+use engine_p2p::core::PeerInfo;
 
 use engine_sc_client::{
 	chain_api::ChainApi,
@@ -109,25 +108,4 @@ where
 	}
 
 	Ok(())
-}
-
-pub async fn get_current_peer_infos<StateChainClient>(
-	state_chain_client: &Arc<StateChainClient>,
-	block_hash: H256,
-) -> anyhow::Result<Vec<PeerInfo>>
-where
-	StateChainClient: StorageApi + ChainApi,
-{
-	let peer_infos: Vec<_> = state_chain_client
-		.storage_map::<pallet_cf_validator::AccountPeerMapping<state_chain_runtime::Runtime>, Vec<_>>(
-			block_hash,
-		)
-		.await?
-		.into_iter()
-		.map(|(account_id, (public_key, port, ip_address))| {
-			PeerInfo::new(account_id, public_key, ip_address.into(), port)
-		})
-		.collect();
-
-	Ok(peer_infos)
 }

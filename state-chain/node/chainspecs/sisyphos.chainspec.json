@@ -3,9 +3,9 @@
   "id": "Chainflip-Sisyphos",
   "chainType": "Live",
   "bootNodes": [
-    "/ip4/164.90.230.159/tcp/30333/p2p/12D3KooWRGBgp7gWNYWEaoMVxsPXfc33YD4pCG5fV7VGwKKEhMkM",
-    "/ip4/104.248.34.28/tcp/30333/p2p/12D3KooWJSn71SDVi3vik7dqiEWmX15kGqX9z7qNrJcUKL4pT9Qk",
-    "/ip4/164.90.230.247/tcp/30333/p2p/12D3KooWFQTaX4hK8bixrwkpoHSnHA9ypB9s2t2jJpPf9nNr2bRS"
+    "/ip4/209.38.187.155/tcp/30333/p2p/12D3KooWAkajkRPfYdjAzfqKfEVc2atWsXXPNk5SocWxb5G2tgnn",
+    "/ip4/138.68.124.126/tcp/30333/p2p/12D3KooWGR2LRjVfpU7eL1QZJwBfLB98L9dhzWaQ7vHbFNcdzxrV",
+    "/ip4/201.79.73.13/tcp/30333/p2p/12D3KooWDoTg4TRzPoASyMMTfjv5CbaPzSM73pTiv23MMVaQy8pY"
   ],
   "telemetryEndpoints": null,
   "protocolId": "flip-sisy-2-65e960c0",

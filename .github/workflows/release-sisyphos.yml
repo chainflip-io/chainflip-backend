@@ -17,6 +17,7 @@ jobs:
     uses: ./.github/workflows/_05_force_version_bump.yml
     secrets: inherit
     with:
+      source_repository: chainflip-io/chainflip-backend
       network-to-check-against: "perseverance"
   release-checks:
     uses: ./.github/workflows/_03_release_checks.yml
@@ -73,6 +74,7 @@ jobs:
     uses: ./.github/workflows/_24_docker.yml
     secrets: inherit
     with:
+      ghcr_repository: chainflip-io/chainflip-backend
       network: "sisyphos"
       environment: "development"
   package:

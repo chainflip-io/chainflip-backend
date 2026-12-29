@@ -117,7 +117,7 @@ pub struct BoostConfiguration {
 	Clone,
 	PartialEq,
 	Eq,
-	RuntimeDebug,
+	Debug,
 )]
 pub struct PalletSafeMode {
 	pub add_boost_funds_enabled: bool,
@@ -1000,9 +1000,12 @@ impl<T: Config> Pallet<T> {
 	}
 }
 
-pub struct PoolsDeregistrationCheck<T>(sp_std::marker::PhantomData<T>);
+/// This pallet's deregistration hooks, in run order.
+pub type PalletDeregistrationHooks<T> = PoolsDeregistrationHooks<T>;
 
-impl<T: Config> DeregistrationHooks for PoolsDeregistrationCheck<T> {
+pub struct PoolsDeregistrationHooks<T>(sp_std::marker::PhantomData<T>);
+
+impl<T: Config> DeregistrationHooks for PoolsDeregistrationHooks<T> {
 	type AccountId = T::AccountId;
 	type Error = Error<T>;
 

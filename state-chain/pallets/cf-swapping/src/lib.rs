@@ -554,7 +554,7 @@ impl<T: Config> SwapRequest<T> {
 
 #[derive(
 	Clone,
-	RuntimeDebugNoBound,
+	DebugNoBound,
 	PartialEq,
 	Eq,
 	Encode,
@@ -1143,6 +1143,8 @@ pub mod pallet {
 		RecoveryAccountNotLiquidityProvider,
 		/// The account is already bonded, so the broker bond can't be applied.
 		AccountBonded,
+		/// The FLIP to send to the gateway is too small relative to the egress fee.
+		FlipToGatewayAmountBelowThreshold,
 	}
 
 	#[pallet::genesis_config]
@@ -1432,27 +1434,7 @@ pub mod pallet {
 		pub fn deregister_as_broker(who: OriginFor<T>) -> DispatchResult {
 			let account_id = T::AccountRoleRegistry::ensure_broker(who)?;
 
-			T::AccountRoleRegistry::deregister_as_broker(&account_id)?;
-			T::WithdrawalRestriction::clear_pending_withdrawal_changes(&account_id);
-
-			for affiliate_account_id in AffiliateAccountDetails::<T>::iter_key_prefix(&account_id) {
-				frame_system::Provider::<T>::killed(&affiliate_account_id).unwrap_or_else(|e| {
-					// This shouldn't happen, and not much we can do if it does except fix it on a
-					// subsequent release. Consequences are minor.
-					log::error!(
-						"Unexpected reference count error while reaping the affiliate {:?}: {:?}.",
-						affiliate_account_id,
-						e
-					);
-				})
-			}
-
-			// Clear the affiliate account details and affiliate id mapping.
-			// With this the broker has no longer access to the affiliate's account.
-			let _ = AffiliateAccountDetails::<T>::clear_prefix(&account_id, u32::MAX, None);
-			let _ = AffiliateIdMapping::<T>::clear_prefix(&account_id, u32::MAX, None);
-
-			Ok(())
+			T::AccountRoleRegistry::deregister_as_broker(&account_id)
 		}
 
 		/// Request a swap deposit address.
@@ -3219,7 +3201,7 @@ pub mod pallet {
 				.and_then(
 					|result @ ScheduledEgressDetails { egress_amount, fee_withheld, .. }| {
 						if egress_amount <= FLIP_TO_GATEWAY_MULTIPLE * fee_withheld {
-							Err(DispatchError::Other("flip to gateway multiple below threshold"))
+							Err(Error::<T>::FlipToGatewayAmountBelowThreshold.into())
 						} else {
 							Ok(result)
 						}
@@ -3550,9 +3532,14 @@ pub mod pallet {
 	}
 }
 
-pub struct BrokerDeregistrationCheck<T>(PhantomData<T>);
+/// This pallet's deregistration hooks, in run order.
+/// Pending swap check last: it iterates over all swap requests.
+pub type PalletDeregistrationHooks<T> =
+	(BrokerDeregistrationHooks<T>, PendingSwapDeregistrationHooks<T>);
 
-impl<T: Config> DeregistrationHooks for BrokerDeregistrationCheck<T> {
+pub struct BrokerDeregistrationHooks<T>(PhantomData<T>);
+
+impl<T: Config> DeregistrationHooks for BrokerDeregistrationHooks<T> {
 	type AccountId = T::AccountId;
 	type Error = Error<T>;
 
@@ -3570,11 +3557,33 @@ impl<T: Config> DeregistrationHooks for BrokerDeregistrationCheck<T> {
 
 		Ok(())
 	}
+
+	fn on_deregistered(account_id: &Self::AccountId, account_role: AccountRole) {
+		if account_role != AccountRole::Broker {
+			return;
+		}
+
+		for affiliate_account_id in AffiliateAccountDetails::<T>::iter_key_prefix(account_id) {
+			frame_system::Provider::<T>::killed(&affiliate_account_id).unwrap_or_else(|e| {
+				// This shouldn't happen, and not much we can do if it does except fix it on a
+				// subsequent release. Consequences are minor.
+				log::error!(
+					"Unexpected reference count error while reaping the affiliate {:?}: {:?}.",
+					affiliate_account_id,
+					e
+				);
+			})
+		}
+
+		// With this the broker no longer has access to the affiliate's account.
+		let _ = AffiliateAccountDetails::<T>::clear_prefix(account_id, u32::MAX, None);
+		let _ = AffiliateIdMapping::<T>::clear_prefix(account_id, u32::MAX, None);
+	}
 }
 
-pub struct PendingSwapDeregistrationCheck<T>(PhantomData<T>);
+pub struct PendingSwapDeregistrationHooks<T>(PhantomData<T>);
 
-impl<T: Config> DeregistrationHooks for PendingSwapDeregistrationCheck<T> {
+impl<T: Config> DeregistrationHooks for PendingSwapDeregistrationHooks<T> {
 	type AccountId = T::AccountId;
 	type Error = Error<T>;
 
@@ -3755,13 +3764,13 @@ pub mod utilities {
 			Asset::HubUsdt |
 			Asset::TrxUsdt |
 			Asset::BscUsdt => 100, // $1
-			Asset::Flip => 40,                                    // ~$0.40
-			Asset::Eth | Asset::ArbEth => 250_000,                // ~$2,500
-			Asset::Dot | Asset::HubDot => 100,                    // ~$1
-			Asset::Btc | Asset::Wbtc | Asset::Cbbtc => 8_000_000, // ~$80,000
-			Asset::Sol => 10_000,                                 // ~$100
-			Asset::Trx => 30,                                     // ~$0.30
-			Asset::Bnb => 70_000,                                 // ~$700
+			Asset::Flip => 20,                                    // ~$0.20
+			Asset::Eth | Asset::ArbEth => 145_000,                // ~$1,450
+			Asset::Dot | Asset::HubDot => 60,                     // ~$0.60
+			Asset::Btc | Asset::Wbtc | Asset::Cbbtc => 4_500_000, // ~$45,000
+			Asset::Sol => 5_500,                                  // ~$55
+			Asset::Trx => 28,                                     // ~$0.28
+			Asset::Bnb => 43_000,                                 // ~$430
 		};
 
 		Price::from_usd_cents(asset, price_usd_cents)

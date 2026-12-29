@@ -156,7 +156,15 @@ impl FloatBetweenZeroAndOne {
 			let (d, shift_remainder) = Self::right_shift_mod(d, shift_bits.into());
 			let d = U256::try_from(d).unwrap();
 
-			(if shift_remainder.is_zero() { d } else { d + U256::one() }, normalise_shift)
+			if shift_remainder.is_zero() {
+				(d, normalise_shift)
+			} else if let Some(d) = d.checked_add(U256::one()) {
+				(d, normalise_shift)
+			} else {
+				// Rounding up an all-ones mantissa carries into the next power of two. The result
+				// is still <= self, so the decremented shift is still >= mul_normalise_shift.
+				(U256::one() << 255, normalise_shift.saturating_sub(1))
+			}
 		};
 
 		assert!(!mul_div_normalised_mantissa.is_zero());

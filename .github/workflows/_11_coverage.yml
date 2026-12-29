@@ -105,8 +105,16 @@ jobs:
         run: cargo llvm-cov --coverage-host-only --lib --features "${TEST_FEATURES}" --workspace --codecov --output-path lcov.info
 
       - name: Upload coverage to Codecov 📊
+        if: github.repository == 'chainflip-io/chainflip-backend'
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           token: ${{ secrets.CF_BACKEND_CODECOV_TOKEN }} # not required for public repos
           files: lcov.info
           fail_ci_if_error: false
+
+      - name: Upload coverage report
+        if: github.repository != 'chainflip-io/chainflip-backend'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-report
+          path: lcov.info

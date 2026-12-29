@@ -538,7 +538,6 @@ export const palletCfValidatorPalletConfigUpdate = z.discriminatedUnion('__kind'
   z.object({ __kind: z.literal('MinimumValidatorStake'), minStake: z.number() }),
   z.object({ __kind: z.literal('RedemptionPeriodAsPercentage'), percentage: z.number() }),
   z.object({ __kind: z.literal('EpochDuration'), blocks: z.number() }),
-  z.object({ __kind: z.literal('AuthoritySetMinSize'), minSize: z.number() }),
   z.object({
     __kind: z.literal('AuctionParameters'),
     parameters: palletCfValidatorAuctionResolverSetSizeParameters,
@@ -571,11 +570,6 @@ export const cfPrimitivesWitnessingTaskName = simpleEnum([
   'Tron',
   'Bsc',
 ]);
-
-export const palletCfGovernanceGovernanceCouncil = z.object({
-  members: z.array(accountId),
-  threshold: z.number(),
-});
 
 export const palletCfTokenholderGovernanceProposal = z.discriminatedUnion('__kind', [
   z.object({
@@ -613,6 +607,11 @@ export const cfChainsEthEthereumTrackedData = z.object({
 export const cfChainsChainStateEthereum = z.object({
   blockHeight: numberOrHex,
   trackedData: cfChainsEthEthereumTrackedData,
+});
+
+export const palletCfChainTrackingPalletConfigUpdate = z.object({
+  __kind: z.literal('FeeMultiplier'),
+  multiplier: numberOrHex,
 });
 
 export const cfChainsDotRuntimeVersion = z.object({
