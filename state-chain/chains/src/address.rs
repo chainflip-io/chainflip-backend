@@ -46,6 +46,7 @@ pub enum AddressDerivationError {
 	MissingSolanaApiEnvironment,
 	SolanaDerivationError(sol::AddressDerivationError),
 	MissingAssethubVault,
+	AssethubChannelIdTooLarge,
 }
 
 impl From<sol::AddressDerivationError> for AddressDerivationError {

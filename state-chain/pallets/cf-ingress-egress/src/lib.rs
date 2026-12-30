@@ -3661,6 +3661,7 @@ impl<T: Config<I>, I: 'static> Pallet<T, I> {
 			AddressDerivationError::MissingSolanaApiEnvironment =>
 				Error::<T, I>::MissingSolanaApiEnvironment,
 			AddressDerivationError::MissingAssethubVault => Error::<T, I>::MissingAssethubVault,
+			AddressDerivationError::AssethubChannelIdTooLarge => Error::<T, I>::ChannelIdsExhausted,
 		})?)
 	}
 
