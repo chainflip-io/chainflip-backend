@@ -41,7 +41,6 @@ http = { workspace = true }
 itertools = { workspace = true, default-features = true }
 jsonrpsee = { workspace = true, features = ["full"] }
 lazy_static = { workspace = true }
-num-traits = { workspace = true }
 secp256k1 = { workspace = true, features = ["hashes"] }
 serde = { workspace = true, default-features = true, features = [
 	"derive",
@@ -52,12 +51,10 @@ sha2 = { workspace = true, default-features = true }
 subxt = { workspace = true }
 thiserror = { workspace = true, default-features = true }
 tokio = { workspace = true, features = ["full", "test-util"] }
-tokio-stream = { workspace = true, features = ["sync"] }
 url = { workspace = true }
 zeroize = { workspace = true }
 ed25519-dalek = { workspace = true }
 percent-encoding = { workspace = true }
-pin-project = { workspace = true }
 rand = { workspace = true, default-features = true, features = ["alloc"] }
 reqwest = { workspace = true, features = ["json"] }
 tracing = { workspace = true }
@@ -73,7 +70,6 @@ engine-p2p = { workspace = true }
 engine-sc-client = { workspace = true }
 pallet-cf-account-roles = { workspace = true, default-features = true }
 pallet-cf-broadcast = { workspace = true, default-features = true }
-pallet-cf-chain-tracking = { workspace = true, default-features = true }
 pallet-cf-elections = { workspace = true, default-features = true }
 pallet-cf-environment = { workspace = true, default-features = true }
 pallet-cf-flip = { workspace = true, default-features = true }
@@ -85,7 +81,6 @@ pallet-cf-swapping = { workspace = true, default-features = true }
 pallet-cf-threshold-signature = { workspace = true, default-features = true }
 pallet-cf-validator = { workspace = true, default-features = true }
 pallet-cf-vaults = { workspace = true, default-features = true }
-pallet-cf-witnesser = { workspace = true, default-features = true }
 pallet-cf-cfe-interface = { workspace = true, default-features = true }
 state-chain-runtime = { workspace = true, default-features = true }
 cf-utilities = { workspace = true, default-features = true }
@@ -133,6 +128,7 @@ cf-utilities = { workspace = true, default-features = true, features = [
 ] }
 serde_path_to_error = { workspace = true }
 engine-sc-client = { workspace = true, features = ["client-mocks"] }
+tokio-stream = { workspace = true }
 
 [build-dependencies]
 substrate-build-script-utils = { workspace = true }

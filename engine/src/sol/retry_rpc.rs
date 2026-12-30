@@ -17,12 +17,8 @@
 use crate::{
 	retrier::{Attempt, RequestLog, RetrierClient, MAX_RPC_RETRY_DELAY},
 	settings::{HttpEndpoint, NodeContainer},
-	witness::common::chain_source::{ChainClient, Header},
 };
-use cf_chains::{
-	sol::{SolAddress, SolHash, SolSignature, SolanaTransactionData},
-	Solana,
-};
+use cf_chains::sol::{SolAddress, SolHash, SolSignature, SolanaTransactionData};
 use cf_utilities::{make_periodic_tick, task_scope::Scope};
 use core::time::Duration;
 
@@ -38,7 +34,6 @@ use super::{
 #[derive(Clone)]
 pub struct SolRetryRpcClient {
 	rpc_retry_client: RetrierClient<SolRpcClient>,
-	witness_period: u64,
 }
 
 const SOLANA_RPC_TIMEOUT: Duration = Duration::from_secs(4);
@@ -55,7 +50,6 @@ impl SolRetryRpcClient {
 		scope: &Scope<'_, anyhow::Error>,
 		nodes: NodeContainer<HttpEndpoint>,
 		expected_genesis_hash: Option<SolHash>,
-		witness_period: u64,
 	) -> Result<Self> {
 		// Passing only the http_endpoint. Not using the ws for now
 		let rpc_client = SolRpcClient::new(nodes.primary.http_endpoint, expected_genesis_hash)?;
@@ -77,7 +71,6 @@ impl SolRetryRpcClient {
 				MAX_RPC_RETRY_DELAY,
 				MAX_CONCURRENT_SUBMISSIONS,
 			),
-			witness_period,
 		})
 	}
 }
@@ -299,38 +292,6 @@ impl SolRetryRpcApi for SolRetryRpcClient {
 	}
 }
 
-#[async_trait::async_trait]
-impl ChainClient for SolRetryRpcClient {
-	type Index = <Solana as cf_chains::Chain>::ChainBlockNumber;
-	type Hash = SolHash;
-	type Data = ();
-
-	async fn header_at_index(
-		&self,
-		index: Self::Index,
-	) -> Header<Self::Index, Self::Hash, Self::Data> {
-		use cf_chains::witness_period;
-
-		let witness_period = self.witness_period;
-		assert!(witness_period::is_block_witness_root(witness_period, index));
-		self.rpc_retry_client
-			.request(
-				RequestLog::new("header_at_index".to_string(), Some(format!("{index}"))),
-				Box::pin(move |_client| {
-					Box::pin(async move {
-						Ok(Header {
-							index: witness_period::block_witness_root(witness_period, index),
-							hash: SolHash::default(),
-							parent_hash: None,
-							data: (),
-						})
-					})
-				}),
-			)
-			.await
-	}
-}
-
 #[cfg(test)]
 pub mod mocks {
 
@@ -379,7 +340,7 @@ pub mod mocks {
 
 #[cfg(test)]
 mod tests {
-	use cf_chains::Chain;
+
 	use cf_utilities::task_scope::task_scope;
 	use futures::FutureExt;
 	use std::str::FromStr;
@@ -400,7 +361,6 @@ mod tests {
 						backup: None,
 					},
 					None,
-					Solana::WITNESS_PERIOD,
 				)
 				.await
 				.unwrap();
@@ -447,7 +407,6 @@ mod tests {
 						backup: None,
 					},
 					None,
-					Solana::WITNESS_PERIOD,
 				)
 				.await
 				.unwrap();
@@ -498,7 +457,6 @@ mod tests {
 						backup: None,
 					},
 					None,
-					Solana::WITNESS_PERIOD,
 				)
 				.await
 				.unwrap();
@@ -537,7 +495,6 @@ mod tests {
 						backup: None,
 					},
 					None,
-					Solana::WITNESS_PERIOD,
 				)
 				.await
 				.unwrap();

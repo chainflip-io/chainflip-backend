@@ -3411,10 +3411,6 @@ impl<T: Config<I>, I: 'static> Pallet<T, I> {
 		// chain tracking reaches that block. This achieves the second goal. We achieve the first
 		// goal by using this in conjunction with waiting until the chain tracking reaches a
 		// particular block before we process it on the CFE.
-
-		// This relates directly to the code in
-		// `engine/src/witness/common/chunked_chain_source/chunked_by_vault/deposit_addresses.rs`
-		// and `engine/src/witness/common/chunked_chain_source/chunked_by_vault/monitored_items.rs`
 		let current_height =
 			T::ChainTracking::get_block_height() + <T::TargetChain as Chain>::WITNESS_PERIOD;
 		debug_assert!(<T::TargetChain as Chain>::is_block_witness_root(current_height));

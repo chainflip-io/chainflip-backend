@@ -488,9 +488,6 @@ mod tests {
 			// Calling iter() will cause the events to be decoded. None of the events should fail to
 			// decode if the correct metadata is used.
 			assert!(!events.iter().any(|event| event.is_err()));
-
-			// Check that mapping the events does not panic
-			events.iter().filter_map(crate::witness::dot::filter_map_events).for_each(drop);
 		}
 	}
 

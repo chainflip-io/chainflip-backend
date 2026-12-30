@@ -143,7 +143,6 @@ mod tests {
 		sol::retry_rpc::SolRetryRpcClient,
 	};
 
-	use cf_chains::{Chain, Solana};
 	use cf_utilities::task_scope;
 	use futures_util::FutureExt;
 	use serde_json::json;
@@ -300,7 +299,6 @@ mod tests {
 						backup: None,
 					},
 					None,
-					Solana::WITNESS_PERIOD,
 				)
 				.await
 				.unwrap();

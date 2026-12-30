@@ -19,7 +19,7 @@ pub mod node_interface;
 
 use alloy_eips::{eip2930::AccessList, BlockNumberOrTag};
 use alloy_network::{AnyRpcBlock, AnyRpcTransaction, AnyTransactionReceipt};
-use alloy_primitives::{Bloom, TxKind};
+use alloy_primitives::TxKind;
 use alloy_rpc_types_eth::{FeeHistory, Filter, Log, TransactionRequest};
 use sp_core::{H160, H256, U256};
 
@@ -29,17 +29,15 @@ use futures_core::Future;
 use crate::{
 	evm::{
 		cached_rpc::EvmRetryRpcApiWithResult,
-		conversions::{IntoAlloy, IntoSpCore},
+		conversions::IntoAlloy,
 		rpc::{data_only_input, EvmRpcApi, EvmSigningRpcApi},
 	},
 	retrier::{Attempt, RequestLog, RetrierClient, MAX_RPC_RETRY_DELAY},
 	settings::{HttpEndpoint, NodeContainer},
-	witness::common::chain_source::{ChainClient, Header},
 };
 use std::{path::PathBuf, time::Duration};
 
 use super::rpc::{EvmRpcClient, EvmRpcSigningClient};
-use cf_chains::Ethereum;
 
 use anyhow::{Context, Result};
 
@@ -47,7 +45,6 @@ use anyhow::{Context, Result};
 pub struct EvmRetryRpcClient<Rpc: EvmRpcApi> {
 	rpc_retry_client: RetrierClient<Rpc>,
 	chain_name: &'static str,
-	witness_period: u64,
 }
 
 const ETHERS_RPC_TIMEOUT: Duration = Duration::from_millis(4 * 1000);
@@ -63,7 +60,6 @@ impl<Rpc: EvmRpcApi> EvmRetryRpcClient<Rpc> {
 		backup_rpc_client: Option<ClientFut>,
 		evm_rpc_client_name: &'static str,
 		chain_name: &'static str,
-		witness_period: u64,
 	) -> Self {
 		Self {
 			rpc_retry_client: RetrierClient::new(
@@ -76,7 +72,6 @@ impl<Rpc: EvmRpcApi> EvmRetryRpcClient<Rpc> {
 				MAX_CONCURRENT_SUBMISSIONS,
 			),
 			chain_name,
-			witness_period,
 		}
 	}
 }
@@ -88,7 +83,6 @@ impl EvmRetryRpcClient<EvmRpcClient> {
 		expected_chain_id: U256,
 		evm_rpc_client_name: &'static str,
 		chain_name: &'static str,
-		witness_period: u64,
 	) -> Result<Self> {
 		let rpc_client = EvmRpcClient::new(
 			nodes.primary.http_endpoint.clone(),
@@ -110,7 +104,6 @@ impl EvmRetryRpcClient<EvmRpcClient> {
 			backup_rpc_client,
 			evm_rpc_client_name,
 			chain_name,
-			witness_period,
 		))
 	}
 }
@@ -123,7 +116,6 @@ impl EvmRetryRpcClient<EvmRpcSigningClient> {
 		expected_chain_id: U256,
 		evm_rpc_client_name: &'static str,
 		chain_name: &'static str,
-		witness_period: u64,
 	) -> Result<Self> {
 		let rpc_client = EvmRpcSigningClient::new(
 			private_key_file.clone(),
@@ -151,7 +143,6 @@ impl EvmRetryRpcClient<EvmRpcSigningClient> {
 			backup_rpc_client,
 			evm_rpc_client_name,
 			chain_name,
-			witness_period,
 		))
 	}
 }
@@ -580,72 +571,6 @@ impl<Rpc: EvmSigningRpcApi> EvmRetrySigningRpcApi for EvmRetryRpcClient<Rpc> {
 	}
 }
 
-#[async_trait::async_trait]
-impl<Rpc: EvmRpcApi> ChainClient for EvmRetryRpcClient<Rpc> {
-	type Index = <Ethereum as cf_chains::Chain>::ChainBlockNumber;
-
-	type Hash = H256;
-
-	type Data = Bloom;
-
-	async fn header_at_index(
-		&self,
-		index: Self::Index,
-	) -> Header<Self::Index, Self::Hash, Self::Data> {
-		use cf_chains::witness_period;
-
-		let witness_period = self.witness_period;
-		assert!(witness_period::is_block_witness_root(witness_period, index));
-		self.rpc_retry_client
-			.request(
-				RequestLog::new("header_at_index".to_string(), Some(format!("{index}"))),
-				Box::pin(move |client| {
-					Box::pin(async move {
-						let witness_range =
-							witness_period::block_witness_range(witness_period, index);
-
-						async fn get_block_details<Rpc: EvmRpcApi>(
-							client: &Rpc,
-							index: u64,
-						) -> anyhow::Result<(H256, Option<H256>, Bloom)> {
-							let block = client.block(index).await?;
-
-							assert_eq!(block.header.number, index);
-							Ok((
-								block.header.hash.into_sp_core(),
-								if index == 0 {
-									None
-								} else {
-									Some(block.header.parent_hash.into_sp_core())
-								},
-								block.header.logs_bloom,
-							))
-						}
-
-						let (block_hash, block_parent_hash, block_bloom) =
-							get_block_details(&client, *witness_range.end()).await?;
-
-						Ok(Header {
-							index: witness_period::block_witness_root(witness_period, index),
-							hash: block_hash,
-							parent_hash: {
-								if witness_range.end() == witness_range.start() {
-									block_parent_hash
-								} else {
-									let (_, parent_block_hash, _) =
-										get_block_details(&client, *witness_range.start()).await?;
-									parent_block_hash
-								}
-							},
-							data: block_bloom,
-						})
-					})
-				}),
-			)
-			.await
-	}
-}
-
 #[cfg(test)]
 pub mod mocks {
 	use super::*;
@@ -702,7 +627,7 @@ pub mod mocks {
 #[cfg(test)]
 mod tests {
 	use crate::settings::Settings;
-	use cf_chains::Chain;
+
 	use cf_utilities::task_scope::task_scope;
 	use futures::FutureExt;
 
@@ -722,7 +647,6 @@ mod tests {
 					U256::from(1337u64),
 					"eth_rpc",
 					"Ethereum",
-					Ethereum::WITNESS_PERIOD,
 				)
 				.unwrap();
 
