@@ -410,6 +410,8 @@ export const cfTraitsFailedDepositRecoveryOutcome = z.discriminatedUnion('__kind
   z.object({ __kind: z.literal('Credited') }),
 ]);
 
+export const cfPrimitivesP2pTransport = simpleEnum(['Zmq', 'Quic']);
+
 export const palletCfFlipImbalancesInternalSource = z.discriminatedUnion('__kind', [
   z.object({ __kind: z.literal('Account'), value: accountId }),
   z.object({ __kind: z.literal('Reserve'), value: hexString }),
