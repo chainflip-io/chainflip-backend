@@ -18,7 +18,7 @@
 
 use std::{
 	net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, UdpSocket},
-	sync::Arc,
+	sync::{Arc, RwLock},
 	time::Duration,
 };
 
@@ -29,7 +29,7 @@ use tracing::{debug, info, trace, warn};
 
 use super::{
 	auth::{server_name_for, AllowlistVerifier},
-	cert::CertificateIdentity,
+	cert::{identify_peer, unix_now, CertificateIdentity},
 	PeerInfo,
 };
 
@@ -72,6 +72,27 @@ pub const STREAM_READ_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// How much of a payload to allocate at a time while reading it.
 const READ_CHUNK_SIZE: usize = 64 * 1024;
+
+/// What we dial with: the client configuration holding the certificate we currently present,
+/// and when that certificate's delegation expires (in seconds since the Unix epoch). The two are
+/// replaced together when the certificate is renewed, so a dialler never pairs a certificate
+/// with another's expiry.
+#[derive(Clone)]
+pub struct LocalIdentity(Arc<RwLock<(ClientConfig, u64)>>);
+
+impl LocalIdentity {
+	pub fn new(client_config: ClientConfig, not_after: u64) -> Self {
+		LocalIdentity(Arc::new(RwLock::new((client_config, not_after))))
+	}
+
+	pub fn set(&self, client_config: ClientConfig, not_after: u64) {
+		*self.0.write().unwrap() = (client_config, not_after);
+	}
+
+	pub fn current(&self) -> (ClientConfig, u64) {
+		self.0.read().unwrap().clone()
+	}
+}
 
 /// Configure the QUIC server (for accepting incoming connections).
 pub fn configure_server(
@@ -148,20 +169,16 @@ pub fn configure_client(
 	Ok(client_config)
 }
 
-/// Create a QUIC endpoint that can both accept and initiate connections.
-pub fn create_endpoint(
-	port: Port,
-	server_config: ServerConfig,
-	client_config: ClientConfig,
-) -> anyhow::Result<Endpoint> {
+/// Create a QUIC endpoint that can both accept and initiate connections. It has no default
+/// client configuration: each connection is dialled with the current [`LocalIdentity`].
+pub fn create_endpoint(port: Port, server_config: ServerConfig) -> anyhow::Result<Endpoint> {
 	let runtime = quinn::default_runtime().context("No async runtime for QUIC")?;
-	let mut endpoint = Endpoint::new(
+	let endpoint = Endpoint::new(
 		quinn::EndpointConfig::default(),
 		Some(server_config),
 		bind_socket(port)?,
 		runtime,
 	)?;
-	endpoint.set_default_client_config(client_config);
 
 	info!("QUIC endpoint listening on {}", endpoint.local_addr()?);
 
@@ -191,8 +208,13 @@ pub(super) fn bind_socket(port: Port) -> anyhow::Result<UdpSocket> {
 	})
 }
 
-/// Connect to a peer and return the connection.
-pub async fn connect_to_peer(endpoint: &Endpoint, peer: &PeerInfo) -> anyhow::Result<Connection> {
+/// Connect to a peer. Returns the connection and when the delegation the peer authenticated
+/// with expires, in seconds since the Unix epoch.
+pub async fn connect_to_peer(
+	endpoint: &Endpoint,
+	client_config: ClientConfig,
+	peer: &PeerInfo,
+) -> anyhow::Result<(Connection, u64)> {
 	// Peer addresses are IPv6, with IPv4 peers as IPv4-mapped addresses, which an IPv4-only
 	// socket can't send to directly.
 	let ip = if endpoint.local_addr()?.is_ipv4() {
@@ -206,11 +228,34 @@ pub async fn connect_to_peer(endpoint: &Endpoint, peer: &PeerInfo) -> anyhow::Re
 
 	debug!("Connecting to peer {} at {}", peer.account_id, addr);
 
-	// The verifier checks the peer's certificate against the key in the server name, so this
-	// account's private messages can never reach another, admitted, node.
 	let connection = endpoint
-		.connect(addr, &server_name_for(&peer.ed_pubkey.to_bytes()).to_str())?
+		.connect_with(client_config, addr, &server_name_for(&peer.ed_pubkey.to_bytes()).to_str())?
 		.await?;
+
+	// The verifier has checked the certificate against the node key in the server name, so this
+	// account's private messages can never reach another, admitted, node. Identified again here
+	// for when the peer's delegation expires.
+	let identity = {
+		let peer_identity = connection.peer_identity();
+		let certs = peer_identity
+			.as_ref()
+			.and_then(|id| id.downcast_ref::<Vec<rustls::pki_types::CertificateDer<'static>>>())
+			.ok_or_else(|| anyhow::anyhow!("peer presented no certificate"))?;
+		let cert = certs.first().ok_or_else(|| anyhow::anyhow!("empty peer certificate chain"))?;
+		identify_peer(cert, unix_now(), |node_key| {
+			(*node_key == peer.ed_pubkey.to_bytes()).then_some(())
+		})
+	};
+	let identity = match identity {
+		Ok((identity, ())) => identity,
+		Err(rejected) => {
+			connection.close(0u32.into(), b"unexpected peer identity");
+			anyhow::bail!(
+				"Connected to unexpected peer at {addr}: expected node key {}, but {rejected}",
+				hex::encode(peer.ed_pubkey.as_bytes()),
+			);
+		},
+	};
 
 	let accepted = tokio::time::timeout(ACCEPTANCE_TIMEOUT, async {
 		let mut stream = connection.accept_uni().await?;
@@ -232,7 +277,7 @@ pub async fn connect_to_peer(endpoint: &Endpoint, peer: &PeerInfo) -> anyhow::Re
 
 	info!("Connected to peer {}", peer.account_id);
 
-	Ok(connection)
+	Ok((connection, identity.not_after))
 }
 
 /// Tell a dialler we have identified it and will read its messages, on the one stream it lets us
@@ -247,8 +292,14 @@ pub async fn send_acceptance(connection: &Connection) -> anyhow::Result<()> {
 
 /// Send a message to a peer over QUIC.
 ///
-/// Opens a unidirectional stream for each message (simple, no head-of-line blocking).
-pub async fn send_message(connection: &Connection, payload: &[u8]) -> anyhow::Result<()> {
+/// Opens a unidirectional stream for each message (simple, no head-of-line blocking). Returns
+/// the stream, whose `stopped()` tells when the peer has acknowledged the whole message. Sending
+/// only hands the message to the connection, and closing the connection discards what the peer
+/// hasn't yet received.
+pub async fn send_message(
+	connection: &Connection,
+	payload: &[u8],
+) -> anyhow::Result<quinn::SendStream> {
 	if payload.len() > MAX_MESSAGE_SIZE {
 		anyhow::bail!("Message too large: {} bytes (max {})", payload.len(), MAX_MESSAGE_SIZE);
 	}
@@ -267,7 +318,7 @@ pub async fn send_message(connection: &Connection, payload: &[u8]) -> anyhow::Re
 
 	trace!("Sent {} bytes", payload.len());
 
-	Ok(())
+	Ok(send_stream)
 }
 
 /// Receive a message from a QUIC stream, giving up if the peer stalls part-way through.
