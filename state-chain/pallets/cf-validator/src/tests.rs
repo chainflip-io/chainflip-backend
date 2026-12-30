@@ -1150,6 +1150,16 @@ mod key_handover {
 	}
 
 	#[test]
+	fn restart_from_keygen_if_nobody_is_blamed() {
+		new_test_ext().execute_with(|| {
+			// A key handover verification that fails blamelessly leaves its signer in a state
+			// that `key_handover` can't resume from.
+			failed_handover_with_offenders([]);
+			assert_rotation_phase_matches!(RotationPhase::KeygensInProgress(..));
+		});
+	}
+
+	#[test]
 	fn restart_from_keygen_if_a_single_candidate_fails() {
 		new_test_ext().execute_with(|| {
 			// If even one new validator fails, but all old validators were well-behaved,
@@ -1981,7 +1991,6 @@ fn can_update_all_config_items() {
 	new_test_ext().execute_with(|| {
 		const NEW_REDEMPTION_PERIOD_AS_PERCENTAGE: Percent = Percent::from_percent(10);
 		const NEW_MINIMUM_VALIDATOR_STAKE: u32 = 20_000;
-		const NEW_AUTHORITY_SET_MIN_SIZE: u32 = 0;
 		const NEW_EPOCH_DURATION: u32 = 1;
 		const NEW_AUCTION_PARAMETERS: SetSizeParameters =
 			SetSizeParameters { min_size: 3, max_size: 10, max_expansion: 10 };
@@ -1997,7 +2006,6 @@ fn can_update_all_config_items() {
 			MinimumValidatorStake::<Test>::get(),
 			FLIPPERINOS_PER_FLIP.saturating_mul(NEW_MINIMUM_VALIDATOR_STAKE.into())
 		);
-		assert_ne!(AuthoritySetMinSize::<Test>::get(), NEW_AUTHORITY_SET_MIN_SIZE);
 		assert_ne!(EpochDuration::<Test>::get(), NEW_EPOCH_DURATION as u64);
 		assert_ne!(AuctionParameters::<Test>::get(), NEW_AUCTION_PARAMETERS);
 		assert_ne!(MinimumReportedCfeVersion::<Test>::get(), NEW_MINIMUM_REPORTED_CFE_VERSION);
@@ -2012,7 +2020,6 @@ fn can_update_all_config_items() {
 				percentage: NEW_REDEMPTION_PERIOD_AS_PERCENTAGE,
 			},
 			PalletConfigUpdate::MinimumValidatorStake { min_stake: NEW_MINIMUM_VALIDATOR_STAKE },
-			PalletConfigUpdate::AuthoritySetMinSize { min_size: NEW_AUTHORITY_SET_MIN_SIZE },
 			PalletConfigUpdate::EpochDuration { blocks: NEW_EPOCH_DURATION },
 			PalletConfigUpdate::AuctionParameters { parameters: NEW_AUCTION_PARAMETERS },
 			PalletConfigUpdate::MinimumReportedCfeVersion {
@@ -2039,7 +2046,6 @@ fn can_update_all_config_items() {
 			MinimumValidatorStake::<Test>::get(),
 			FLIPPERINOS_PER_FLIP.saturating_mul(NEW_MINIMUM_VALIDATOR_STAKE.into())
 		);
-		assert_eq!(AuthoritySetMinSize::<Test>::get(), NEW_AUTHORITY_SET_MIN_SIZE);
 		assert_eq!(EpochDuration::<Test>::get(), NEW_EPOCH_DURATION as u64);
 		assert_eq!(AuctionParameters::<Test>::get(), NEW_AUCTION_PARAMETERS);
 		assert_eq!(MinimumReportedCfeVersion::<Test>::get(), NEW_MINIMUM_REPORTED_CFE_VERSION);
@@ -2070,6 +2076,56 @@ fn should_expire_all_previous_epochs() {
 		ValidatorPallet::expire_epochs_up_to(second_epoch, Weight::from_all(u64::MAX));
 
 		assert_eq!(HistoricalActiveEpochs::<Test>::get(ID), vec![(third_epoch, BOND)]);
+	});
+}
+
+#[test]
+fn postponed_epoch_expiry_does_not_skip_epochs() {
+	new_test_ext().execute_with(|| {
+		const BOND: u128 = 100;
+		ValidatorPallet::transition_to_next_epoch(vec![1, 2, 3, 4], BOND);
+		let larger_epoch = ValidatorPallet::current_epoch();
+		ValidatorPallet::transition_to_next_epoch(vec![1], BOND);
+		let smaller_epoch = ValidatorPallet::current_epoch();
+		ValidatorPallet::transition_to_next_epoch(vec![1], BOND);
+
+		// Expire genesis first, so that the larger epoch is the next one due.
+		ValidatorPallet::expire_epochs_up_to(GENESIS_EPOCH, Weight::from_all(u64::MAX));
+		assert_eq!(LastExpiredEpoch::<Test>::get(), GENESIS_EPOCH);
+		assert_eq!(larger_epoch, GENESIS_EPOCH + 1);
+
+		// Enough weight for the smaller epoch, but not for the larger one before it.
+		let weight = <() as WeightInfo>::expire_epoch(1);
+		assert!(!weight.all_gte(<() as WeightInfo>::expire_epoch(4)));
+		ValidatorPallet::expire_epochs_up_to(smaller_epoch, weight);
+
+		assert_eq!(LastExpiredEpoch::<Test>::get(), GENESIS_EPOCH);
+		assert!(HistoricalAuthorities::<Test>::contains_key(larger_epoch));
+		assert!(HistoricalAuthorities::<Test>::contains_key(smaller_epoch));
+
+		// The next expiry with enough weight catches up on the postponed epochs.
+		ValidatorPallet::expire_epochs_up_to(smaller_epoch, Weight::from_all(u64::MAX));
+
+		assert_eq!(LastExpiredEpoch::<Test>::get(), smaller_epoch);
+		assert!(!HistoricalAuthorities::<Test>::contains_key(larger_epoch));
+		assert!(!HistoricalAuthorities::<Test>::contains_key(smaller_epoch));
+	});
+}
+
+#[test]
+#[cfg_attr(debug_assertions, should_panic(expected = "Attempted to expire epoch"))]
+fn expiring_the_current_epoch_is_refused() {
+	new_test_ext().execute_with(|| {
+		let initial_last_expired = LastExpiredEpoch::<Test>::get();
+		ValidatorPallet::transition_to_next_epoch(vec![1], 100);
+		let current_epoch = ValidatorPallet::current_epoch();
+
+		ValidatorPallet::expire_epochs_up_to(current_epoch, Weight::from_all(u64::MAX));
+
+		// Only reached without debug assertions, where the guard logs instead of panicking.
+		assert_eq!(LastExpiredEpoch::<Test>::get(), initial_last_expired);
+		assert!(HistoricalAuthorities::<Test>::contains_key(GENESIS_EPOCH));
+		assert!(HistoricalAuthorities::<Test>::contains_key(current_epoch));
 	});
 }
 

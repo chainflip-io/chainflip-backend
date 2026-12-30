@@ -1,7 +1,8 @@
 #!/bin/bash
 set -e
 echo "Running full bouncer 🧪"
-./setup_for_test.sh
-NODE_COUNT=$1 LOCALNET=$LOCALNET pnpm vitest --maxConcurrency=100 run -t "GasLimitCcmSwaps"
-NODE_COUNT=$1 LOCALNET=$LOCALNET pnpm vitest --maxConcurrency=100 run -t "ConcurrentTests"
-NODE_COUNT=$1 LOCALNET=$LOCALNET pnpm vitest run -t "SerialTests2"
+source ./resolve_node_count.sh "$1"
+./setup_for_test.sh $NODE_COUNT
+NODE_COUNT=$NODE_COUNT LOCALNET=$LOCALNET pnpm vitest --maxConcurrency=100 run -t "GasLimitCcmSwaps"
+NODE_COUNT=$NODE_COUNT LOCALNET=$LOCALNET pnpm vitest --maxConcurrency=100 run -t "ConcurrentTests"
+NODE_COUNT=$NODE_COUNT LOCALNET=$LOCALNET pnpm vitest run -t "SerialTests2"

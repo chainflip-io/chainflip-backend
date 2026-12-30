@@ -14,6 +14,8 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
+mod zmtp_ping;
+
 use super::{
 	monitor::MonitorEvent, ConnectionState, P2PContext, PeerAdmission, PeerInfo, X25519KeyPair,
 	XPublicKey, ZmqPeerInfo, ACTIVITY_CHECK_INTERVAL, MAX_INACTIVITY_THRESHOLD,
@@ -480,4 +482,9 @@ mod peer_records {
 			})?;
 		}
 	}
+}
+
+#[test]
+fn bundled_libzmq_is_at_least_4_3_4() {
+	assert!(zmq::version() >= (4, 3, 4), "unexpected libzmq version: {:?}", zmq::version());
 }

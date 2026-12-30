@@ -20,6 +20,7 @@ use frame_support::migrations::VersionedMigration;
 
 mod assign_lp_role_to_delegators;
 mod build_delegators_by_operator_index;
+mod remove_authority_set_min_size;
 
 pub type PalletMigration<T> = (
 	VersionedMigration<
@@ -33,6 +34,13 @@ pub type PalletMigration<T> = (
 		11,
 		12,
 		build_delegators_by_operator_index::Migration<T>,
+		Pallet<T>,
+		<T as frame_system::Config>::DbWeight,
+	>,
+	VersionedMigration<
+		12,
+		13,
+		remove_authority_set_min_size::Migration<T>,
 		Pallet<T>,
 		<T as frame_system::Config>::DbWeight,
 	>,

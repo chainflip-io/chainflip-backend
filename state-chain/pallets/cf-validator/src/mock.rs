@@ -293,7 +293,6 @@ cf_test_utilities::impl_test_helpers! {
 			epoch_duration: EPOCH_DURATION,
 			bond: GENESIS_BOND,
 			redemption_period_as_percentage: REDEMPTION_PERCENTAGE_AT_GENESIS,
-			authority_set_min_size: MIN_AUTHORITY_SIZE,
 			auction_parameters: SetSizeParameters {
 				min_size: MIN_AUTHORITY_SIZE,
 				max_size: MAX_AUTHORITY_SIZE,

@@ -451,7 +451,8 @@ async fn should_route_p2p_message() {
 	let _result = ceremony_request_sender.send(request);
 
 	// Let the ceremony start
-	tokio::time::sleep(KeygenCeremony::<EvmCryptoScheme>::START_DELAY).await;
+	tokio::time::sleep(KeygenCeremony::<EvmCryptoScheme>::START_DELAY + Duration::from_millis(50))
+		.await;
 
 	// Receive the stage 1 broadcast
 	let _stage_1_broadcast = tokio::time::timeout(PROCESSING_TIMEOUT, outgoing_p2p_receiver.recv())

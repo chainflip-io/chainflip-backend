@@ -3766,13 +3766,13 @@ pub mod utilities {
 			Asset::HubUsdt |
 			Asset::TrxUsdt |
 			Asset::BscUsdt => 100, // $1
-			Asset::Flip => 40,                                    // ~$0.40
-			Asset::Eth | Asset::ArbEth => 250_000,                // ~$2,500
-			Asset::Dot | Asset::HubDot => 100,                    // ~$1
-			Asset::Btc | Asset::Wbtc | Asset::Cbbtc => 8_000_000, // ~$80,000
-			Asset::Sol => 10_000,                                 // ~$100
-			Asset::Trx => 30,                                     // ~$0.30
-			Asset::Bnb => 70_000,                                 // ~$700
+			Asset::Flip => 20,                                    // ~$0.20
+			Asset::Eth | Asset::ArbEth => 145_000,                // ~$1,450
+			Asset::Dot | Asset::HubDot => 60,                     // ~$0.60
+			Asset::Btc | Asset::Wbtc | Asset::Cbbtc => 4_500_000, // ~$45,000
+			Asset::Sol => 5_500,                                  // ~$55
+			Asset::Trx => 28,                                     // ~$0.28
+			Asset::Bnb => 43_000,                                 // ~$430
 		};
 
 		Price::from_usd_cents(asset, price_usd_cents)

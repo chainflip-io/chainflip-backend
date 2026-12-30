@@ -91,9 +91,6 @@ pub enum PalletConfigUpdate {
 	EpochDuration {
 		blocks: u32,
 	},
-	AuthoritySetMinSize {
-		min_size: AuthorityCount,
-	},
 	AuctionParameters {
 		parameters: SetSizeParameters,
 	},
@@ -115,7 +112,7 @@ pub enum PalletConfigUpdate {
 type RuntimeRotationState<T> =
 	RotationState<<T as Chainflip>::ValidatorId, <T as Chainflip>::Amount>;
 
-pub const STORAGE_VERSION_U16: u16 = 12;
+pub const STORAGE_VERSION_U16: u16 = 13;
 pub const STORAGE_VERSION: StorageVersion = StorageVersion::new(STORAGE_VERSION_U16);
 
 // Might be better to add the enum inside a struct rather than struct inside enum
@@ -320,11 +317,6 @@ pub mod pallet {
 	pub type HistoricalActiveEpochs<T: Config> =
 		StorageMap<_, Twox64Concat, ValidatorIdOf<T>, Vec<(EpochIndex, T::Amount)>, ValueQuery>;
 
-	/// The absolute minimum number of authority nodes for the next epoch.
-	#[pallet::storage]
-	#[pallet::getter(fn authority_set_min_size)]
-	pub type AuthoritySetMinSize<T> = StorageValue<_, AuthorityCount, ValueQuery>;
-
 	/// Auction parameters.
 	#[pallet::storage]
 	#[pallet::getter(fn auction_parameters)]
@@ -514,8 +506,6 @@ pub mod pallet {
 		InvalidAccountPeerMappingSignature,
 		/// Invalid redemption period.
 		InvalidRedemptionPeriod,
-		/// Invalid minimum authority set size.
-		InvalidAuthoritySetMinSize,
 		/// Auction parameters are invalid.
 		InvalidAuctionParameters,
 		/// The dynamic set size ranges are inconsistent.
@@ -659,9 +649,12 @@ pub mod pallet {
 							let num_failed_candidates = offenders.intersection(&rotation_state.authority_candidates()).count();
 							// TODO: Punish a bit more here? Some of these nodes are already an authority and have failed to participate in handover.
 							// So given they're already not going to be in the set, excluding them from the set may not be enough punishment.
-							if num_failed_candidates > 0 {
+							// With no offenders at all, this may be a failed key verification, which
+							// `key_handover` can't resume from: only a new keygen can.
+							if num_failed_candidates > 0 || offenders.is_empty() {
 								log::warn!(
-									"{num_failed_candidates} authority candidate(s) failed to participate in key handover. Retrying from keygen.",
+									"Key handover failed, blaming {num_failed_candidates} authority candidate(s) out of {} offender(s). Retrying from keygen.",
+									offenders.len(),
 								);
 								if let Err(error) =
 									Self::try_restart_keygen(rotation_state, &offenders, "handover failure")
@@ -771,14 +764,6 @@ pub mod pallet {
 					<MinimumValidatorStake<T>>::set(
 						FLIPPERINOS_PER_FLIP.saturating_mul(min_stake.into()).into(),
 					);
-				},
-				PalletConfigUpdate::AuthoritySetMinSize { min_size } => {
-					ensure!(
-						min_size <= <Self as EpochInfo>::current_authority_count(),
-						Error::<T>::InvalidAuthoritySetMinSize
-					);
-
-					AuthoritySetMinSize::<T>::put(min_size);
 				},
 				PalletConfigUpdate::EpochDuration { blocks } => {
 					ensure!(blocks > 0, Error::<T>::InvalidEpochDuration);
@@ -1521,7 +1506,6 @@ pub mod pallet {
 		pub epoch_duration: BlockNumberFor<T>,
 		pub bond: T::Amount,
 		pub redemption_period_as_percentage: Percent,
-		pub authority_set_min_size: AuthorityCount,
 		pub auction_parameters: SetSizeParameters,
 		pub max_authority_set_contraction_percentage: Percent,
 	}
@@ -1533,7 +1517,6 @@ pub mod pallet {
 				epoch_duration: Zero::zero(),
 				bond: Default::default(),
 				redemption_period_as_percentage: Zero::zero(),
-				authority_set_min_size: Zero::zero(),
 				auction_parameters: SetSizeParameters {
 					min_size: 3,
 					max_size: 15,
@@ -1552,7 +1535,6 @@ pub mod pallet {
 			EpochDuration::<T>::set(self.epoch_duration);
 			CurrentRotationPhase::<T>::set(RotationPhase::Idle);
 			RedemptionPeriodAsPercentage::<T>::set(self.redemption_period_as_percentage);
-			AuthoritySetMinSize::<T>::set(self.authority_set_min_size);
 			MaxAuthoritySetContractionPercentage::<T>::set(
 				self.max_authority_set_contraction_percentage,
 			);
@@ -1745,10 +1727,18 @@ impl<T: Config> Pallet<T> {
 	}
 
 	fn expire_epochs_up_to(latest_epoch_to_expire: EpochIndex, remaining_weight: Weight) -> Weight {
+		let current_epoch = CurrentEpoch::<T>::get();
+		if latest_epoch_to_expire >= current_epoch {
+			// The expiry schedule is inconsistent, so no epoch in it can be trusted to have
+			// reached expiry. Skipping only delays cleanup: the next scheduled expiry covers it.
+			cf_runtime_utilities::log_or_panic!(
+				"Attempted to expire epoch {latest_epoch_to_expire}, but the current epoch is {current_epoch}."
+			);
+			return Weight::zero();
+		}
 		let mut weight_used = Weight::from_parts(0, 0);
 		LastExpiredEpoch::<T>::mutate(|last_expired_epoch| {
-			let first_unexpired_epoch = *last_expired_epoch + 1;
-			for epoch in first_unexpired_epoch..=latest_epoch_to_expire {
+			for epoch in last_expired_epoch.saturating_add(1)..=latest_epoch_to_expire {
 				let required_weight = T::ValidatorWeightInfo::expire_epoch(
 					HistoricalAuthorities::<T>::decode_len(epoch).unwrap_or_default() as u32,
 				);
@@ -1765,6 +1755,9 @@ impl<T: Config> Pallet<T> {
 						required_weight.ref_time(),
 						remaining_weight.ref_time(),
 					);
+					// Epochs must expire in order: `LastExpiredEpoch` implies all earlier epochs
+					// are expired.
+					break;
 				}
 			}
 		});

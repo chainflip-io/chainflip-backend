@@ -47,6 +47,7 @@ jobs:
     needs: [build]
     uses: ./.github/workflows/_24_docker.yml
     with:
+      ghcr_repository: chainflip-io/chainflip-backend
       network: "berghain"
       environment: "production"
       save_tags: "berghain-${{ github.ref_name }}"

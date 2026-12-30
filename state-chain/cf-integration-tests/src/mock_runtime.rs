@@ -227,7 +227,6 @@ impl ExtBuilder {
 				redemption_period_as_percentage: Percent::from_percent(
 					REDEMPTION_PERIOD_AS_PERCENTAGE,
 				),
-				authority_set_min_size: self.min_authorities,
 				auction_parameters: SetSizeParameters {
 					min_size: self.min_authorities,
 					max_size: self.max_authorities,

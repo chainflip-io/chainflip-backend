@@ -58,7 +58,7 @@ cf-proc-macros = { workspace = true }
 [dev-dependencies]
 serde_json = { workspace = true, default-features = true }
 tempfile = { workspace = true }
-reqwest = { workspace = true, features = ["rustls-tls"] }
+reqwest = { workspace = true }
 derive-where = { workspace = true }
 
 [features]
