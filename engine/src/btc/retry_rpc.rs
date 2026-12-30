@@ -21,9 +21,8 @@ use crate::{
 	btc::rpc::MempoolInfo,
 	retrier::{Attempt, RequestLog, RetrierClient, MAX_RPC_RETRY_DELAY},
 	settings::{HttpBasicAuthEndpoint, NodeContainer},
-	witness::common::chain_source::{ChainClient, Header},
 };
-use cf_chains::{btc::BitcoinNetwork, Bitcoin};
+use cf_chains::btc::BitcoinNetwork;
 use core::time::Duration;
 
 use anyhow::Result;
@@ -192,38 +191,6 @@ impl BtcRpcApi for BtcRetryRpcClient {
 					Box::pin(async move { client.mempool_entries(txids).await })
 				}),
 				2,
-			)
-			.await
-	}
-}
-
-#[async_trait::async_trait]
-impl ChainClient for BtcRetryRpcClient {
-	type Index = <Bitcoin as cf_chains::Chain>::ChainBlockNumber;
-	type Hash = BlockHash;
-	type Data = ();
-
-	async fn header_at_index(
-		&self,
-		index: Self::Index,
-	) -> Header<Self::Index, Self::Hash, Self::Data> {
-		self.retry_client
-			.request(
-				RequestLog::new("header_at_index".to_string(), Some(format!("{index}"))),
-				Box::pin(move |client| {
-					Box::pin(async move {
-						let block_hash = client.block_hash(index).await?;
-						let block_header = client.block_header(block_hash).await?;
-						assert_eq!(block_header.height, index);
-
-						Ok(Header {
-							index,
-							hash: block_hash,
-							parent_hash: block_header.previous_block_hash,
-							data: (),
-						})
-					})
-				}),
 			)
 			.await
 	}

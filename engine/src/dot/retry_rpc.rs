@@ -16,14 +16,10 @@
 
 use crate::{
 	dot::{cached_rpc::DotRetryRpcApiWithResult, http_rpc::DotRpcClientBuilder},
-	retrier::{Attempt, RetryLimitReturn, MAX_RPC_RETRY_DELAY},
+	retrier::{Attempt, MAX_RPC_RETRY_DELAY},
 	settings::{HttpEndpoint, NodeContainer},
-	witness::common::chain_source::{ChainClient, Header},
 };
-use cf_chains::{
-	dot::{PolkadotAccountId, RuntimeVersion},
-	Polkadot,
-};
+use cf_chains::dot::{PolkadotAccountId, RuntimeVersion};
 use cf_primitives::{chains::assets::hub::Asset as HubAsset, PolkadotBlockNumber};
 use cf_utilities::task_scope::Scope;
 use core::{future::Future, time::Duration};
@@ -135,149 +131,12 @@ where
 }
 
 #[async_trait::async_trait]
-pub trait DotRetryRpcApi: Clone {
-	async fn block_hash(&self, block_number: PolkadotBlockNumber) -> Option<PolkadotHash>;
-
-	async fn finalized_head(&self) -> PolkadotHash;
-
-	async fn header(&self, block_hash: PolkadotHash) -> Option<PolkadotHeader>;
-
-	async fn extrinsics(&self, block_hash: PolkadotHash) -> Vec<Bytes>;
-
-	async fn events<R: RetryLimitReturn>(
-		&self,
-		block_hash: PolkadotHash,
-		parent_hash: PolkadotHash,
-		retry_limit: R,
-	) -> R::ReturnType<Option<Events<PolkadotConfig>>>;
-
-	async fn runtime_version(&self, block_hash: Option<PolkadotHash>) -> RuntimeVersion;
-
-	async fn liquid_account_balance(
-		&self,
-		account_id: PolkadotAccountId,
-		asset: HubAsset,
-		block_hash: PolkadotHash,
-	) -> u128;
-}
-
-#[async_trait::async_trait]
 pub trait DotRetrySigningRpcApi {
 	async fn submit_raw_encoded_extrinsic(
 		&self,
 		encoded_bytes: Vec<u8>,
 		mode: SubmissionMode,
 	) -> anyhow::Result<PolkadotHash>;
-}
-
-#[async_trait::async_trait]
-impl DotRetryRpcApi for DotRetryRpcClient {
-	async fn block_hash(&self, block_number: PolkadotBlockNumber) -> Option<PolkadotHash> {
-		self.rpc_retry_client
-			.request(
-				RequestLog::new("block_hash".to_string(), Some(format!("{block_number}"))),
-				Box::pin(move |client| {
-					Box::pin(
-						async move { client.http_client().await.block_hash(block_number).await },
-					)
-				}),
-			)
-			.await
-	}
-
-	async fn finalized_head(&self) -> PolkadotHash {
-		self.rpc_retry_client
-			.request(
-				RequestLog::new("finalized_head".to_string(), None),
-				Box::pin(move |client| {
-					Box::pin(async move { client.http_client().await.finalized_head().await })
-				}),
-			)
-			.await
-	}
-
-	async fn header(&self, block_hash: PolkadotHash) -> Option<PolkadotHeader> {
-		self.rpc_retry_client
-			.request(
-				RequestLog::new("header".to_string(), Some(format!("{block_hash:?}"))),
-				Box::pin(move |client| {
-					Box::pin(async move { client.http_client().await.header(block_hash).await })
-				}),
-			)
-			.await
-	}
-
-	async fn extrinsics(&self, block_hash: PolkadotHash) -> Vec<Bytes> {
-		self.rpc_retry_client
-			.request(
-				RequestLog::new("extrinsics".to_string(), Some(format!("{block_hash:?}"))),
-				Box::pin(move |client| {
-					Box::pin(async move {
-						client.http_client().await.extrinsics(block_hash).await?.ok_or(anyhow!(
-						"Block not found when querying for extrinsics at block hash {block_hash:?}"
-					))
-					})
-				}),
-			)
-			.await
-	}
-
-	async fn events<R: RetryLimitReturn>(
-		&self,
-		block_hash: PolkadotHash,
-		parent_hash: PolkadotHash,
-		retry_limit: R,
-	) -> R::ReturnType<Option<Events<PolkadotConfig>>> {
-		self.rpc_retry_client
-			.request_with_limit(
-				RequestLog::new("events".to_string(), Some(format!("{block_hash:?}"))),
-				Box::pin(move |client: DotRpcClientBuilder| {
-					Box::pin(async move {
-						client.http_client().await.events(block_hash, parent_hash).await
-					})
-				}),
-				retry_limit,
-			)
-			.await
-	}
-
-	async fn runtime_version(&self, block_hash: Option<PolkadotHash>) -> RuntimeVersion {
-		self.rpc_retry_client
-			.request(
-				RequestLog::new("runtime_version".to_string(), None),
-				Box::pin(move |client| {
-					Box::pin(
-						async move { client.http_client().await.runtime_version(block_hash).await },
-					)
-				}),
-			)
-			.await
-	}
-
-	async fn liquid_account_balance(
-		&self,
-		account_id: PolkadotAccountId,
-		asset: HubAsset,
-		block_hash: PolkadotHash,
-	) -> u128 {
-		self.rpc_retry_client
-			.request(
-				RequestLog::new(
-					"liquid_account_balance".to_string(),
-					Some(format!("{account_id:?}, {asset:?}, {block_hash:?}")),
-				),
-				Box::pin(move |client| {
-					Box::pin(async move {
-						client
-							.http_client()
-							.await
-							.liquid_account_balance(account_id, asset, block_hash)
-							.await
-					})
-				}),
-			)
-			.await
-	}
 }
 
 #[async_trait::async_trait]
@@ -420,53 +279,6 @@ impl DotRetryRpcApiWithResult for DotRetryRpcClient {
 	}
 }
 
-#[async_trait::async_trait]
-impl ChainClient for DotRetryRpcClient {
-	type Index = <Polkadot as cf_chains::Chain>::ChainBlockNumber;
-	type Hash = PolkadotHash;
-	type Data = Events<PolkadotConfig>;
-
-	async fn header_at_index(
-		&self,
-		index: Self::Index,
-	) -> Header<Self::Index, Self::Hash, Self::Data> {
-		self.rpc_retry_client
-			.request(
-				RequestLog::new("header_at_index".to_string(), Some(format!("{index}"))),
-				Box::pin(move |client_builder| {
-					Box::pin(async move {
-						let client = client_builder.http_client().await;
-						let block_hash = client
-							.block_hash(index)
-							.await?
-							// TODO: Make these just return Result?
-							.ok_or(anyhow!("No block hash found for index {index}"))?;
-						let header = client
-							.block(block_hash)
-							.await?
-							.ok_or(anyhow!("No block found for block hash {block_hash:?}"))?
-							.block
-							.header;
-
-						assert_eq!(index, header.number);
-
-						let events = client
-							.events(block_hash, header.parent_hash)
-							.await?
-							.ok_or(anyhow!("No events found for block hash {block_hash:?}"))?;
-						Ok(Header {
-							index,
-							hash: block_hash,
-							parent_hash: Some(header.parent_hash),
-							data: events,
-						})
-					})
-				}),
-			)
-			.await
-	}
-}
-
 #[cfg(test)]
 pub mod mocks {
 	use super::*;
@@ -477,28 +289,6 @@ pub mod mocks {
 
 			impl Clone for DotRpcClient {
 				fn clone(&self) -> Self;
-			}
-
-			#[async_trait::async_trait]
-			impl DotRetryRpcApi for DotRpcClient {
-				async fn block_hash(&self, block_number: PolkadotBlockNumber) -> Option<PolkadotHash>;
-
-				async fn finalized_head(&self) -> PolkadotHash;
-
-				async fn header(&self, block_hash: PolkadotHash) -> Option<PolkadotHeader>;
-
-				async fn extrinsics(&self, block_hash: PolkadotHash) -> Vec<Bytes>;
-
-				async fn events<R: RetryLimitReturn>(&self, block_hash: PolkadotHash, parent_hash: PolkadotHash, retry_limit: R) -> R::ReturnType<Option<Events<PolkadotConfig>>>;
-
-				async fn runtime_version(&self, block_hash: Option<PolkadotHash>) -> RuntimeVersion;
-
-				async fn liquid_account_balance(
-					&self,
-					account_id: PolkadotAccountId,
-					asset: HubAsset,
-					block_hash: PolkadotHash,
-				) -> u128;
 			}
 
 			#[async_trait::async_trait]
@@ -573,9 +363,9 @@ mod tests {
 	use super::{submit_with_mode, PolkadotHash, MAX_BROADCAST_RETRIES};
 	use crate::{
 		dot::retry_rpc::{
-			DotRetryRpcApi, DotRetryRpcClient, DotRetrySigningRpcApi, SubmissionMode,
+			DotRetryRpcApiWithResult, DotRetryRpcClient, DotRetrySigningRpcApi, SubmissionMode,
 		},
-		retrier::{NoRetryLimit, RetrierClient, MAX_RPC_RETRY_DELAY},
+		retrier::{RetrierClient, MAX_RPC_RETRY_DELAY},
 		settings::{HttpEndpoint, NodeContainer},
 	};
 
@@ -677,16 +467,16 @@ mod tests {
 				)
 				.unwrap();
 
-				let hash = dot_retry_rpc_client.block_hash(1).await.unwrap();
+				let hash = dot_retry_rpc_client.block_hash(1).await.unwrap().unwrap();
 				println!("Block hash: {}", hash);
 
-				let extrinsics = dot_retry_rpc_client.extrinsics(hash).await;
+				let extrinsics = dot_retry_rpc_client.extrinsics(hash).await.unwrap();
 				println!("extrinsics: {:?}", extrinsics);
 
-				let events = dot_retry_rpc_client.events(hash, hash, NoRetryLimit).await;
+				let events = dot_retry_rpc_client.events(hash, hash).await.unwrap();
 				println!("Events: {:?}", events);
 
-				let runtime_version = dot_retry_rpc_client.runtime_version(None).await;
+				let runtime_version = dot_retry_rpc_client.runtime_version(None).await.unwrap();
 				println!("Runtime version: {:?}", runtime_version);
 
 				let hash = dot_retry_rpc_client

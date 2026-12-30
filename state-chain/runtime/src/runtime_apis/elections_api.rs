@@ -23,7 +23,7 @@ decl_runtime_apis!(
 	/// Of course it doesn't explain everything, e.g. there's a very useful
 	/// `#[renamed($OLD_NAME, $VERSION)]` attribute which will handle renaming
 	/// of apis automatically.
-	#[api_version(5)]
+	#[api_version(20400)]
 	pub trait ElectoralRuntimeApi {
 		/// Returns SCALE encoded `Option<ElectoralDataFor<state_chain_runtime::Runtime,
 		/// Instance>>`

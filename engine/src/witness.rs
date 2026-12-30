@@ -18,7 +18,6 @@ pub mod arb_elections;
 pub mod bsc_elections;
 pub mod btc;
 pub mod common;
-pub mod dot;
 pub mod eth;
 pub mod eth_elections;
 pub mod evm;
