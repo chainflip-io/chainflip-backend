@@ -501,6 +501,22 @@ fn rejects_invalid_swap_deposit() {
 				Asset::Dot,
 				EncodedAddress::Dot(Default::default()),
 				0,
+				Some(ccm.clone()),
+				0,
+				Default::default(),
+				REFUND_PARAMS,
+				None,
+			),
+			Error::<Test>::CcmUnsupportedForTargetChain
+		);
+
+		assert_noop!(
+			Swapping::request_swap_deposit_address_with_affiliates(
+				RuntimeOrigin::signed(BROKER),
+				Asset::Eth,
+				Asset::HubDot,
+				EncodedAddress::Hub(Default::default()),
+				0,
 				Some(ccm),
 				0,
 				Default::default(),
