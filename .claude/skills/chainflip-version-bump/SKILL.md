@@ -1,6 +1,6 @@
 ---
 name: chainflip-version-bump
-description: Use when bumping the Chainflip runtime version on the (e.g. 2.1 to 2.2), removing old migrations, and updating engine/runtime versions. Triggered by phrases like "version bump", "bump to X.Y", "remove old migrations", "prepare next release".
+description: Use when bumping the Chainflip runtime version on `main` (e.g. 2.1 to 2.2), removing old migrations, and updating engine/runtime versions. Triggered by phrases like "version bump", "bump to X.Y", "remove old migrations", "prepare next release".
 ---
 
 # Chainflip Version Bump
@@ -13,7 +13,7 @@ Bump all crate versions, clean up old migrations, and update engine versioning f
 
 A major/minor version bump (e.g. 2.1 -> 2.2) involves three coordinated changes:
 
-1. **Cargo.toml versions** across ~13 crates
+1. **Cargo.toml versions** across ~12 crates
 2. **Engine versioning** (old/new dylib references)
 3. **Runtime migrations** (clean up old VersionedMigrations, reset the release-specific migration tuple)
 
@@ -166,8 +166,12 @@ These are typically `sed` commands, extra steps, or patched values that were nee
 ### 7. Update Cargo.lock
 
 ```bash
-cargo generate-lockfile
+cargo update --workspace
+git diff Cargo.lock   # only the Chainflip crates' own version lines should change
 ```
+
+This skill bumps Chainflip's own release version, not its dependencies. Don't use `cargo generate-lockfile` or a bare
+`cargo update`: they upgrade third-party dependencies too.
 
 ### 8. Verify Compilation
 
