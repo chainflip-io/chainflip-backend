@@ -78,7 +78,7 @@ use cf_chains::{
 		api::{EvmChainId, EvmEnvironmentProvider, EvmReplayProtection},
 		Address as EvmAddress, EvmCrypto, Transaction,
 	},
-	hub::{api::AssethubApi, OutputAccountId},
+	hub::{api::AssethubApi, ccm_account_id, OutputAccountId},
 	instances::{
 		ArbitrumInstance, AssethubInstance, BitcoinInstance, BscInstance, EthereumInstance,
 		PolkadotInstance, SolanaInstance, TronInstance,
@@ -721,9 +721,7 @@ impl Get<RuntimeVersion> for HubEnvironment {
 
 impl Get<Option<OutputAccountId>> for HubEnvironment {
 	fn get() -> Option<OutputAccountId> {
-		// Use deposit channel ids without opening a deposit channel, to prevent
-		// collisions.
-		AssethubIngressEgress::allocate_next_channel_id().ok()
+		ccm_account_id(Environment::next_assethub_output_account_id())
 	}
 }
 

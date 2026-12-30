@@ -61,7 +61,7 @@ pub trait AssethubEnvironment {
 	}
 
 	fn runtime_version() -> RuntimeVersion;
-	fn get_new_output_channel_id() -> Option<OutputAccountId>;
+	fn next_ccm_account_id() -> Option<OutputAccountId>;
 }
 
 impl<
@@ -78,7 +78,7 @@ impl<
 		Self::get()
 	}
 
-	fn get_new_output_channel_id() -> Option<OutputAccountId> {
+	fn next_ccm_account_id() -> Option<OutputAccountId> {
 		Self::get()
 	}
 }
@@ -168,7 +168,7 @@ where
 		message: Vec<u8>,
 		_ccm_additional_data: DecodedCcmAdditionalData,
 	) -> Result<Self, ExecutexSwapAndCallError> {
-		// Checked before a nonce or channel id is allocated, since neither is returned on failure.
+		// Checked before a nonce or account id is allocated, since neither is returned on failure.
 		if !ForeignChain::Assethub.ccm_support() {
 			return Err(ExecutexSwapAndCallError::Unsupported)
 		}
@@ -179,11 +179,11 @@ where
 		) {
 			Ok(xcm_call) => {
 				let vault = E::try_vault_account().ok_or(ExecutexSwapAndCallError::NoVault)?;
-				let output_channel_id = E::get_new_output_channel_id()
-					.ok_or(ExecutexSwapAndCallError::NoChannelAvailable)?;
+				let ccm_account_id =
+					E::next_ccm_account_id().ok_or(ExecutexSwapAndCallError::NoChannelAvailable)?;
 				Ok(Self::ExecuteXSwapAndCall(execute_x_swap_and_call::extrinsic_builder(
 					E::replay_protection(false),
-					output_channel_id,
+					ccm_account_id,
 					transfer_param,
 					vault,
 					xcm_call,
@@ -308,7 +308,7 @@ mod tests {
 		fn runtime_version() -> RuntimeVersion {
 			unreachable!()
 		}
-		fn get_new_output_channel_id() -> Option<OutputAccountId> {
+		fn next_ccm_account_id() -> Option<OutputAccountId> {
 			unreachable!()
 		}
 	}
