@@ -2,7 +2,7 @@ use cf_core_definitions::protocol2::Client;
 use cf_core_std_protocols::{byte_wire::ByteInterface, port::*};
 use cf_core_std_tokio_utils::port::new_bounded_async_port;
 use cf_utilities::task_scope::Scope;
-use chainflip_engine::engine_signer_connection::engine_signer_protocol_v1;
+// use chainflip_engine::engine_signer_connection::engine_signer_protocol_v1;
 use std::net::SocketAddr;
 // use chainflip_engine::engine_signer_connection::{
 // 	self, engine_signer_protocol_v1, lift_port, Port,
@@ -38,7 +38,7 @@ pub fn start_engine_communicator<'env>(
 	);
 
 	let mut plain_port: Port<EngineToSigner, SignerToEngine> =
-		lift_port(engine_signer_protocol_v1::Codec, engine_signer_protocol_v1::Codec, coded_port);
+		lift_port::<Client, _, _, _, _>(coded_port);
 
 	let (incoming_message_sender, incoming_message_receiver) =
 		engine_p2p::fair_channel::fair_channel(engine_p2p::core::INCOMING_MESSAGE_PER_PEER_LIMIT);

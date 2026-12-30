@@ -121,6 +121,7 @@ pub mod pallet {
 		type AccountId = T::AccountId;
 		type BlockNumber = BlockNumberFor<T>;
 		type ValidatorId = T::ValidatorId;
+		type BlockHash = u8;
 	}
 
 	const STATECHAIN_MULTISIGNER_PROTOCOL_V1_STATE<T: Config>: statechain_multisigner_protocol_v1::State<ConfiguredStatechainTypes<T>, FrameStorage> =

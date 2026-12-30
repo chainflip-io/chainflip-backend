@@ -3,7 +3,10 @@
 use std::{future::Future, io, net::SocketAddr};
 
 use cf_core_definitions::protocol2::Client;
-use cf_core_std_protocols::{byte_wire::ByteInterface, port::AsyncPort};
+use cf_core_std_protocols::{
+	byte_wire::{ByteInterface, ByteVec},
+	port::AsyncPort,
+};
 use tokio::{
 	net::TcpStream,
 	sync::mpsc,
@@ -17,8 +20,8 @@ use super::{byte_port, drain, relay_tcp, CONNECT_TIMEOUT, RECONNECT_DELAY};
 /// protected endpoint: `connect` cannot prove that the route actually traverses WireGuard.
 pub async fn run<E>(
 	server: SocketAddr,
-	mut outbound: mpsc::Receiver<Vec<u8>>,
-	inbound: &mpsc::Sender<Result<Vec<u8>, E>>,
+	mut outbound: mpsc::Receiver<ByteVec>,
+	inbound: &mpsc::Sender<Result<ByteVec, E>>,
 ) {
 	while !inbound.is_closed() {
 		// Drop anything queued for the previous connection or while disconnected.
@@ -42,8 +45,8 @@ pub fn run_with_port(
 
 async fn connection<E>(
 	server: SocketAddr,
-	outbound: &mut mpsc::Receiver<Vec<u8>>,
-	inbound: &mpsc::Sender<Result<Vec<u8>, E>>,
+	outbound: &mut mpsc::Receiver<ByteVec>,
+	inbound: &mpsc::Sender<Result<ByteVec, E>>,
 ) -> io::Result<()> {
 	let stream = timeout(CONNECT_TIMEOUT, TcpStream::connect(server)).await??;
 	relay_tcp(stream, outbound, inbound).await

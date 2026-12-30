@@ -10,6 +10,7 @@ extern crate alloc;
 pub mod imports;
 pub mod protocol;
 pub mod protocol2;
+pub mod roles;
 mod storage;
 mod types;
 

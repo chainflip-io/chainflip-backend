@@ -14,4 +14,5 @@ impl BasicTypes for StdStatechainTypes {
 	type AccountId = AccountId;
 	type ValidatorId = AccountId;
 	type BlockNumber = u32;
+	type BlockHash = [u8; 64];
 }

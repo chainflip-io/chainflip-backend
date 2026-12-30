@@ -22,6 +22,11 @@ pub struct ProtocolVersionRange {
 	max: ProtocolVersion,
 }
 
+pub enum Either<A, B> {
+	Left(A),
+	Right(B),
+}
+
 // --------------- the types on the statechain -------------------
 
 pub trait CommonTraits = core::fmt::Debug
@@ -37,4 +42,5 @@ pub trait BasicTypes: 'static {
 	type AccountId: CommonTraits;
 	type ValidatorId: CommonTraits + Ord;
 	type BlockNumber: CommonTraits;
+	type BlockHash: CommonTraits;
 }

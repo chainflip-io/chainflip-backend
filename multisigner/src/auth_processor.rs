@@ -2,6 +2,8 @@ use std::{collections::BTreeMap, sync::Arc};
 
 use cf_core_statechain_multisigner_protocol::comm_key_store::{v1::*, Protocol};
 
+/*
+
 type CeremonyId = u8;
 type CeremonyState = u8;
 
@@ -95,17 +97,18 @@ enum ToAuthMessage {
 
 // -------------- general protocol definition -------------------- //
 
-pub trait Wire: 'static {
-	type Message: 'static + Send;
-	type Error: 'static + Send;
-	// type SendError: 'static + Send;
-	// type RecvError: 'static + Send;
-	// type WireIdentity: 'static + Send;
-}
+// pub trait Wire: 'static {
+// 	type Message: 'static + Send;
+// 	type Error: 'static + Send;
+// 	// type SendError: 'static + Send;
+// 	// type RecvError: 'static + Send;
+// 	// type WireIdentity: 'static + Send;
+// }
 
-pub trait Interface {
-	type Incoming: Wire;
-	type Outgoing: Wire;
-}
+// pub trait Interface {
+// 	type Incoming: Wire;
+// 	type Outgoing: Wire;
+// }
 
-pub struct Port<I: Interface> {}
+
+ */

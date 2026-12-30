@@ -1,7 +1,7 @@
 //! Minimal point-to-point TCP link between two fixed peers, e.g. over an OS-managed WireGuard
 //! tunnel.
 //!
-//! Frames with plain `Vec<u8>` and tokio's read/write helpers, so peer-controlled bytes never
+//! Frames with plain `ByteVec` and tokio's read/write helpers, so peer-controlled bytes never
 //! pass through `bytes` or `tokio-util` codecs.
 //!
 //! The client connects out with [`client::run`], so it has no listening socket. The server
@@ -22,7 +22,7 @@
 //! channel capacities times the maximum frame size; reads wait on the inbound channel, which
 //! pushes back on the peer via TCP.
 //!
-//! The inbound channel carries `Result<Vec<u8>, E>` so that it can feed a port whose wire has
+//! The inbound channel carries `Result<ByteVec, E>` so that it can feed a port whose wire has
 //! an error type; the link itself only ever sends `Ok`.
 
 #![forbid(unsafe_code)]
@@ -34,7 +34,7 @@ use std::{io, time::Duration};
 
 use cf_core_definitions::protocol2::{Interface, Role};
 use cf_core_std_protocols::{
-	byte_wire::{ByteInterface, ByteWire, ByteWireError},
+	byte_wire::{ByteInterface, ByteVec, ByteVecError},
 	port::AsyncPort,
 };
 use futures::{future, SinkExt, StreamExt};
@@ -61,8 +61,8 @@ pub const USER_TIMEOUT: Duration = Duration::from_secs(30);
 /// Applies the shared socket options, then relays until either direction ends.
 pub async fn relay_tcp<E>(
 	stream: TcpStream,
-	outbound: &mut mpsc::Receiver<Vec<u8>>,
-	inbound: &mpsc::Sender<Result<Vec<u8>, E>>,
+	outbound: &mut mpsc::Receiver<ByteVec>,
+	inbound: &mpsc::Sender<Result<ByteVec, E>>,
 ) -> io::Result<()> {
 	stream.set_nodelay(true)?;
 	let socket = SockRef::from(&stream);
@@ -80,8 +80,8 @@ pub async fn relay_tcp<E>(
 /// Returns when either direction ends; dropping the stream closes the connection.
 async fn relay<E>(
 	stream: impl AsyncRead + AsyncWrite,
-	outbound: &mut mpsc::Receiver<Vec<u8>>,
-	inbound: &mpsc::Sender<Result<Vec<u8>, E>>,
+	outbound: &mut mpsc::Receiver<ByteVec>,
+	inbound: &mpsc::Sender<Result<ByteVec, E>>,
 ) -> io::Result<()> {
 	let (mut reader, mut writer) = tokio::io::split(stream);
 
@@ -97,11 +97,11 @@ async fn relay<E>(
 	};
 	let write = async {
 		while let Some(body) = outbound.recv().await {
-			if body.len() > MAX_FRAME_BYTES {
+			if body.data.len() > MAX_FRAME_BYTES {
 				// The peer would reject it anyway; don't tear down the link for it.
 				continue;
 			}
-			write_frame(&mut writer, &body).await?;
+			write_frame(&mut writer, &body.data).await?;
 		}
 		Ok(())
 	};
@@ -112,7 +112,7 @@ async fn relay<E>(
 }
 
 /// Returns `None` on a clean end of stream between frames.
-pub async fn read_frame(reader: &mut (impl AsyncRead + Unpin)) -> io::Result<Option<Vec<u8>>> {
+pub async fn read_frame(reader: &mut (impl AsyncRead + Unpin)) -> io::Result<Option<ByteVec>> {
 	let length = match reader.read_u32().await {
 		Ok(length) => length,
 		Err(error) if error.kind() == io::ErrorKind::UnexpectedEof => return Ok(None),
@@ -125,7 +125,7 @@ pub async fn read_frame(reader: &mut (impl AsyncRead + Unpin)) -> io::Result<Opt
 	}
 	let mut frame = vec![0; length];
 	reader.read_exact(&mut frame).await?;
-	Ok(Some(frame))
+	Ok(Some(ByteVec { data: frame }))
 }
 
 pub async fn write_frame(writer: &mut (impl AsyncWrite + Unpin), body: &[u8]) -> io::Result<()> {
@@ -138,7 +138,7 @@ pub fn oversized() -> io::Error {
 	io::Error::new(io::ErrorKind::InvalidData, "frame exceeds maximum length")
 }
 
-pub fn drain(outbound: &mut mpsc::Receiver<Vec<u8>>) {
+pub fn drain(outbound: &mut mpsc::Receiver<ByteVec>) {
 	while outbound.try_recv().is_ok() {}
 }
 
@@ -147,25 +147,26 @@ pub fn drain(outbound: &mut mpsc::Receiver<Vec<u8>>) {
 fn byte_port<R: Role>(
 	limit: usize,
 ) -> (
-	mpsc::Sender<Result<Vec<u8>, ByteWireError>>,
-	mpsc::Receiver<Vec<u8>>,
+	mpsc::Sender<Result<ByteVec, ByteVecError>>,
+	mpsc::Receiver<ByteVec>,
 	AsyncPort<R, ByteInterface>,
 )
 where
-	ByteInterface: Interface<R, Incoming = ByteWire, Outgoing = ByteWire>,
+	ByteInterface: Interface<R, Incoming = ByteVec, Outgoing = ByteVec>,
 {
 	let (inbound_sender, inbound_receiver) = mpsc::channel(limit);
 	let (outbound_sender, outbound_receiver) = mpsc::channel(limit);
 
 	let port = AsyncPort {
 		incoming: Box::pin(
-			ReceiverStream::new(inbound_receiver)
-				.map(|frame: Result<Vec<u8>, ByteWireError>| frame.map(|data| ByteWire { data })),
+			ReceiverStream::new(inbound_receiver), /* .map(|frame: Result<ByteVec,
+			                                        * ByteVecError>| frame.map(|data| ByteVec {
+			                                        * data })), */
 		),
 		outgoing: Box::pin(
 			PollSender::new(outbound_sender)
-				.sink_map_err(|_| ByteWireError::Closed)
-				.with(|wire: ByteWire| future::ready(Ok::<_, ByteWireError>(wire.data))),
+				.sink_map_err(|_| ByteVecError::Closed)
+				.with(|wire: ByteVec| future::ready(Ok::<_, ByteVecError>(wire))),
 		),
 	};
 

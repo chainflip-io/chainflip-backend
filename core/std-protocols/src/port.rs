@@ -15,8 +15,6 @@ pub fn lift_port<
 	IncomingCodec: WireCodec<Plain::Incoming, Coded::Incoming>,
 	OutgoingCodec: WireCodec<Plain::Outgoing, Coded::Outgoing>,
 >(
-	_incoming_codec: IncomingCodec,
-	_outgoing_codec: OutgoingCodec,
 	p: AsyncPort<R, Coded>,
 ) -> AsyncPort<R, Plain> {
 	let incoming = p.incoming.map(|message| {

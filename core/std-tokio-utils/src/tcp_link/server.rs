@@ -10,7 +10,10 @@
 use std::{future::Future, net::IpAddr, time::Duration};
 
 use cf_core_definitions::protocol2::Server;
-use cf_core_std_protocols::{byte_wire::ByteInterface, port::AsyncPort};
+use cf_core_std_protocols::{
+	byte_wire::{ByteInterface, ByteVec},
+	port::AsyncPort,
+};
 use tokio::{
 	net::{TcpListener, TcpStream},
 	sync::mpsc,
@@ -28,8 +31,8 @@ const ACCEPT_RETRY_DELAY: Duration = Duration::from_millis(100);
 pub async fn serve<E>(
 	listener: TcpListener,
 	client: IpAddr,
-	mut outbound: mpsc::Receiver<Vec<u8>>,
-	inbound: mpsc::Sender<Result<Vec<u8>, E>>,
+	mut outbound: mpsc::Receiver<ByteVec>,
+	inbound: mpsc::Sender<Result<ByteVec, E>>,
 ) {
 	let mut next = None;
 	loop {
@@ -81,6 +84,7 @@ async fn accept_client(listener: &TcpListener, client: IpAddr) -> TcpStream {
 mod tests {
 	use std::{net::Ipv4Addr, time::Duration};
 
+	use cf_core_std_protocols::byte_wire::ByteVec;
 	use tokio::{
 		net::{TcpListener, TcpStream},
 		sync::mpsc,
@@ -100,8 +104,8 @@ mod tests {
 
 	struct Server {
 		address: std::net::SocketAddr,
-		outbound: mpsc::Sender<Vec<u8>>,
-		inbound: mpsc::Receiver<Result<Vec<u8>, ReceiveError>>,
+		outbound: mpsc::Sender<ByteVec>,
+		inbound: mpsc::Receiver<Result<ByteVec, ReceiveError>>,
 	}
 
 	async fn start_server(client: Ipv4Addr) -> Server {
@@ -113,11 +117,11 @@ mod tests {
 		Server { address, outbound, inbound }
 	}
 
-	async fn next(stream: &mut TcpStream) -> Option<Vec<u8>> {
+	async fn next(stream: &mut TcpStream) -> Option<ByteVec> {
 		timeout(WAIT, read_frame(stream)).await.expect("frame or close").expect("valid")
 	}
 
-	async fn recv(channel: &mut mpsc::Receiver<Result<Vec<u8>, ReceiveError>>) -> Vec<u8> {
+	async fn recv(channel: &mut mpsc::Receiver<Result<ByteVec, ReceiveError>>) -> ByteVec {
 		timeout(WAIT, channel.recv())
 			.await
 			.expect("message")
@@ -129,7 +133,7 @@ mod tests {
 	async fn connect_client(server: &mut Server) -> TcpStream {
 		let mut stream = TcpStream::connect(server.address).await.unwrap();
 		write_frame(&mut stream, b"hello").await.unwrap();
-		assert_eq!(recv(&mut server.inbound).await, b"hello");
+		assert_eq!(recv(&mut server.inbound).await.data, b"hello");
 		stream
 	}
 
@@ -144,7 +148,7 @@ mod tests {
 		// Frames sent before the link is up are dropped by design, so retry until one arrives.
 		let first = timeout(WAIT, async {
 			loop {
-				client_tx.send(b"to server".to_vec()).await.unwrap();
+				client_tx.send(ByteVec { data: b"to server".to_vec() }).await.unwrap();
 				if let Ok(Some(Ok(frame))) =
 					timeout(Duration::from_millis(100), server_rx.recv()).await
 				{
@@ -154,15 +158,15 @@ mod tests {
 		})
 		.await
 		.expect("link up");
-		assert_eq!(first, b"to server");
+		assert_eq!(first.data, b"to server");
 
-		server_tx.send(b"to client".to_vec()).await.unwrap();
-		assert_eq!(recv(&mut client_rx).await, b"to client");
+		server_tx.send(ByteVec { data: b"to client".to_vec() }).await.unwrap();
+		assert_eq!(recv(&mut client_rx).await.data, b"to client");
 	}
 
 	#[tokio::test]
 	async fn client_and_server_ports_exchange_frames() {
-		use cf_core_std_protocols::byte_wire::ByteWire;
+		use cf_core_std_protocols::byte_wire::ByteVec;
 		use futures::{SinkExt, StreamExt};
 
 		let listener = TcpListener::bind((LOCALHOST, 0)).await.unwrap();
@@ -175,7 +179,7 @@ mod tests {
 		// Frames sent before the link is up are dropped by design, so retry until one arrives.
 		let first = timeout(WAIT, async {
 			loop {
-				client_port.outgoing.send(ByteWire { data: b"to server".to_vec() }).await.ok();
+				client_port.outgoing.send(ByteVec { data: b"to server".to_vec() }).await.ok();
 				if let Ok(Some(Ok(frame))) =
 					timeout(Duration::from_millis(100), server_port.incoming.next()).await
 				{
@@ -187,7 +191,7 @@ mod tests {
 		.expect("link up");
 		assert_eq!(first, b"to server");
 
-		server_port.outgoing.send(ByteWire { data: b"to client".to_vec() }).await.ok();
+		server_port.outgoing.send(ByteVec { data: b"to client".to_vec() }).await.ok();
 		let reply = timeout(WAIT, client_port.incoming.next()).await.expect("frame").expect("open");
 		assert_eq!(reply.ok().expect("frame, not a receive error").data, b"to client");
 	}
@@ -206,18 +210,18 @@ mod tests {
 		let mut new = connect_client(&mut server).await;
 
 		assert_eq!(next(&mut old).await, None);
-		server.outbound.send(b"latest".to_vec()).await.unwrap();
-		assert_eq!(next(&mut new).await.unwrap(), b"latest");
+		server.outbound.send(ByteVec { data: b"latest".to_vec() }).await.unwrap();
+		assert_eq!(next(&mut new).await.unwrap().data, b"latest");
 	}
 
 	#[tokio::test]
 	async fn frames_queued_without_a_client_are_not_delivered() {
 		let mut server = start_server(LOCALHOST).await;
-		server.outbound.send(b"stale".to_vec()).await.unwrap();
+		server.outbound.send(ByteVec { data: b"stale".to_vec() }).await.unwrap();
 
 		let mut client = connect_client(&mut server).await;
-		server.outbound.send(b"fresh".to_vec()).await.unwrap();
-		assert_eq!(next(&mut client).await.unwrap(), b"fresh");
+		server.outbound.send(ByteVec { data: b"fresh".to_vec() }).await.unwrap();
+		assert_eq!(next(&mut client).await.unwrap().data, b"fresh");
 	}
 
 	#[tokio::test]

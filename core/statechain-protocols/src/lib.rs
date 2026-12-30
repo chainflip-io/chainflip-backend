@@ -1,7 +1,11 @@
 #![no_std]
 #![feature(never_type)]
+#![feature(associated_type_defaults)]
 
 pub mod comm_key_store;
+pub mod keyset_auth_protocol;
+pub mod statechain_multisigner_protocol;
+pub mod statechain_multisigner_protocol2;
 pub mod supported_versions;
 
 use cf_core_definitions::{SemVer, Storage};

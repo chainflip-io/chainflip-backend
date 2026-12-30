@@ -82,7 +82,6 @@ pallet-cf-witnesser = { workspace = true, default-features = true }
 pallet-cf-cfe-interface = { workspace = true, default-features = true }
 state-chain-runtime = { workspace = true, default-features = true }
 cf-utilities = { workspace = true, default-features = true }
-cf-core-std-tokio-utils = { workspace = true }
 sol-prim = { workspace = true, features = ["pda", "str", "serde", "scale"] }
 
 # substrate deps
@@ -119,6 +118,11 @@ mockall = { workspace = true, optional = true }
 # ----------------------------------------- #
 # New dependencies for the engine-signer-connection
 # ----------------------------------------- #
+
+cf-core-definitions = { workspace = true }
+cf-core-std-protocols = { workspace = true }
+cf-core-std-tokio-utils = { workspace = true }
+pallet-cf-multisigner-interface = { workspace = true, default-features = true }
 
 tokio-util = { version = "0.7" }
 # tokio = { version = "1", features = ["rt", "net", "time", "sync", "macros", "io-util"] }
