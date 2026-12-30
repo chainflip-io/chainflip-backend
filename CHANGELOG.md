@@ -2,6 +2,13 @@
 
 All notable changes included in each Chainflip release will be documented in this file.
 
+## [2.3.14] - 2026-12-29
+
+### Chores
+
+- Turn off CCM support for Assethub. Swaps to Assethub assets that include a CCM are rejected
+- Use separate account ID ranges for Assethub deposit channels and CCMs
+
 ## [2.3.13] - 2026-12-24
 
 ### Fixes
