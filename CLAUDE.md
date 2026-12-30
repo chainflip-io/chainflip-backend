@@ -136,6 +136,8 @@ The rule fires on any change that alters the SCALE-encoded wire shape of a `Cust
 
 When in doubt, ask: "would a SCALE-encoded value of this type round-trip through an older node?". If no, version it.
 
+The `api_version` of each custom runtime API always equals the runtime's `spec_version`, so a change is annotated with the `spec_version` it ships in, e.g. `#[changed_in(20400)]`.
+
 Follow the procedure in the header comment of `state-chain/runtime/src/runtime_apis/custom_api.rs` — that comment is the source of truth. Read it before editing the trait, the `custom_api/types/before_version_*.rs` modules, the runtime impls, or `state-chain/custom-rpc/src/lib.rs` (where the version dispatch lives).
 
 Pure docs/internal refactors that don't change the wire shape don't need this.

@@ -549,6 +549,26 @@ mod test {
 	}
 
 	#[test]
+	fn runtime_api_versions_match_spec_version() {
+		use runtime_apis::{
+			custom_api::CustomRuntimeApi, elections_api::ElectoralRuntimeApi,
+			monitoring_api::MonitoringRuntimeApi,
+		};
+		use sp_api::RuntimeApiInfo;
+
+		for (api, version) in [
+			("CustomRuntimeApi", <dyn CustomRuntimeApi<Block>>::VERSION),
+			("ElectoralRuntimeApi", <dyn ElectoralRuntimeApi<Block>>::VERSION),
+			("MonitoringRuntimeApi", <dyn MonitoringRuntimeApi<Block>>::VERSION),
+		] {
+			assert_eq!(
+				version, VERSION.spec_version,
+				"the api_version of {api} must be bumped together with the spec_version"
+			);
+		}
+	}
+
+	#[test]
 	fn failed_calls_are_not_re_signed_on_non_evm_chains() {
 		use pallet_cf_ingress_egress::Config;
 		const {
