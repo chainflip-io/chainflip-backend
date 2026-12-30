@@ -152,7 +152,7 @@ impl ForeignChain {
 			ForeignChain::Bitcoin => false,
 			ForeignChain::Arbitrum => true,
 			ForeignChain::Solana => true,
-			ForeignChain::Assethub => true,
+			ForeignChain::Assethub => false,
 			ForeignChain::Tron => true,
 			ForeignChain::Bsc => true,
 		}
