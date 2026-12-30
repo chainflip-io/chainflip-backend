@@ -16,14 +16,14 @@ Dependabot's PRs can't access the secrets CI needs, so they need to be re-create
    (`gh pr list --search 'head:chore/dependabot-updates' --json number,headRefName`).
    If one exists, the new branch is stacked on it and the PR targets it. Otherwise base on `origin/main`.
 3. **Branch:** `chore/dependabot-updates-yy-mm-dd` using today's date (e.g. `chore/dependabot-updates-26-09-07`).
-4. **Cherry-pick each commit separately**, oldest PR first, then add co-author trailers:
+4. **Cherry-pick each commit separately**, oldest PR first, adding a co-author line for the user, and one for Claude if your session's attribution rules give one:
     ```bash
-    git cherry-pick -S <sha>
-    git commit --amend --no-edit -S \
-      --trailer "Co-authored-by: $(git config user.name) <$(git config user.email)>" \
-      --trailer "Co-authored-by: Claude Fable 5.1 <noreply@anthropic.com>"
+    git cherry-pick --no-commit <sha>
+    printf '%s\nCo-authored-by: %s <%s>\n' "$(git log -1 --format=%B <sha>)" "$(git config user.name)" "$(git config user.email)" \
+      | git commit -S -F - --author="$(git log -1 --format='%an <%ae>' <sha>)" --date="$(git log -1 --format=%aI <sha>)"
     ```
-    Dependabot stays the author; the user is committer and signer.
+    Dependabot stays the author; the user is committer and signer. Don't use `--trailer`: git takes the `---` line in
+    dependabot's messages as the end of the message and puts the trailers above it, where GitHub ignores them.
 5. **Conflicts** are almost always the same action bumped twice (earlier batch vs. this one).
    Take the newer version (`git checkout --theirs <file>`), confirm with grep, continue.
 6. **Verify:** `git log --format='%h %G? %an/%cn | %s' <base>..HEAD` shows `G dependabot[bot]` on every line.
@@ -45,11 +45,8 @@ Dependabot's PRs can't access the secrets CI needs, so they need to be re-create
 
 ## If signing fails
 
-`git commit -S` fails with "signing failed: Operation cancelled" when the GPG agent has no
-cached passphrase. Do not use `--no-gpg-sign`. Stop with the cherry-pick staged, write the
-command to run, and hand it to the user to run in their own shell. Trailers use `git config user.name`
-and `git config user.email`, not any other address. Sometimes the agent is warm and
-signing just works; verify with `%G?` either way.
+Never use `--no-gpg-sign`. If the user's own instructions name a signing setup, use that one. Otherwise stop with the
+cherry-pick staged and give the user the commit command to run in their own shell.
 
 ## Common Mistakes
 
