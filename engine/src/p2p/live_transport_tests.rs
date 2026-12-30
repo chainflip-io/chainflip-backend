@@ -51,6 +51,8 @@ const BASE_PORT: Port = 19000;
 const CEREMONY_BASE_PORT: Port = 19100;
 /// And another range for the mid-ceremony switch test.
 const MID_CEREMONY_BASE_PORT: Port = 19200;
+const TCP_SWITCH_BASE_PORT: Port = 19300;
+const TCP_MID_CEREMONY_BASE_PORT: Port = 19400;
 
 const KEYGEN_STAGE_TIMEOUT: Duration = Duration::from_secs(30);
 const SIGNING_STAGE_TIMEOUT: Duration = Duration::from_secs(10);
@@ -362,6 +364,63 @@ async fn signing_works_after_in_place_transport_switch() {
 	info!("Signing succeeded over QUIC after the in-process transport switch");
 }
 
+/// ZMQ and the TCP transport listen on the same TCP port, so each switch has to find the port
+/// released by the other. Signing works on ZMQ, then TCP, then ZMQ again, with the key generated
+/// before the first switch.
+#[tokio::test]
+async fn signing_works_across_switches_between_zmq_and_tcp() {
+	const NUM_NODES: usize = 3;
+
+	let node_infos: Vec<_> = (0..NUM_NODES)
+		.map(|idx| create_test_node_info(idx, TCP_SWITCH_BASE_PORT))
+		.collect();
+	let all_peer_infos: Vec<_> = node_infos.iter().map(|(_, pi, _)| pi.clone()).collect();
+	let nodes: Vec<CeremonyNode> = node_infos
+		.into_iter()
+		.enumerate()
+		.map(|(idx, (signing_key, peer_info, account_id))| {
+			spawn_ceremony_node(
+				idx,
+				signing_key,
+				account_id,
+				peer_info.port,
+				all_peer_infos.clone(),
+				Transport::Zmq,
+			)
+		})
+		.collect();
+	let participants: BTreeSet<AccountId> = nodes.iter().map(|n| n.account_id.clone()).collect();
+	tokio::time::sleep(Duration::from_secs(3)).await;
+
+	let public_key = with_timeout(
+		"keygen",
+		join_all(nodes.iter().map(|n| {
+			n.client
+				.initiate_keygen(1, GENESIS_EPOCH, participants.clone(), KEYGEN_STAGE_TIMEOUT)
+		})),
+	)
+	.await
+	.into_iter()
+	.map(|r| r.expect("keygen failed"))
+	.reduce(|a, b| {
+		assert_eq!(a, b, "all nodes must agree on the key");
+		a
+	})
+	.unwrap();
+	let key_id = KeyId::new(GENESIS_EPOCH, public_key);
+	let payload = EvmCryptoScheme::signing_payload_for_test();
+
+	run_signing(&nodes, 2, &participants, &key_id, &payload, &public_key).await;
+	for (ceremony_id, transport) in [(3, Transport::Tcp), (4, Transport::Zmq)] {
+		for node in &nodes {
+			node.restart_sender.send(transport).expect("supervisor still running");
+		}
+		tokio::time::sleep(Duration::from_secs(3)).await;
+		run_signing(&nodes, ceremony_id, &participants, &key_id, &payload, &public_key).await;
+		info!("Signing succeeded over {transport:?}");
+	}
+}
+
 /// Characterise what happens to a ceremony that is in flight *while* the transport changes —
 /// the scenario when QUIC has to be reverted to ZMQ (or vice versa) under us.
 ///
@@ -377,11 +436,22 @@ async fn signing_works_after_in_place_transport_switch() {
 ///     recoverable, not a dead end.
 #[tokio::test]
 async fn signing_fails_then_recovers_when_transport_switches_mid_ceremony() {
+	fails_then_recovers_when_switching_mid_ceremony(Transport::Quic, MID_CEREMONY_BASE_PORT).await;
+}
+
+/// As above, switching to TCP: the nodes still on ZMQ dial the TLS listener on the port ZMQ used,
+/// and the node that switched dials their ZMQ listeners.
+#[tokio::test]
+async fn signing_fails_then_recovers_when_switching_to_tcp_mid_ceremony() {
+	fails_then_recovers_when_switching_mid_ceremony(Transport::Tcp, TCP_MID_CEREMONY_BASE_PORT)
+		.await;
+}
+
+async fn fails_then_recovers_when_switching_mid_ceremony(to: Transport, base_port: Port) {
 	const NUM_NODES: usize = 3;
 
-	let node_infos: Vec<_> = (0..NUM_NODES)
-		.map(|idx| create_test_node_info(idx, MID_CEREMONY_BASE_PORT))
-		.collect();
+	let node_infos: Vec<_> =
+		(0..NUM_NODES).map(|idx| create_test_node_info(idx, base_port)).collect();
 	let all_peer_infos: Vec<_> = node_infos.iter().map(|(_, pi, _)| pi.clone()).collect();
 
 	// Everyone starts on ZMQ.
@@ -420,11 +490,11 @@ async fn signing_fails_then_recovers_when_transport_switches_mid_ceremony() {
 	let key_id = KeyId::new(GENESIS_EPOCH, public_key);
 	let payload = EvmCryptoScheme::signing_payload_for_test();
 
-	// Create the transient split: node 0 moves to QUIC while nodes 1 and 2 stay on ZMQ. The two
-	// transports cannot talk to each other, so node 0 is now isolated.
-	nodes[0].restart_sender.send(Transport::Quic).expect("supervisor running");
+	// Create the transient split: node 0 moves to the new transport while nodes 1 and 2 stay on
+	// ZMQ. The two transports cannot talk to each other, so node 0 is now isolated.
+	nodes[0].restart_sender.send(to).expect("supervisor running");
 	tokio::time::sleep(Duration::from_secs(3)).await;
-	info!("Node 0 switched to QUIC; nodes 1 and 2 still on ZMQ (split)");
+	info!("Node 0 switched to {to:?}; nodes 1 and 2 still on ZMQ (split)");
 
 	// A signing ceremony that includes the isolated node cannot complete across the split. The
 	// important property: it fails (by self-timeout) rather than hanging or panicking.
@@ -448,17 +518,18 @@ async fn signing_fails_then_recovers_when_transport_switches_mid_ceremony() {
 	}
 	info!("Ceremony failed cleanly while the nodes were split across transports");
 
-	// Converge nodes 1 and 2 onto QUIC. They were together on ZMQ throughout, so once both are
-	// on QUIC they can sign without the isolated node (success threshold is 2 of 3). This models
-	// the State Chain retrying the ceremony once the network has settled on one transport.
-	nodes[1].restart_sender.send(Transport::Quic).expect("supervisor running");
-	nodes[2].restart_sender.send(Transport::Quic).expect("supervisor running");
+	// Converge nodes 1 and 2 onto the new transport. They were together on ZMQ throughout, so
+	// once both have switched they can sign without the isolated node (success threshold is 2 of
+	// 3). This models the State Chain retrying the ceremony once the network has settled on one
+	// transport.
+	nodes[1].restart_sender.send(to).expect("supervisor running");
+	nodes[2].restart_sender.send(to).expect("supervisor running");
 	tokio::time::sleep(Duration::from_secs(5)).await;
 
 	let recovery_signers: BTreeSet<AccountId> =
 		nodes[1..3].iter().map(|n| n.account_id.clone()).collect();
 	run_signing(&nodes[1..3], 3, &recovery_signers, &key_id, &payload, &public_key).await;
-	info!("Signing recovered on QUIC after the mid-ceremony transport split");
+	info!("Signing recovered on {to:?} after the mid-ceremony transport split");
 }
 
 /// Run a signing ceremony across all nodes and assert every node produces a signature that

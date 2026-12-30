@@ -486,6 +486,8 @@ pub enum P2pTransport {
 	Zmq,
 	/// QUIC with TLS 1.3 and Ed25519 certificates.
 	Quic,
+	/// TLS 1.3 over TCP, with the same certificates as QUIC.
+	Tcp,
 }
 
 #[cfg(feature = "std")]
@@ -494,6 +496,7 @@ impl core::fmt::Display for P2pTransport {
 		match self {
 			P2pTransport::Zmq => write!(f, "Zmq"),
 			P2pTransport::Quic => write!(f, "Quic"),
+			P2pTransport::Tcp => write!(f, "Tcp"),
 		}
 	}
 }

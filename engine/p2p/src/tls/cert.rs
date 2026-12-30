@@ -14,7 +14,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-//! Certificates for the QUIC transport.
+//! Certificates for the TLS transports.
 //!
 //! The node key registered on the State Chain never takes part in a handshake. Each certificate
 //! holds a transport key generated for it, and a [`Delegation`]: a statement signed by the node
@@ -67,6 +67,16 @@ pub const DELEGATION_POLICY: DelegationPolicy = DelegationPolicy {
 	lifetime: Duration::from_secs(24 * 60 * 60),
 	renewal_interval: Duration::from_secs(8 * 60 * 60),
 };
+
+impl DelegationPolicy {
+	/// Whether our delegation, expiring at `not_after`, is due for renewal at `now`, having been
+	/// due at `renew_at`.
+	pub fn renewal_due(&self, now: u64, renew_at: u64, not_after: u64) -> bool {
+		// After the clock steps back, the delegation runs for longer than we issue them, which
+		// peers may refuse, and `renew_at` is as far off.
+		now >= renew_at || not_after.saturating_sub(now) > self.lifetime.as_secs()
+	}
+}
 
 /// Seconds since the Unix epoch, the unit delegation expiries are expressed in.
 pub fn unix_now() -> u64 {
@@ -294,8 +304,21 @@ impl CertificateIdentity {
 }
 
 #[cfg(test)]
-pub(super) mod tests {
+pub(crate) mod tests {
 	use super::*;
+
+	#[test]
+	fn renewal_is_due_at_its_time_or_once_the_clock_has_stepped_back() {
+		let policy = DELEGATION_POLICY;
+		let (lifetime, interval) = (policy.lifetime.as_secs(), policy.renewal_interval.as_secs());
+		let (renew_at, not_after) = (NOW + interval, NOW + lifetime);
+
+		assert!(!policy.renewal_due(NOW, renew_at, not_after));
+		assert!(!policy.renewal_due(renew_at - 1, renew_at, not_after));
+		assert!(policy.renewal_due(renew_at, renew_at, not_after));
+		// The clock steps back by a minute: our delegation now runs longer than we issue them.
+		assert!(policy.renewal_due(NOW - 60, renew_at, not_after));
+	}
 
 	const NOW: u64 = 1_800_000_000;
 	const NOT_AFTER: u64 = NOW + 3600;
