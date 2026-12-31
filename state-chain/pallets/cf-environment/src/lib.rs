@@ -425,7 +425,8 @@ pub mod pallet {
 	pub type AssethubProxyAccountNonce<T> = StorageValue<_, PolkadotIndex, ValueQuery>;
 
 	#[pallet::storage]
-	/// Current id used in "as_derivative" calls for CCM calls into Assethub
+	/// Number of the next CCM account. `ccm_account_id` converts it to the id used in
+	/// `as_derivative` calls.
 	pub type AssethubOutputAccountId<T> = StorageValue<_, OutputAccountId, ValueQuery>;
 
 	// TRON CHAIN RELATED ENVIRONMENT ITEMS

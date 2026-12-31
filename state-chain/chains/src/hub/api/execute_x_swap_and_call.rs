@@ -21,16 +21,16 @@ use crate::{
 	},
 	hub::{
 		as_derivative_u64, Assethub, AssethubExtrinsicBuilder, AssethubRuntimeCall, AssetsCall,
-		BalancesCall, ProxyCall, UtilityCall, XcmCall,
+		BalancesCall, OutputAccountId, ProxyCall, UtilityCall, XcmCall,
 	},
 	TransferAssetParams,
 };
-use cf_primitives::{ChannelId, ASSETHUB_USDC_ASSET_ID, ASSETHUB_USDT_ASSET_ID};
+use cf_primitives::{ASSETHUB_USDC_ASSET_ID, ASSETHUB_USDT_ASSET_ID};
 use sp_std::{boxed::Box, vec};
 
 pub fn extrinsic_builder(
 	replay_protection: PolkadotReplayProtection,
-	derivative_index: ChannelId,
+	derivative_index: OutputAccountId,
 	transfer_params: TransferAssetParams<Assethub>,
 	vault_account: PolkadotAccountId,
 	xcm_call: XcmCall,

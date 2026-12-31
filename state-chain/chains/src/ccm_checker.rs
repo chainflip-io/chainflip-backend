@@ -292,6 +292,8 @@ impl CcmValidityChecker {
 
 				Ok(DecodedCcmAdditionalData::Solana(decoded_data))
 			},
+			ForeignChain::Assethub if !ForeignChain::Assethub.ccm_support() =>
+				Err(CcmValidityError::CannotDecodeCcmAdditionalData),
 			ForeignChain::Assethub => <XcmCall as codec::DecodeLimit>::decode_all_with_depth_limit(
 				MAX_EXTRINSIC_DEPTH,
 				&mut ccm.message.as_ref(),

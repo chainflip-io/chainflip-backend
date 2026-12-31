@@ -96,6 +96,18 @@ pub type AssethubUncheckedExtrinsic =
 
 pub type OutputAccountId = u64;
 
+/// Sub-account ids are split into two ranges: deposit channels are below this value, CCM accounts
+/// are from here up to `u32::MAX`.
+///
+/// Every CCM id therefore derives through exactly two layers, and every deposit channel through at
+/// most two, so a CCM account is never an ancestor of another account in use.
+pub const FIRST_CCM_ACCOUNT_ID: OutputAccountId = 1 << 31;
+
+/// The id of the `n`th CCM account, or `None` if the range is exhausted.
+pub fn ccm_account_id(n: u64) -> Option<OutputAccountId> {
+	FIRST_CCM_ACCOUNT_ID.checked_add(n).filter(|id| *id <= u32::MAX.into())
+}
+
 /// The builder for creating and signing assethub extrinsics, and creating signature payload
 #[derive(Debug, Encode, Decode, DecodeWithMemTracking, TypeInfo, Eq, PartialEq, Clone)]
 pub struct AssethubExtrinsicBuilder {
@@ -922,9 +934,12 @@ pub enum AssetsCall {
 mod test {
 	use crate::{
 		dot::{PolkadotAccountId, RuntimeVersion},
-		hub::calculate_derived_address,
+		hub::{
+			calculate_derived_address, ccm_account_id, channel_id_to_layers, FIRST_CCM_ACCOUNT_ID,
+		},
 	};
 	use codec::{Decode, Encode};
+	use proptest::prelude::*;
 	use sp_io::hashing::blake2_256;
 	use sp_runtime::{traits::TrailingZeroInput, AccountId32};
 
@@ -993,5 +1008,55 @@ mod test {
 			0x0004_0003_0002_0001,
 		);
 		assert_eq!(assethub_derived, AccountId32::new(chainflip_derived.0));
+	}
+
+	/// Derivation indices from the vault down to the account.
+	fn derivation_path(id: u64) -> Vec<u16> {
+		channel_id_to_layers(id).into_iter().rev().collect()
+	}
+
+	const CCM_ACCOUNTS: u64 = u32::MAX as u64 + 1 - FIRST_CCM_ACCOUNT_ID;
+
+	fn ccm_index() -> impl Strategy<Value = u64> {
+		prop_oneof![0..=0x1_0001u64, CCM_ACCOUNTS - 0x1_0001..CCM_ACCOUNTS, 0..CCM_ACCOUNTS,]
+	}
+
+	fn deposit_channel_id() -> impl Strategy<Value = u64> {
+		prop_oneof![
+			0..=0x2_0001u64,
+			FIRST_CCM_ACCOUNT_ID - 0x1_0001..FIRST_CCM_ACCOUNT_ID,
+			0..FIRST_CCM_ACCOUNT_ID,
+		]
+	}
+
+	proptest! {
+		#[test]
+		fn ccm_account_is_never_an_ancestor(
+			ccm in ccm_index(),
+			other_ccm in ccm_index(),
+			channel_id in deposit_channel_id(),
+			// Channels that share the low layer with the CCM account.
+			high_layer in 0..FIRST_CCM_ACCOUNT_ID >> 16,
+		) {
+			let ccm_id = ccm_account_id(ccm).unwrap();
+			let ccm_path = derivation_path(ccm_id);
+			prop_assert_eq!(ccm_path.len(), 2);
+
+			for id in [channel_id, high_layer << 16 | ccm_id & 0xffff] {
+				prop_assert!(!derivation_path(id).starts_with(&ccm_path));
+			}
+			if other_ccm != ccm {
+				let other_path = derivation_path(ccm_account_id(other_ccm).unwrap());
+				prop_assert!(!other_path.starts_with(&ccm_path));
+			}
+		}
+	}
+
+	#[test]
+	fn ccm_account_ids_are_bounded() {
+		assert_eq!(ccm_account_id(0), Some(FIRST_CCM_ACCOUNT_ID));
+		assert_eq!(ccm_account_id(CCM_ACCOUNTS - 1), Some(u32::MAX.into()));
+		assert_eq!(ccm_account_id(CCM_ACCOUNTS), None);
+		assert_eq!(ccm_account_id(u64::MAX), None);
 	}
 }

@@ -17,7 +17,7 @@
 use crate::Environment;
 use cf_chains::{
 	address::{AddressDerivationApi, AddressDerivationError},
-	hub::calculate_derived_address,
+	hub::{calculate_derived_address, FIRST_CCM_ACCOUNT_ID},
 	Assethub, Chain,
 };
 use cf_primitives::ChannelId;
@@ -29,6 +29,10 @@ impl AddressDerivationApi<Assethub> for AddressDerivation {
 		_source_asset: <Assethub as Chain>::ChainAsset,
 		channel_id: ChannelId,
 	) -> Result<<Assethub as Chain>::ChainAccount, AddressDerivationError> {
+		if channel_id >= FIRST_CCM_ACCOUNT_ID {
+			return Err(AddressDerivationError::AssethubChannelIdTooLarge)
+		}
+
 		let master_account = Environment::assethub_vault_account()
 			.ok_or(AddressDerivationError::MissingAssethubVault)?;
 
@@ -114,15 +118,47 @@ mod test {
 				//                 ---- -^-- ---- -^-- ---- -^-- ---- -^--      b"HALLO"
 				"1422Jc2BYRh5ENjxWJchoHPSC2Rd4jFs8PDWHqBJue4yskEt",
 				sp_runtime::AccountId32::new(
-					*<AddressDerivation as AddressDerivationApi<Assethub>>::generate_address(
-						hub::Asset::HubDot,
+					*calculate_derived_address(
+						Environment::assethub_vault_account().unwrap(),
 						0x0004_0003_0002_0001
 					)
-					.unwrap()
 					.aliased_ref()
 				)
 				.to_ss58check_with_version(address_format),
 			);
+		});
+	}
+
+	#[test]
+	fn channel_ids_and_ccm_accounts_use_separate_ranges() {
+		use crate::chainflip::HubEnvironment;
+		use cf_chains::{hub::OutputAccountId, instances::AssethubInstance};
+		use frame_support::traits::Get;
+		use pallet_cf_environment::AssethubOutputAccountId;
+		use pallet_cf_ingress_egress::ChannelIdCounter;
+
+		let generate_address = |id| {
+			<AddressDerivation as AddressDerivationApi<Assethub>>::generate_address(
+				hub::Asset::HubDot,
+				id,
+			)
+		};
+		let next_ccm_account = || <HubEnvironment as Get<Option<OutputAccountId>>>::get();
+
+		sp_io::TestExternalities::new_empty().execute_with(|| {
+			AssethubVaultAccountId::<Runtime>::put(PolkadotAccountId::from_aliased([1; 32]));
+			AssethubOutputAccountId::<Runtime>::put(8);
+			ChannelIdCounter::<Runtime, AssethubInstance>::put(232);
+
+			assert_eq!(next_ccm_account(), Some(FIRST_CCM_ACCOUNT_ID + 8));
+			assert_eq!(next_ccm_account(), Some(FIRST_CCM_ACCOUNT_ID + 9));
+			assert_eq!(ChannelIdCounter::<Runtime, AssethubInstance>::get(), 232);
+
+			assert!(generate_address(FIRST_CCM_ACCOUNT_ID - 1).is_ok());
+			assert!(matches!(
+				generate_address(FIRST_CCM_ACCOUNT_ID),
+				Err(AddressDerivationError::AssethubChannelIdTooLarge)
+			));
 		});
 	}
 }

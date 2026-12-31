@@ -61,7 +61,7 @@ pub trait AssethubEnvironment {
 	}
 
 	fn runtime_version() -> RuntimeVersion;
-	fn get_new_output_channel_id() -> Option<OutputAccountId>;
+	fn next_ccm_account_id() -> Option<OutputAccountId>;
 }
 
 impl<
@@ -78,7 +78,7 @@ impl<
 		Self::get()
 	}
 
-	fn get_new_output_channel_id() -> Option<OutputAccountId> {
+	fn next_ccm_account_id() -> Option<OutputAccountId> {
 		Self::get()
 	}
 }
@@ -168,17 +168,22 @@ where
 		message: Vec<u8>,
 		_ccm_additional_data: DecodedCcmAdditionalData,
 	) -> Result<Self, ExecutexSwapAndCallError> {
+		// Checked before a nonce or account id is allocated, since neither is returned on failure.
+		if !ForeignChain::Assethub.ccm_support() {
+			return Err(ExecutexSwapAndCallError::Unsupported)
+		}
+
 		match <XcmCall as DecodeLimit>::decode_all_with_depth_limit(
 			MAX_EXTRINSIC_DEPTH,
 			&mut message.as_ref(),
 		) {
 			Ok(xcm_call) => {
 				let vault = E::try_vault_account().ok_or(ExecutexSwapAndCallError::NoVault)?;
-				let output_channel_id = E::get_new_output_channel_id()
-					.ok_or(ExecutexSwapAndCallError::NoChannelAvailable)?;
+				let ccm_account_id =
+					E::next_ccm_account_id().ok_or(ExecutexSwapAndCallError::NoChannelAvailable)?;
 				Ok(Self::ExecuteXSwapAndCall(execute_x_swap_and_call::extrinsic_builder(
 					E::replay_protection(false),
-					output_channel_id,
+					ccm_account_id,
 					transfer_param,
 					vault,
 					xcm_call,
@@ -286,4 +291,55 @@ pub enum TransferType {
 	DestinationReserve,
 	/// should reserve-transfer `asset` to `dest`, using remote chain `Location` as reserve
 	RemoteReserve(hub::xcm_types::hub_runtime_types::xcm::VersionedLocation),
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+	use cf_primitives::chains::assets::hub::Asset as HubAsset;
+
+	/// Panics if anything is allocated or looked up.
+	struct UntouchedEnvironment;
+
+	impl AssethubEnvironment for UntouchedEnvironment {
+		fn try_vault_account() -> Option<PolkadotAccountId> {
+			unreachable!()
+		}
+		fn runtime_version() -> RuntimeVersion {
+			unreachable!()
+		}
+		fn next_ccm_account_id() -> Option<OutputAccountId> {
+			unreachable!()
+		}
+	}
+
+	impl ReplayProtectionProvider<Assethub> for UntouchedEnvironment {
+		fn replay_protection(
+			_params: <Assethub as Chain>::ReplayProtectionParams,
+		) -> <Assethub as Chain>::ReplayProtection {
+			unreachable!()
+		}
+	}
+
+	#[test]
+	fn unsupported_ccm_allocates_nothing() {
+		// A valid `transfer_assets` call.
+		let message = hex_literal::hex!("0b03010003000101008eaf04151687736326c9fea17e25fc5287613693c912909cb226aa4794f26a480304000000000700e87648170000000000");
+
+		assert_eq!(
+			<AssethubApi<UntouchedEnvironment> as ExecutexSwapAndCall<Assethub>>::new_unsigned_impl(
+				TransferAssetParams {
+					asset: HubAsset::HubDot,
+					amount: 1,
+					to: PolkadotAccountId::default(),
+				},
+				ForeignChain::Ethereum,
+				None,
+				0,
+				message.to_vec(),
+				DecodedCcmAdditionalData::NotRequired,
+			),
+			Err(ExecutexSwapAndCallError::Unsupported)
+		);
+	}
 }
