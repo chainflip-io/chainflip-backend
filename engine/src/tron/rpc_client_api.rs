@@ -128,6 +128,8 @@ pub struct RawData {
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct BroadcastResponse {
+	/// Tron omits this field, rather than returning `false`, when the broadcast is rejected.
+	#[serde(default)]
 	pub result: bool,
 	#[serde(skip_serializing_if = "Option::is_none")]
 	pub txid: Option<String>,
