@@ -37,7 +37,7 @@ use sp_std::marker::PhantomData;
 /// Marker struct for implementation of [OnChargeTransaction].
 ///
 /// Fees are burned.
-/// Tips are ignored.
+/// The tip is not handled separately: substrate includes it in `fee`, so it is burned too.
 /// Any excess fees are refunded to the caller.
 pub struct FlipTransactionPayment<T>(PhantomData<T>);
 
