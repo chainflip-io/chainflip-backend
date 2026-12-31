@@ -326,40 +326,6 @@ export interface ChainErrors extends GenericChainErrors {
     [error: string]: GenericPalletError;
   };
   /**
-   * Pallet `Witnesser`'s errors
-   **/
-  witnesser: {
-    /**
-     * CRITICAL: The authority index is out of bounds. This should never happen.
-     **/
-    AuthorityIndexOutOfBounds: GenericPalletError;
-
-    /**
-     * Witness is not an authority.
-     **/
-    UnauthorisedWitness: GenericPalletError;
-
-    /**
-     * A witness vote was cast twice by the same authority.
-     **/
-    DuplicateWitness: GenericPalletError;
-
-    /**
-     * The epoch has expired
-     **/
-    EpochExpired: GenericPalletError;
-
-    /**
-     * Invalid epoch
-     **/
-    InvalidEpoch: GenericPalletError;
-
-    /**
-     * Generic pallet error
-     **/
-    [error: string]: GenericPalletError;
-  };
-  /**
    * Pallet `Validator`'s errors
    **/
   validator: {
@@ -786,11 +752,6 @@ export interface ChainErrors extends GenericChainErrors {
     StaleDataSubmitted: GenericPalletError;
 
     /**
-     * Block height must be a multiple of the witness period
-     **/
-    InvalidBlockHeight: GenericPalletError;
-
-    /**
      * Generic pallet error
      **/
     [error: string]: GenericPalletError;
@@ -805,11 +766,6 @@ export interface ChainErrors extends GenericChainErrors {
     StaleDataSubmitted: GenericPalletError;
 
     /**
-     * Block height must be a multiple of the witness period
-     **/
-    InvalidBlockHeight: GenericPalletError;
-
-    /**
      * Generic pallet error
      **/
     [error: string]: GenericPalletError;
@@ -822,11 +778,6 @@ export interface ChainErrors extends GenericChainErrors {
      * The submitted data is too old.
      **/
     StaleDataSubmitted: GenericPalletError;
-
-    /**
-     * Block height must be a multiple of the witness period
-     **/
-    InvalidBlockHeight: GenericPalletError;
 
     /**
      * Generic pallet error
@@ -2000,11 +1951,6 @@ export interface ChainErrors extends GenericChainErrors {
     StaleDataSubmitted: GenericPalletError;
 
     /**
-     * Block height must be a multiple of the witness period
-     **/
-    InvalidBlockHeight: GenericPalletError;
-
-    /**
      * Generic pallet error
      **/
     [error: string]: GenericPalletError;
@@ -2425,11 +2371,6 @@ export interface ChainErrors extends GenericChainErrors {
     StaleDataSubmitted: GenericPalletError;
 
     /**
-     * Block height must be a multiple of the witness period
-     **/
-    InvalidBlockHeight: GenericPalletError;
-
-    /**
      * Generic pallet error
      **/
     [error: string]: GenericPalletError;
@@ -2506,11 +2447,6 @@ export interface ChainErrors extends GenericChainErrors {
      * The submitted data is too old.
      **/
     StaleDataSubmitted: GenericPalletError;
-
-    /**
-     * Block height must be a multiple of the witness period
-     **/
-    InvalidBlockHeight: GenericPalletError;
 
     /**
      * Generic pallet error
@@ -2959,11 +2895,6 @@ export interface ChainErrors extends GenericChainErrors {
     StaleDataSubmitted: GenericPalletError;
 
     /**
-     * Block height must be a multiple of the witness period
-     **/
-    InvalidBlockHeight: GenericPalletError;
-
-    /**
      * Generic pallet error
      **/
     [error: string]: GenericPalletError;
@@ -3154,11 +3085,6 @@ export interface ChainErrors extends GenericChainErrors {
      * The submitted data is too old.
      **/
     StaleDataSubmitted: GenericPalletError;
-
-    /**
-     * Block height must be a multiple of the witness period
-     **/
-    InvalidBlockHeight: GenericPalletError;
 
     /**
      * Generic pallet error

@@ -16,18 +16,16 @@
 
 use super::*;
 use cf_chains::{address::ToHumanreadableAddress, instances::ChainInstanceFor, Chain};
-use cf_primitives::{AssetAmount, EpochIndex, FlipBalance};
+use cf_primitives::{AssetAmount, FlipBalance};
 use cf_rpc_types::SwapChannelInfo;
 use cf_utilities::task_scope;
 use codec::Decode;
-use custom_rpc::CustomApiClient;
 use engine_sc_client::{chain_api::ChainApi, storage_api::StorageApi};
 use frame_support::sp_runtime::DigestItem;
 use jsonrpsee::core::ClientError;
 use pallet_cf_ingress_egress::DepositChannelDetails;
 use pallet_cf_validator::RotationPhase;
 use sp_consensus_aura::{Slot, AURA_ENGINE_ID};
-use state_chain_runtime::runtime_apis::types::FailingWitnessValidators;
 use std::{collections::BTreeMap, ops::Deref, sync::Arc};
 use tracing::log;
 
@@ -226,22 +224,6 @@ impl QueryApi {
 		let index = current_validators.iter().position(|account| account == &account_id).unwrap();
 
 		result.next_block_in = Some(compute_distance(index, current_relative_slot, validator_len));
-		Ok(result)
-	}
-
-	pub async fn check_witnesses(
-		&self,
-		block_hash: Option<state_chain_runtime::Hash>,
-		hash: state_chain_runtime::Hash,
-		epoch_index: Option<EpochIndex>,
-	) -> Result<Option<FailingWitnessValidators>, anyhow::Error> {
-		let result = self
-			.state_chain_client
-			.base_rpc_client
-			.raw_rpc_client
-			.cf_witness_count(hash, epoch_index, block_hash)
-			.await?;
-
 		Ok(result)
 	}
 }

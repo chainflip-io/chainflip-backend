@@ -14,16 +14,13 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-use crate::{AssetBalances, Environment, Flip, Swapping, Witnesser};
+use crate::{AssetBalances, Environment, Flip, Swapping};
 use cf_primitives::EpochIndex;
 use cf_traits::{EpochTransitionHandler, FeePayment};
 
 pub struct ChainflipEpochTransitions;
 
 impl EpochTransitionHandler for ChainflipEpochTransitions {
-	fn on_expired_epoch(expired: EpochIndex) {
-		<Witnesser as EpochTransitionHandler>::on_expired_epoch(expired);
-	}
 	fn on_epoch_ending(ending: EpochIndex) {
 		let flip_distributed = Flip::trigger_flip_reward_distribution(ending);
 		let egress_fee_consumed = Swapping::maybe_trigger_flip_to_gateway_egress(

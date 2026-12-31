@@ -17,7 +17,6 @@
 //! Configuration, utilities and helpers for the Chainflip runtime.
 pub mod address_derivation;
 pub mod cons_key_rotator;
-pub mod decompose_recompose;
 pub mod deregistration_hooks;
 pub mod elections;
 pub mod epoch_transition;
@@ -132,9 +131,6 @@ impl Chainflip for Runtime {
 	type RuntimeCall = RuntimeCall;
 	type Amount = FlipBalance;
 	type ValidatorId = <Self as frame_system::Config>::AccountId;
-	type EnsureWitnessed = pallet_cf_witnesser::EnsureWitnessed;
-	type EnsurePrewitnessed = pallet_cf_witnesser::EnsurePrewitnessed;
-	type EnsureWitnessedAtCurrentEpoch = pallet_cf_witnesser::EnsureWitnessedAtCurrentEpoch;
 	type EnsureGovernance = pallet_cf_governance::EnsureGovernance;
 	type EpochInfo = Validator;
 	type AccountRoleRegistry = AccountRoles;

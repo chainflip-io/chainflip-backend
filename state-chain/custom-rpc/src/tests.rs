@@ -982,19 +982,6 @@ fn arb_transaction_serialization() {
 }
 
 #[test]
-fn failing_witness_validators_serialization() {
-	let val = FailingWitnessValidators {
-		failing_count: 100u32,
-		validators: vec![
-			(ID_1, "Romantic<>Robot".to_string(), true),
-			(ID_2, "[Waldo.The.Unfounded]".to_string(), false),
-		],
-	};
-
-	insta::assert_json_snapshot!(val);
-}
-
-#[test]
 fn runtime_safe_mode_serialization() {
 	let val = RuntimeSafeMode::default();
 

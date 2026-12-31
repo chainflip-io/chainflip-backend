@@ -525,17 +525,7 @@ fn test_invalid_id_is_noop() {
 fn test_sigdata_with_no_match_is_noop() {
 	new_test_ext().execute_with(|| {
 		assert_noop!(
-			Broadcaster::transaction_succeeded(
-				RawOrigin::Signed(
-					*<Test as Chainflip>::EpochInfo::current_authorities().first().unwrap()
-				)
-				.into(),
-				SIG1,
-				Default::default(),
-				ETH_TX_FEE,
-				MOCK_TX_METADATA,
-				0
-			),
+			witness_egress_success(SIG1, Default::default(), ETH_TX_FEE, MOCK_TX_METADATA, 0),
 			Error::<Test, Instance1>::InvalidPayload
 		);
 	});
@@ -763,33 +753,16 @@ fn retry_and_success_in_same_block() {
 			let broadcast_id = start_mock_broadcast(SIG1);
 			(MockNominator::get_last_nominee().unwrap(), broadcast_id, SIG1)
 		})
-		.then_apply_extrinsics(|(nominee, broadcast_id, transaction_out_id)| {
-			[
-				(
-					OriginTrait::signed(*nominee),
-					RuntimeCall::Broadcaster(crate::Call::transaction_failed {
-						broadcast_id: *broadcast_id,
-					}),
-					Ok(()),
-				),
-				(
-					OriginTrait::root(),
-					RuntimeCall::Broadcaster(
-						crate::Call::<Test, Instance1>::transaction_succeeded {
-							tx_out_id: *transaction_out_id,
-							signer_id: Default::default(),
-							tx_fee: cf_chains::evm::TransactionFee {
-								effective_gas_price: Default::default(),
-								gas_used: Default::default(),
-							},
-							tx_metadata: Default::default(),
-							transaction_ref: 0,
-						},
-					),
-					Ok(()),
-				),
-			]
-		});
+		.then_apply_extrinsics(|(nominee, broadcast_id, _)| {
+			[(
+				OriginTrait::signed(*nominee),
+				RuntimeCall::Broadcaster(crate::Call::transaction_failed {
+					broadcast_id: *broadcast_id,
+				}),
+				Ok(()),
+			)]
+		})
+		.then_execute_with(|(_, _, transaction_out_id)| witness_broadcast(transaction_out_id));
 }
 
 // When we retry threshold signing, we want to make sure that the storage remains valid such that if
@@ -834,14 +807,7 @@ fn retry_with_threshold_signing_still_allows_late_success_witness_second_attempt
 		.then_execute_at_next_block(|(nominee, broadcast_data, _)| {
 			// Taking the invalid signature code path results in the metadata being removed, so the
 			// check for the fee is ignored, however, the transaction_succeeded should still pass.
-			assert_ok!(Broadcaster::transaction_succeeded(
-				OriginTrait::root(),
-				SIG1,
-				nominee,
-				ETH_TX_FEE,
-				MOCK_TX_METADATA,
-				0
-			));
+			assert_ok!(witness_egress_success(SIG1, nominee, ETH_TX_FEE, MOCK_TX_METADATA, 0));
 
 			assert_eq!(
 				MockLiabilityTracker::total_liabilities(ForeignChain::Ethereum.gas_asset()),
@@ -1058,12 +1024,30 @@ fn witness_broadcast(tx_out_id: <MockEthereumChainCrypto as ChainCrypto>::Transa
 	witness_broadcast_with_ref(tx_out_id, 0);
 }
 
+fn witness_egress_success(
+	tx_out_id: <MockEthereumChainCrypto as ChainCrypto>::TransactionOutId,
+	signer_id: crate::SignerIdFor<Test, Instance1>,
+	tx_fee: crate::TransactionFeeFor<Test, Instance1>,
+	tx_metadata: crate::TransactionMetadataFor<Test, Instance1>,
+	transaction_ref: crate::TransactionRefFor<Test, Instance1>,
+) -> frame_support::dispatch::DispatchResult {
+	Broadcaster::egress_success(
+		crate::TransactionConfirmation {
+			tx_out_id,
+			signer_id,
+			tx_fee,
+			tx_metadata,
+			transaction_ref,
+		},
+		Default::default(),
+	)
+}
+
 fn witness_broadcast_with_ref(
 	tx_out_id: <MockEthereumChainCrypto as ChainCrypto>::TransactionOutId,
 	transaction_ref: u32,
 ) {
-	assert_ok!(Broadcaster::transaction_succeeded(
-		RuntimeOrigin::root(),
+	assert_ok!(witness_egress_success(
 		tx_out_id,
 		Default::default(),
 		ETH_TX_FEE,
@@ -1197,8 +1181,7 @@ fn aborted_broadcasts_can_still_succeed() {
 			assert!(AbortedBroadcasts::<Test, Instance1>::get().contains(&broadcast_id));
 
 			// Broadcast can still be reported as successful
-			assert_ok!(Broadcaster::transaction_succeeded(
-				RuntimeOrigin::root(),
+			assert_ok!(witness_egress_success(
 				transaction_out_id,
 				Default::default(),
 				ETH_TX_FEE,
@@ -1404,8 +1387,7 @@ fn succeeded_broadcasts_will_not_retry() {
 			);
 
 			// Report broadcast as Succeeded
-			assert_ok!(Broadcaster::transaction_succeeded(
-				RuntimeOrigin::root(),
+			assert_ok!(witness_egress_success(
 				SIG1,
 				Default::default(),
 				ETH_TX_FEE,
@@ -1521,8 +1503,7 @@ fn broadcast_is_retried_without_initial_nominee() {
 		.then_process_next_block()
 		.then_execute_with(|broadcast_id| {
 			// Broadcast can now succeed.
-			assert_ok!(Broadcaster::transaction_succeeded(
-				RuntimeOrigin::root(),
+			assert_ok!(witness_egress_success(
 				SIG1,
 				Default::default(),
 				ETH_TX_FEE,
@@ -1604,8 +1585,7 @@ fn broadcast_re_signing() {
 			assert!(!AbortedBroadcasts::<Test, Instance1>::get().contains(&broadcast_id));
 
 			// Succeed the second, resigned transaction out id.
-			assert_ok!(Broadcaster::transaction_succeeded(
-				RuntimeOrigin::root(),
+			assert_ok!(witness_egress_success(
 				SIG2,
 				Default::default(),
 				ETH_TX_FEE,
@@ -1662,8 +1642,7 @@ fn should_release_barriers_correctly_in_case_of_rotation_tx_succeeding_first() {
 		assert_eq!(BroadcastBarriers::<Test, Instance1>::get(), expected_barriers);
 
 		// succeed the rotation tx first
-		assert_ok!(Broadcaster::transaction_succeeded(
-			RuntimeOrigin::root(),
+		assert_ok!(witness_egress_success(
 			SIG2,
 			Default::default(),
 			ETH_TX_FEE,
@@ -1675,8 +1654,7 @@ fn should_release_barriers_correctly_in_case_of_rotation_tx_succeeding_first() {
 		assert_eq!(BroadcastBarriers::<Test, Instance1>::get(), expected_barriers);
 
 		// succeeding the first tx will release both barriers
-		assert_ok!(Broadcaster::transaction_succeeded(
-			RuntimeOrigin::root(),
+		assert_ok!(witness_egress_success(
 			SIG1,
 			Default::default(),
 			ETH_TX_FEE,
@@ -1765,8 +1743,7 @@ fn aborted_broadcast_is_cleaned_up_on_success() {
 		assert!(AbortedBroadcasts::<Test, Instance1>::get().contains(&broadcast_id));
 
 		// Witness a successful broadcast as if it was manually broadcast
-		assert_ok!(Broadcaster::transaction_succeeded(
-			RuntimeOrigin::root(),
+		assert_ok!(witness_egress_success(
 			SIG1,
 			Default::default(),
 			ETH_TX_FEE,
@@ -1814,8 +1791,7 @@ fn threshold_sign_and_broadcast_with_historical_key_full_flow() {
 		assert!(AwaitingBroadcast::<Test, Instance1>::contains_key(BROADCAST_ID));
 
 		// Complete the broadcast by witnessing success
-		assert_ok!(Broadcaster::transaction_succeeded(
-			RuntimeOrigin::root(),
+		assert_ok!(witness_egress_success(
 			SIG1,
 			Default::default(),
 			ETH_TX_FEE,

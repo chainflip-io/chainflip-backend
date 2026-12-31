@@ -182,44 +182,6 @@ mod benchmarks {
 	}
 
 	#[benchmark]
-	fn transaction_succeeded() {
-		let signer_id = SignerIdFor::<T, I>::benchmark_value();
-		let initiated_at: ChainBlockNumberFor<T, I> = INITIATED_AT.into();
-		TransactionOutIdToBroadcastId::<T, I>::insert(
-			TransactionOutIdFor::<T, I>::benchmark_value(),
-			(1, initiated_at),
-		);
-
-		let broadcast_id = 1;
-		insert_transaction_broadcast_attempt::<T, I>(Some(whitelisted_caller()), broadcast_id);
-		TransactionMetadata::<T, I>::insert(
-			broadcast_id,
-			TransactionMetadataFor::<T, I>::benchmark_value(),
-		);
-		let call = Call::<T, I>::transaction_succeeded {
-			tx_out_id: TransactionOutIdFor::<T, I>::benchmark_value(),
-			signer_id,
-			tx_fee: TransactionFeeFor::<T, I>::benchmark_value(),
-			tx_metadata: TransactionMetadataFor::<T, I>::benchmark_value(),
-			transaction_ref: TransactionRefFor::<T, I>::benchmark_value(),
-		};
-
-		#[block]
-		{
-			assert_ok!(call.dispatch_bypass_filter(
-				T::EnsureWitnessedAtCurrentEpoch::try_successful_origin().unwrap(),
-			));
-		}
-
-		// Storage is cleaned up upon successful broadcast
-		assert!(TransactionOutIdToBroadcastId::<T, I>::get(
-			TransactionOutIdFor::<T, I>::benchmark_value()
-		)
-		.is_none());
-		assert!(TransactionMetadata::<T, I>::get(broadcast_id).is_none());
-	}
-
-	#[benchmark]
 	fn stress_test(n: Linear<1, 50>) {
 		let call = Call::<T, I>::stress_test { how_many: n };
 		let origin = T::EnsureGovernance::try_successful_origin().unwrap();
@@ -269,9 +231,6 @@ mod benchmarks {
 		});
 		new_test_ext().execute_with(|| {
 			_start_next_broadcast_attempt::<Test, Instance1>(true);
-		});
-		new_test_ext().execute_with(|| {
-			_transaction_succeeded::<Test, Instance1>(true);
 		});
 		new_test_ext().execute_with(|| {
 			_stress_test::<Test, Instance1>(10, true);

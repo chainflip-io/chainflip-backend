@@ -38,7 +38,6 @@ import type {
   PalletCfEnvironmentFailedDepositRecoveryRequest,
   PalletCfFlipPalletConfigUpdate,
   PalletCfFundingRedemptionAmount,
-  PalletCfFundingEthereumDepositAndSCCall,
   PalletCfValidatorPalletConfigUpdate,
   StateChainRuntimeOpaqueSessionKeys,
   CfPrimitivesSemVer,
@@ -55,24 +54,17 @@ import type {
   PalletCfTokenholderGovernanceProposal,
   StateChainRuntimeChainflipOffencesOffence,
   PalletCfReputationPenalty,
-  CfChainsChainState,
   PalletCfChainTrackingPalletConfigUpdate,
-  CfChainsChainStatePolkadot,
-  CfChainsChainStateBitcoin,
-  CfChainsEvmAggKey,
   CfChainsEvmSchnorrVerificationComponents,
+  CfChainsEvmAggKey,
   PalletCfThresholdSignaturePalletConfigUpdate,
   CfChainsDotPolkadotSignature,
   CfChainsEthApiEthereumApi,
-  CfChainsEvmTransactionFee,
-  CfChainsEvmEvmTransactionMetadata,
   PalletCfBroadcastPalletConfigUpdate,
   CfChainsDotEncodedPolkadotPayload,
   CfChainsDotApiPolkadotApi,
-  CfChainsDotPolkadotTransactionId,
   CfChainsBtcPreviousOrCurrent,
   CfChainsBtcApiBitcoinApi,
-  CfChainsBtcScriptPubkey,
   CfPrimitivesChainsAssetsAnyAsset,
   CfChainsAddressEncodedAddress,
   CfChainsCcmChannelMetadata,
@@ -83,17 +75,12 @@ import type {
   PalletCfEnvironmentSubmitRuntimeCallTransactionMetadata,
   CfAmmMathPriceLimits,
   CfPrimitivesChainsAssetsEthAsset,
-  PalletCfIngressEgressDepositWitnessEthereum,
   PalletCfIngressEgressPalletConfigUpdateEthereum,
-  PalletCfIngressEgressVaultDepositWitnessEthereum,
   CfPrimitivesChainsAssetsDotAsset,
-  PalletCfIngressEgressDepositWitnessPolkadot,
   PalletCfIngressEgressPalletConfigUpdatePolkadot,
-  PalletCfIngressEgressVaultDepositWitnessPolkadot,
   CfPrimitivesChainsAssetsBtcAsset,
-  PalletCfIngressEgressDepositWitnessBitcoin,
   PalletCfIngressEgressPalletConfigUpdateBitcoin,
-  PalletCfIngressEgressVaultDepositWitnessBitcoin,
+  CfChainsBtcScriptPubkey,
   CfAmmMathPrice,
   CfTraitsLiquidityIncreaseOrDecrease,
   PalletCfPoolsRangeOrderSize,
@@ -101,19 +88,14 @@ import type {
   CfTraitsLiquidityIncreaseOrDecreaseU128,
   PalletCfPoolsCloseOrder,
   PalletCfPoolsPalletConfigUpdate,
-  CfChainsChainStateArbitrum,
   CfChainsArbApiArbitrumApi,
   CfPrimitivesChainsAssetsArbAsset,
-  PalletCfIngressEgressDepositWitnessArbitrum,
   PalletCfIngressEgressPalletConfigUpdateArbitrum,
-  PalletCfIngressEgressVaultDepositWitnessArbitrum,
   SolPrimSignature,
   SolPrimTransactionVersionedMessage,
   CfChainsSolApiSolanaApi,
   CfPrimitivesChainsAssetsSolAsset,
-  PalletCfIngressEgressDepositWitnessSolana,
   PalletCfIngressEgressPalletConfigUpdateSolana,
-  PalletCfIngressEgressVaultDepositWitnessSolana,
   PalletCfElectionsElectionIdentifier004,
   PalletCfElectionsVoteStorageAuthorityVote005,
   PalletCfElectionsVoteStorageCompositeTuple7ImplsCompositeSharedData,
@@ -122,15 +104,11 @@ import type {
   PalletCfElectionsElectoralSystemsBlockchainDeltaBasedIngressBackoffSettings,
   StateChainRuntimeChainflipWitnessingSolanaElectionsSolanaVaultSwapsSettings,
   PalletCfElectionsCorruptStorageAdherance,
-  CfChainsChainStateSolana,
   PalletCfAssetBalancesPalletConfigUpdate,
   PalletCfAssetBalancesWhitelistWhitelistChange,
-  CfChainsChainStateAssethub,
   CfChainsHubApiAssethubApi,
   CfPrimitivesChainsAssetsHubAsset,
-  PalletCfIngressEgressDepositWitnessAssethub,
   PalletCfIngressEgressPalletConfigUpdateAssethub,
-  PalletCfIngressEgressVaultDepositWitnessAssethub,
   PalletCfTradingStrategyTradingStrategy,
   PalletCfTradingStrategyPalletConfigUpdate,
   PalletCfLendingPoolsPalletConfigUpdate,
@@ -161,25 +139,17 @@ import type {
   PalletCfElectionsInitialState005,
   CfChainsWitnessPeriodBlockWitnessRange,
   StateChainRuntimeChainflipWitnessingArbitrumElectionsElectionTypes,
-  CfChainsChainStateTron,
   CfChainsTronApiTronApi,
-  CfChainsTronTronTransactionFee,
-  CfChainsTronTronTransactionMetadata,
   CfPrimitivesChainsAssetsTronAsset,
-  PalletCfIngressEgressDepositWitnessTron,
   PalletCfIngressEgressPalletConfigUpdateTron,
-  PalletCfIngressEgressVaultDepositWitnessTron,
   PalletCfElectionsElectionIdentifier005,
   PalletCfElectionsVoteStorageAuthorityVote007,
   PalletCfElectionsVoteStorageCompositeTuple5ImplsCompositeSharedData,
   PalletCfElectionsInitialState006,
   StateChainRuntimeChainflipWitnessingTronElectionsElectionTypes,
-  CfChainsChainStateBsc,
   CfChainsBscApiBscApi,
   CfPrimitivesChainsAssetsBscAsset,
-  PalletCfIngressEgressDepositWitnessBsc,
   PalletCfIngressEgressPalletConfigUpdateBsc,
-  PalletCfIngressEgressVaultDepositWitnessBsc,
   PalletCfElectionsVoteStorageAuthorityVote008,
   PalletCfElectionsVoteStorageCompositeTuple6ImplsCompositeSharedDataBhwVoteBsc,
   PalletCfElectionsInitialState007,
@@ -1070,38 +1040,6 @@ export interface ChainTx<
     >;
 
     /**
-     * Processes the deposit and sc call via ethereum. If the call cannot be decoded, we still
-     * process the deposit since those two are independent actions.
-     *
-     * @param {PalletCfFundingEthereumDepositAndSCCall} depositAndCall
-     * @param {H160} caller
-     * @param {AccountId32Like} callerAccountId
-     * @param {FixedBytes<32>} ethTxHash
-     **/
-    executeScCall: GenericTxCall<
-      (
-        depositAndCall: PalletCfFundingEthereumDepositAndSCCall,
-        caller: H160,
-        callerAccountId: AccountId32Like,
-        ethTxHash: FixedBytes<32>,
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'Funding';
-          palletCall: {
-            name: 'ExecuteScCall';
-            params: {
-              depositAndCall: PalletCfFundingEthereumDepositAndSCCall;
-              caller: H160;
-              callerAccountId: AccountId32Like;
-              ethTxHash: FixedBytes<32>;
-            };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
      * Generic pallet tx call
      **/
     [callName: string]: GenericTxCall<TxCall<ChainKnownTypes>>;
@@ -1203,132 +1141,6 @@ export interface ChainTx<
           palletCall: {
             name: 'SetSubAccountsEnabled';
             params: { enabled: boolean };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
-     * Generic pallet tx call
-     **/
-    [callName: string]: GenericTxCall<TxCall<ChainKnownTypes>>;
-  };
-  /**
-   * Pallet `Witnesser`'s transaction calls
-   **/
-  witnesser: {
-    /**
-     * Called as a witness of some external event.
-     *
-     * Think of this a vote for some action (represented by a runtime `call`) to be taken. At a
-     * high level:
-     *
-     * 1. Ensure we are not submitting a witness for an expired epoch
-     * 2. Look up the account id in the list of authorities.
-     * 3. Get the list of votes for the epoch and call, or an empty list if this is the first
-     * vote.
-     * 4. Add the account's vote to the list.
-     * 5. Check the number of votes against the required threshold.
-     * 6. The provided `call` will be dispatched when the configured threshold number of
-     * authorities have submitted an identical transaction. This can be thought of as a vote
-     * for the encoded [Call](Config::Call) value.
-     *
-     * This implementation uses a bit mask whereby each index to the bit mask represents an
-     * authority account ID in the current Epoch.
-     *
-     * **Note:**
-     * This implementation currently allows voting to continue even after the vote threshold is
-     * reached.
-     *
-     * ## Events
-     *
-     * - [WitnessExecutionFailed](Event::WitnessExecutionFailed)
-     *
-     * ## Errors
-     *
-     * - [UnauthorisedWitness](Error::UnauthorisedWitness)
-     * - [AuthorityIndexOutOfBounds](Error::AuthorityIndexOutOfBounds)
-     * - [DuplicateWitness](Error::DuplicateWitness)
-     *
-     * @param {StateChainRuntimeRuntimeCallLike} call
-     * @param {number} epochIndex
-     **/
-    witnessAtEpoch: GenericTxCall<
-      (
-        call: StateChainRuntimeRuntimeCallLike,
-        epochIndex: number,
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'Witnesser';
-          palletCall: {
-            name: 'WitnessAtEpoch';
-            params: { call: StateChainRuntimeRuntimeCallLike; epochIndex: number };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
-     * This allows the governance user to force through a witness call.
-     *
-     * This can be useful when votes haven't reached the threshold because of witnesser
-     * check-pointing issues or similar.
-     *
-     * Note this does not protect against replays, so should be used with care.
-     *
-     * @param {StateChainRuntimeRuntimeCallLike} call
-     * @param {number} epochIndex
-     **/
-    forceWitness: GenericTxCall<
-      (
-        call: StateChainRuntimeRuntimeCallLike,
-        epochIndex: number,
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'Witnesser';
-          palletCall: {
-            name: 'ForceWitness';
-            params: { call: StateChainRuntimeRuntimeCallLike; epochIndex: number };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
-     * Simply emits an event to notify that this call has been witnessed. Implicitly signals
-     * that we expect the same call to be witnessed at a later block.
-     *
-     * @param {StateChainRuntimeRuntimeCallLike} call
-     **/
-    prewitness: GenericTxCall<
-      (call: StateChainRuntimeRuntimeCallLike) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'Witnesser';
-          palletCall: {
-            name: 'Prewitness';
-            params: { call: StateChainRuntimeRuntimeCallLike };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
-     * Emits an event to notify that this call has been witnessed. Then, it dispatches the call
-     * using the prewitness threshold origin.
-     *
-     * @param {StateChainRuntimeRuntimeCallLike} call
-     **/
-    prewitnessAndExecute: GenericTxCall<
-      (call: StateChainRuntimeRuntimeCallLike) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'Witnesser';
-          palletCall: {
-            name: 'PrewitnessAndExecute';
-            params: { call: StateChainRuntimeRuntimeCallLike };
           };
         },
         ChainKnownTypes
@@ -2091,27 +1903,6 @@ export interface ChainTx<
     >;
 
     /**
-     * **Can only be called via the Witnesser Origin**
-     *
-     * Set a whitelisted call hash, to be executed when someone submits a call
-     * via `submit_govkey_call` that matches the hash whitelisted here.
-     *
-     * @param {FixedBytes<32>} callHash
-     **/
-    setWhitelistedCallHash: GenericTxCall<
-      (callHash: FixedBytes<32>) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'Governance';
-          palletCall: {
-            name: 'SetWhitelistedCallHash';
-            params: { callHash: FixedBytes<32> };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
      * **Can only be called via the Governance Origin or a Funded Party**
      *
      * Submit a call to be executed if the gov key has already committed to it.
@@ -2345,24 +2136,6 @@ export interface ChainTx<
    **/
   ethereumChainTracking: {
     /**
-     * Logs the latest known state of the external chain defined by [Config::TargetChain].
-     *
-     * @param {CfChainsChainState} newChainState
-     **/
-    updateChainState: GenericTxCall<
-      (newChainState: CfChainsChainState) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'EthereumChainTracking';
-          palletCall: {
-            name: 'UpdateChainState';
-            params: { newChainState: CfChainsChainState };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
      * Apply a list of configuration updates to the pallet.
      *
      * Requires Governance.
@@ -2391,24 +2164,6 @@ export interface ChainTx<
    * Pallet `PolkadotChainTracking`'s transaction calls
    **/
   polkadotChainTracking: {
-    /**
-     * Logs the latest known state of the external chain defined by [Config::TargetChain].
-     *
-     * @param {CfChainsChainStatePolkadot} newChainState
-     **/
-    updateChainState: GenericTxCall<
-      (newChainState: CfChainsChainStatePolkadot) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'PolkadotChainTracking';
-          palletCall: {
-            name: 'UpdateChainState';
-            params: { newChainState: CfChainsChainStatePolkadot };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
     /**
      * Apply a list of configuration updates to the pallet.
      *
@@ -2439,24 +2194,6 @@ export interface ChainTx<
    **/
   bitcoinChainTracking: {
     /**
-     * Logs the latest known state of the external chain defined by [Config::TargetChain].
-     *
-     * @param {CfChainsChainStateBitcoin} newChainState
-     **/
-    updateChainState: GenericTxCall<
-      (newChainState: CfChainsChainStateBitcoin) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'BitcoinChainTracking';
-          palletCall: {
-            name: 'UpdateChainState';
-            params: { newChainState: CfChainsChainStateBitcoin };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
      * Apply a list of configuration updates to the pallet.
      *
      * Requires Governance.
@@ -2486,33 +2223,6 @@ export interface ChainTx<
    **/
   ethereumVault: {
     /**
-     * The vault's key has been updated externally, outside of the rotation
-     * cycle. This is an unexpected event as far as our chain is concerned, and
-     * the only thing we can do is to update the vault key to be sure we can continue
-     * to properly sign transactions.
-     *
-     * @param {CfChainsEvmAggKey} newPublicKey
-     * @param {bigint} blockNumber
-     * @param {H256} txId
-     **/
-    vaultKeyRotatedExternally: GenericTxCall<
-      (
-        newPublicKey: CfChainsEvmAggKey,
-        blockNumber: bigint,
-        txId: H256,
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'EthereumVault';
-          palletCall: {
-            name: 'VaultKeyRotatedExternally';
-            params: { newPublicKey: CfChainsEvmAggKey; blockNumber: bigint; txId: H256 };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
      * Sets the ChainInitialized flag to true for this chain so that the chain can be
      * initialized on the next epoch rotation
      *
@@ -2521,9 +2231,7 @@ export interface ChainTx<
       () => ChainSubmittableExtrinsic<
         {
           pallet: 'EthereumVault';
-          palletCall: {
-            name: 'InitializeChain';
-          };
+          palletCall: 'InitializeChain';
         },
         ChainKnownTypes
       >
@@ -2539,37 +2247,6 @@ export interface ChainTx<
    **/
   polkadotVault: {
     /**
-     * The vault's key has been updated externally, outside of the rotation
-     * cycle. This is an unexpected event as far as our chain is concerned, and
-     * the only thing we can do is to update the vault key to be sure we can continue
-     * to properly sign transactions.
-     *
-     * @param {CfChainsDotPolkadotAccountId} newPublicKey
-     * @param {number} blockNumber
-     * @param {CfPrimitivesTxId} txId
-     **/
-    vaultKeyRotatedExternally: GenericTxCall<
-      (
-        newPublicKey: CfChainsDotPolkadotAccountId,
-        blockNumber: number,
-        txId: CfPrimitivesTxId,
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'PolkadotVault';
-          palletCall: {
-            name: 'VaultKeyRotatedExternally';
-            params: {
-              newPublicKey: CfChainsDotPolkadotAccountId;
-              blockNumber: number;
-              txId: CfPrimitivesTxId;
-            };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
      * Sets the ChainInitialized flag to true for this chain so that the chain can be
      * initialized on the next epoch rotation
      *
@@ -2578,9 +2255,7 @@ export interface ChainTx<
       () => ChainSubmittableExtrinsic<
         {
           pallet: 'PolkadotVault';
-          palletCall: {
-            name: 'InitializeChain';
-          };
+          palletCall: 'InitializeChain';
         },
         ChainKnownTypes
       >
@@ -2596,33 +2271,6 @@ export interface ChainTx<
    **/
   bitcoinVault: {
     /**
-     * The vault's key has been updated externally, outside of the rotation
-     * cycle. This is an unexpected event as far as our chain is concerned, and
-     * the only thing we can do is to update the vault key to be sure we can continue
-     * to properly sign transactions.
-     *
-     * @param {CfChainsBtcAggKey} newPublicKey
-     * @param {bigint} blockNumber
-     * @param {H256} txId
-     **/
-    vaultKeyRotatedExternally: GenericTxCall<
-      (
-        newPublicKey: CfChainsBtcAggKey,
-        blockNumber: bigint,
-        txId: H256,
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'BitcoinVault';
-          palletCall: {
-            name: 'VaultKeyRotatedExternally';
-            params: { newPublicKey: CfChainsBtcAggKey; blockNumber: bigint; txId: H256 };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
      * Sets the ChainInitialized flag to true for this chain so that the chain can be
      * initialized on the next epoch rotation
      *
@@ -2631,9 +2279,7 @@ export interface ChainTx<
       () => ChainSubmittableExtrinsic<
         {
           pallet: 'BitcoinVault';
-          palletCall: {
-            name: 'InitializeChain';
-          };
+          palletCall: 'InitializeChain';
         },
         ChainKnownTypes
       >
@@ -3253,44 +2899,6 @@ export interface ChainTx<
     >;
 
     /**
-     * Nodes have witnessed that a signature was accepted on the target chain.
-     *
-     * We add to the deficit to later be refunded, and clean up storage related to
-     * this broadcast, reporting any nodes who failed this particular broadcast before
-     * this success.
-     *
-     * @param {CfChainsEvmSchnorrVerificationComponents} txOutId
-     * @param {H160} signerId
-     * @param {CfChainsEvmTransactionFee} txFee
-     * @param {CfChainsEvmEvmTransactionMetadata} txMetadata
-     * @param {H256} transactionRef
-     **/
-    transactionSucceeded: GenericTxCall<
-      (
-        txOutId: CfChainsEvmSchnorrVerificationComponents,
-        signerId: H160,
-        txFee: CfChainsEvmTransactionFee,
-        txMetadata: CfChainsEvmEvmTransactionMetadata,
-        transactionRef: H256,
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'EthereumBroadcaster';
-          palletCall: {
-            name: 'TransactionSucceeded';
-            params: {
-              txOutId: CfChainsEvmSchnorrVerificationComponents;
-              signerId: H160;
-              txFee: CfChainsEvmTransactionFee;
-              txMetadata: CfChainsEvmEvmTransactionMetadata;
-              transactionRef: H256;
-            };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
      *
      * @param {number} howMany
      **/
@@ -3480,44 +3088,6 @@ export interface ChainTx<
     >;
 
     /**
-     * Nodes have witnessed that a signature was accepted on the target chain.
-     *
-     * We add to the deficit to later be refunded, and clean up storage related to
-     * this broadcast, reporting any nodes who failed this particular broadcast before
-     * this success.
-     *
-     * @param {CfChainsDotPolkadotSignature} txOutId
-     * @param {CfChainsDotPolkadotAccountId} signerId
-     * @param {bigint} txFee
-     * @param {[]} txMetadata
-     * @param {CfChainsDotPolkadotTransactionId} transactionRef
-     **/
-    transactionSucceeded: GenericTxCall<
-      (
-        txOutId: CfChainsDotPolkadotSignature,
-        signerId: CfChainsDotPolkadotAccountId,
-        txFee: bigint,
-        txMetadata: [],
-        transactionRef: CfChainsDotPolkadotTransactionId,
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'PolkadotBroadcaster';
-          palletCall: {
-            name: 'TransactionSucceeded';
-            params: {
-              txOutId: CfChainsDotPolkadotSignature;
-              signerId: CfChainsDotPolkadotAccountId;
-              txFee: bigint;
-              txMetadata: [];
-              transactionRef: CfChainsDotPolkadotTransactionId;
-            };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
      *
      * @param {number} howMany
      **/
@@ -3699,44 +3269,6 @@ export interface ChainTx<
               broadcastId: number;
               initiatedAt: bigint;
               shouldBroadcast: boolean;
-            };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
-     * Nodes have witnessed that a signature was accepted on the target chain.
-     *
-     * We add to the deficit to later be refunded, and clean up storage related to
-     * this broadcast, reporting any nodes who failed this particular broadcast before
-     * this success.
-     *
-     * @param {H256} txOutId
-     * @param {CfChainsBtcScriptPubkey} signerId
-     * @param {bigint} txFee
-     * @param {[]} txMetadata
-     * @param {H256} transactionRef
-     **/
-    transactionSucceeded: GenericTxCall<
-      (
-        txOutId: H256,
-        signerId: CfChainsBtcScriptPubkey,
-        txFee: bigint,
-        txMetadata: [],
-        transactionRef: H256,
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'BitcoinBroadcaster';
-          palletCall: {
-            name: 'TransactionSucceeded';
-            params: {
-              txOutId: H256;
-              signerId: CfChainsBtcScriptPubkey;
-              txFee: bigint;
-              txMetadata: [];
-              transactionRef: H256;
             };
           };
         },
@@ -4514,65 +4046,6 @@ export interface ChainTx<
     >;
 
     /**
-     * Called when funds have been deposited into the given address.
-     *
-     * Requires `EnsurePrewitnessed` or `EnsureWitnessed` origin.
-     *
-     * We calculate weight assuming the most expensive code path is taken, i.e. the deposit
-     * had been boosted and is now being finalised
-     *
-     * @param {Array<PalletCfIngressEgressDepositWitnessEthereum>} depositWitnesses
-     * @param {bigint} blockHeight
-     **/
-    processDeposits: GenericTxCall<
-      (
-        depositWitnesses: Array<PalletCfIngressEgressDepositWitnessEthereum>,
-        blockHeight: bigint,
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'EthereumIngressEgress';
-          palletCall: {
-            name: 'ProcessDeposits';
-            params: {
-              depositWitnesses: Array<PalletCfIngressEgressDepositWitnessEthereum>;
-              blockHeight: bigint;
-            };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
-     * Stores information on failed Vault transfer.
-     * Requires Witness origin.
-     *
-     * @param {CfPrimitivesChainsAssetsEthAsset} asset
-     * @param {bigint} amount
-     * @param {H160} destinationAddress
-     **/
-    vaultTransferFailed: GenericTxCall<
-      (
-        asset: CfPrimitivesChainsAssetsEthAsset,
-        amount: bigint,
-        destinationAddress: H160,
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'EthereumIngressEgress';
-          palletCall: {
-            name: 'VaultTransferFailed';
-            params: {
-              asset: CfPrimitivesChainsAssetsEthAsset;
-              amount: bigint;
-              destinationAddress: H160;
-            };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
      * Apply a list of configuration updates to the pallet.
      *
      * Requires Governance.
@@ -4605,30 +4078,6 @@ export interface ChainTx<
           palletCall: {
             name: 'MarkTransactionForRejection';
             params: { txId: H256 };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
-     *
-     * @param {bigint} blockHeight
-     * @param {PalletCfIngressEgressVaultDepositWitnessEthereum} deposit
-     **/
-    vaultSwapRequest: GenericTxCall<
-      (
-        blockHeight: bigint,
-        deposit: PalletCfIngressEgressVaultDepositWitnessEthereum,
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'EthereumIngressEgress';
-          palletCall: {
-            name: 'VaultSwapRequest';
-            params: {
-              blockHeight: bigint;
-              deposit: PalletCfIngressEgressVaultDepositWitnessEthereum;
-            };
           };
         },
         ChainKnownTypes
@@ -4685,65 +4134,6 @@ export interface ChainTx<
     >;
 
     /**
-     * Called when funds have been deposited into the given address.
-     *
-     * Requires `EnsurePrewitnessed` or `EnsureWitnessed` origin.
-     *
-     * We calculate weight assuming the most expensive code path is taken, i.e. the deposit
-     * had been boosted and is now being finalised
-     *
-     * @param {Array<PalletCfIngressEgressDepositWitnessPolkadot>} depositWitnesses
-     * @param {number} blockHeight
-     **/
-    processDeposits: GenericTxCall<
-      (
-        depositWitnesses: Array<PalletCfIngressEgressDepositWitnessPolkadot>,
-        blockHeight: number,
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'PolkadotIngressEgress';
-          palletCall: {
-            name: 'ProcessDeposits';
-            params: {
-              depositWitnesses: Array<PalletCfIngressEgressDepositWitnessPolkadot>;
-              blockHeight: number;
-            };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
-     * Stores information on failed Vault transfer.
-     * Requires Witness origin.
-     *
-     * @param {CfPrimitivesChainsAssetsDotAsset} asset
-     * @param {bigint} amount
-     * @param {CfChainsDotPolkadotAccountId} destinationAddress
-     **/
-    vaultTransferFailed: GenericTxCall<
-      (
-        asset: CfPrimitivesChainsAssetsDotAsset,
-        amount: bigint,
-        destinationAddress: CfChainsDotPolkadotAccountId,
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'PolkadotIngressEgress';
-          palletCall: {
-            name: 'VaultTransferFailed';
-            params: {
-              asset: CfPrimitivesChainsAssetsDotAsset;
-              amount: bigint;
-              destinationAddress: CfChainsDotPolkadotAccountId;
-            };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
      * Apply a list of configuration updates to the pallet.
      *
      * Requires Governance.
@@ -4776,30 +4166,6 @@ export interface ChainTx<
           palletCall: {
             name: 'MarkTransactionForRejection';
             params: { txId: CfPrimitivesTxId };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
-     *
-     * @param {number} blockHeight
-     * @param {PalletCfIngressEgressVaultDepositWitnessPolkadot} deposit
-     **/
-    vaultSwapRequest: GenericTxCall<
-      (
-        blockHeight: number,
-        deposit: PalletCfIngressEgressVaultDepositWitnessPolkadot,
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'PolkadotIngressEgress';
-          palletCall: {
-            name: 'VaultSwapRequest';
-            params: {
-              blockHeight: number;
-              deposit: PalletCfIngressEgressVaultDepositWitnessPolkadot;
-            };
           };
         },
         ChainKnownTypes
@@ -4856,65 +4222,6 @@ export interface ChainTx<
     >;
 
     /**
-     * Called when funds have been deposited into the given address.
-     *
-     * Requires `EnsurePrewitnessed` or `EnsureWitnessed` origin.
-     *
-     * We calculate weight assuming the most expensive code path is taken, i.e. the deposit
-     * had been boosted and is now being finalised
-     *
-     * @param {Array<PalletCfIngressEgressDepositWitnessBitcoin>} depositWitnesses
-     * @param {bigint} blockHeight
-     **/
-    processDeposits: GenericTxCall<
-      (
-        depositWitnesses: Array<PalletCfIngressEgressDepositWitnessBitcoin>,
-        blockHeight: bigint,
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'BitcoinIngressEgress';
-          palletCall: {
-            name: 'ProcessDeposits';
-            params: {
-              depositWitnesses: Array<PalletCfIngressEgressDepositWitnessBitcoin>;
-              blockHeight: bigint;
-            };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
-     * Stores information on failed Vault transfer.
-     * Requires Witness origin.
-     *
-     * @param {CfPrimitivesChainsAssetsBtcAsset} asset
-     * @param {bigint} amount
-     * @param {CfChainsBtcScriptPubkey} destinationAddress
-     **/
-    vaultTransferFailed: GenericTxCall<
-      (
-        asset: CfPrimitivesChainsAssetsBtcAsset,
-        amount: bigint,
-        destinationAddress: CfChainsBtcScriptPubkey,
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'BitcoinIngressEgress';
-          palletCall: {
-            name: 'VaultTransferFailed';
-            params: {
-              asset: CfPrimitivesChainsAssetsBtcAsset;
-              amount: bigint;
-              destinationAddress: CfChainsBtcScriptPubkey;
-            };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
      * Apply a list of configuration updates to the pallet.
      *
      * Requires Governance.
@@ -4945,30 +4252,6 @@ export interface ChainTx<
           palletCall: {
             name: 'MarkTransactionForRejection';
             params: { txId: H256 };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
-     *
-     * @param {bigint} blockHeight
-     * @param {PalletCfIngressEgressVaultDepositWitnessBitcoin} deposit
-     **/
-    vaultSwapRequest: GenericTxCall<
-      (
-        blockHeight: bigint,
-        deposit: PalletCfIngressEgressVaultDepositWitnessBitcoin,
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'BitcoinIngressEgress';
-          palletCall: {
-            name: 'VaultSwapRequest';
-            params: {
-              blockHeight: bigint;
-              deposit: PalletCfIngressEgressVaultDepositWitnessBitcoin;
-            };
           };
         },
         ChainKnownTypes
@@ -5321,24 +4604,6 @@ export interface ChainTx<
    **/
   arbitrumChainTracking: {
     /**
-     * Logs the latest known state of the external chain defined by [Config::TargetChain].
-     *
-     * @param {CfChainsChainStateArbitrum} newChainState
-     **/
-    updateChainState: GenericTxCall<
-      (newChainState: CfChainsChainStateArbitrum) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'ArbitrumChainTracking';
-          palletCall: {
-            name: 'UpdateChainState';
-            params: { newChainState: CfChainsChainStateArbitrum };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
      * Apply a list of configuration updates to the pallet.
      *
      * Requires Governance.
@@ -5368,33 +4633,6 @@ export interface ChainTx<
    **/
   arbitrumVault: {
     /**
-     * The vault's key has been updated externally, outside of the rotation
-     * cycle. This is an unexpected event as far as our chain is concerned, and
-     * the only thing we can do is to update the vault key to be sure we can continue
-     * to properly sign transactions.
-     *
-     * @param {CfChainsEvmAggKey} newPublicKey
-     * @param {bigint} blockNumber
-     * @param {H256} txId
-     **/
-    vaultKeyRotatedExternally: GenericTxCall<
-      (
-        newPublicKey: CfChainsEvmAggKey,
-        blockNumber: bigint,
-        txId: H256,
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'ArbitrumVault';
-          palletCall: {
-            name: 'VaultKeyRotatedExternally';
-            params: { newPublicKey: CfChainsEvmAggKey; blockNumber: bigint; txId: H256 };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
      * Sets the ChainInitialized flag to true for this chain so that the chain can be
      * initialized on the next epoch rotation
      *
@@ -5403,9 +4641,7 @@ export interface ChainTx<
       () => ChainSubmittableExtrinsic<
         {
           pallet: 'ArbitrumVault';
-          palletCall: {
-            name: 'InitializeChain';
-          };
+          palletCall: 'InitializeChain';
         },
         ChainKnownTypes
       >
@@ -5453,44 +4689,6 @@ export interface ChainTx<
               broadcastId: number;
               initiatedAt: bigint;
               shouldBroadcast: boolean;
-            };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
-     * Nodes have witnessed that a signature was accepted on the target chain.
-     *
-     * We add to the deficit to later be refunded, and clean up storage related to
-     * this broadcast, reporting any nodes who failed this particular broadcast before
-     * this success.
-     *
-     * @param {CfChainsEvmSchnorrVerificationComponents} txOutId
-     * @param {H160} signerId
-     * @param {CfChainsEvmTransactionFee} txFee
-     * @param {CfChainsEvmEvmTransactionMetadata} txMetadata
-     * @param {H256} transactionRef
-     **/
-    transactionSucceeded: GenericTxCall<
-      (
-        txOutId: CfChainsEvmSchnorrVerificationComponents,
-        signerId: H160,
-        txFee: CfChainsEvmTransactionFee,
-        txMetadata: CfChainsEvmEvmTransactionMetadata,
-        transactionRef: H256,
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'ArbitrumBroadcaster';
-          palletCall: {
-            name: 'TransactionSucceeded';
-            params: {
-              txOutId: CfChainsEvmSchnorrVerificationComponents;
-              signerId: H160;
-              txFee: CfChainsEvmTransactionFee;
-              txMetadata: CfChainsEvmEvmTransactionMetadata;
-              transactionRef: H256;
             };
           };
         },
@@ -5671,65 +4869,6 @@ export interface ChainTx<
     >;
 
     /**
-     * Called when funds have been deposited into the given address.
-     *
-     * Requires `EnsurePrewitnessed` or `EnsureWitnessed` origin.
-     *
-     * We calculate weight assuming the most expensive code path is taken, i.e. the deposit
-     * had been boosted and is now being finalised
-     *
-     * @param {Array<PalletCfIngressEgressDepositWitnessArbitrum>} depositWitnesses
-     * @param {bigint} blockHeight
-     **/
-    processDeposits: GenericTxCall<
-      (
-        depositWitnesses: Array<PalletCfIngressEgressDepositWitnessArbitrum>,
-        blockHeight: bigint,
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'ArbitrumIngressEgress';
-          palletCall: {
-            name: 'ProcessDeposits';
-            params: {
-              depositWitnesses: Array<PalletCfIngressEgressDepositWitnessArbitrum>;
-              blockHeight: bigint;
-            };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
-     * Stores information on failed Vault transfer.
-     * Requires Witness origin.
-     *
-     * @param {CfPrimitivesChainsAssetsArbAsset} asset
-     * @param {bigint} amount
-     * @param {H160} destinationAddress
-     **/
-    vaultTransferFailed: GenericTxCall<
-      (
-        asset: CfPrimitivesChainsAssetsArbAsset,
-        amount: bigint,
-        destinationAddress: H160,
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'ArbitrumIngressEgress';
-          palletCall: {
-            name: 'VaultTransferFailed';
-            params: {
-              asset: CfPrimitivesChainsAssetsArbAsset;
-              amount: bigint;
-              destinationAddress: H160;
-            };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
      * Apply a list of configuration updates to the pallet.
      *
      * Requires Governance.
@@ -5770,30 +4909,6 @@ export interface ChainTx<
 
     /**
      *
-     * @param {bigint} blockHeight
-     * @param {PalletCfIngressEgressVaultDepositWitnessArbitrum} deposit
-     **/
-    vaultSwapRequest: GenericTxCall<
-      (
-        blockHeight: bigint,
-        deposit: PalletCfIngressEgressVaultDepositWitnessArbitrum,
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'ArbitrumIngressEgress';
-          palletCall: {
-            name: 'VaultSwapRequest';
-            params: {
-              blockHeight: bigint;
-              deposit: PalletCfIngressEgressVaultDepositWitnessArbitrum;
-            };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
-     *
      * @param {H160} depositAddress
      **/
     markDepositChannelForRejection: GenericTxCall<
@@ -5819,37 +4934,6 @@ export interface ChainTx<
    **/
   solanaVault: {
     /**
-     * The vault's key has been updated externally, outside of the rotation
-     * cycle. This is an unexpected event as far as our chain is concerned, and
-     * the only thing we can do is to update the vault key to be sure we can continue
-     * to properly sign transactions.
-     *
-     * @param {SolPrimAddress} newPublicKey
-     * @param {bigint} blockNumber
-     * @param {[SolPrimAddress, bigint]} txId
-     **/
-    vaultKeyRotatedExternally: GenericTxCall<
-      (
-        newPublicKey: SolPrimAddress,
-        blockNumber: bigint,
-        txId: [SolPrimAddress, bigint],
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'SolanaVault';
-          palletCall: {
-            name: 'VaultKeyRotatedExternally';
-            params: {
-              newPublicKey: SolPrimAddress;
-              blockNumber: bigint;
-              txId: [SolPrimAddress, bigint];
-            };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
      * Sets the ChainInitialized flag to true for this chain so that the chain can be
      * initialized on the next epoch rotation
      *
@@ -5858,9 +4942,7 @@ export interface ChainTx<
       () => ChainSubmittableExtrinsic<
         {
           pallet: 'SolanaVault';
-          palletCall: {
-            name: 'InitializeChain';
-          };
+          palletCall: 'InitializeChain';
         },
         ChainKnownTypes
       >
@@ -6104,44 +5186,6 @@ export interface ChainTx<
     >;
 
     /**
-     * Nodes have witnessed that a signature was accepted on the target chain.
-     *
-     * We add to the deficit to later be refunded, and clean up storage related to
-     * this broadcast, reporting any nodes who failed this particular broadcast before
-     * this success.
-     *
-     * @param {SolPrimSignature} txOutId
-     * @param {SolPrimAddress} signerId
-     * @param {bigint} txFee
-     * @param {[]} txMetadata
-     * @param {SolPrimSignature} transactionRef
-     **/
-    transactionSucceeded: GenericTxCall<
-      (
-        txOutId: SolPrimSignature,
-        signerId: SolPrimAddress,
-        txFee: bigint,
-        txMetadata: [],
-        transactionRef: SolPrimSignature,
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'SolanaBroadcaster';
-          palletCall: {
-            name: 'TransactionSucceeded';
-            params: {
-              txOutId: SolPrimSignature;
-              signerId: SolPrimAddress;
-              txFee: bigint;
-              txMetadata: [];
-              transactionRef: SolPrimSignature;
-            };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
      *
      * @param {number} howMany
      **/
@@ -6314,65 +5358,6 @@ export interface ChainTx<
     >;
 
     /**
-     * Called when funds have been deposited into the given address.
-     *
-     * Requires `EnsurePrewitnessed` or `EnsureWitnessed` origin.
-     *
-     * We calculate weight assuming the most expensive code path is taken, i.e. the deposit
-     * had been boosted and is now being finalised
-     *
-     * @param {Array<PalletCfIngressEgressDepositWitnessSolana>} depositWitnesses
-     * @param {bigint} blockHeight
-     **/
-    processDeposits: GenericTxCall<
-      (
-        depositWitnesses: Array<PalletCfIngressEgressDepositWitnessSolana>,
-        blockHeight: bigint,
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'SolanaIngressEgress';
-          palletCall: {
-            name: 'ProcessDeposits';
-            params: {
-              depositWitnesses: Array<PalletCfIngressEgressDepositWitnessSolana>;
-              blockHeight: bigint;
-            };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
-     * Stores information on failed Vault transfer.
-     * Requires Witness origin.
-     *
-     * @param {CfPrimitivesChainsAssetsSolAsset} asset
-     * @param {bigint} amount
-     * @param {SolPrimAddress} destinationAddress
-     **/
-    vaultTransferFailed: GenericTxCall<
-      (
-        asset: CfPrimitivesChainsAssetsSolAsset,
-        amount: bigint,
-        destinationAddress: SolPrimAddress,
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'SolanaIngressEgress';
-          palletCall: {
-            name: 'VaultTransferFailed';
-            params: {
-              asset: CfPrimitivesChainsAssetsSolAsset;
-              amount: bigint;
-              destinationAddress: SolPrimAddress;
-            };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
      * Apply a list of configuration updates to the pallet.
      *
      * Requires Governance.
@@ -6403,30 +5388,6 @@ export interface ChainTx<
           palletCall: {
             name: 'MarkTransactionForRejection';
             params: { txId: [SolPrimAddress, bigint] };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
-     *
-     * @param {bigint} blockHeight
-     * @param {PalletCfIngressEgressVaultDepositWitnessSolana} deposit
-     **/
-    vaultSwapRequest: GenericTxCall<
-      (
-        blockHeight: bigint,
-        deposit: PalletCfIngressEgressVaultDepositWitnessSolana,
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'SolanaIngressEgress';
-          palletCall: {
-            name: 'VaultSwapRequest';
-            params: {
-              blockHeight: bigint;
-              deposit: PalletCfIngressEgressVaultDepositWitnessSolana;
-            };
           };
         },
         ChainKnownTypes
@@ -6801,24 +5762,6 @@ export interface ChainTx<
    **/
   solanaChainTracking: {
     /**
-     * Logs the latest known state of the external chain defined by [Config::TargetChain].
-     *
-     * @param {CfChainsChainStateSolana} newChainState
-     **/
-    updateChainState: GenericTxCall<
-      (newChainState: CfChainsChainStateSolana) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'SolanaChainTracking';
-          palletCall: {
-            name: 'UpdateChainState';
-            params: { newChainState: CfChainsChainStateSolana };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
      * Apply a list of configuration updates to the pallet.
      *
      * Requires Governance.
@@ -6916,24 +5859,6 @@ export interface ChainTx<
    **/
   assethubChainTracking: {
     /**
-     * Logs the latest known state of the external chain defined by [Config::TargetChain].
-     *
-     * @param {CfChainsChainStateAssethub} newChainState
-     **/
-    updateChainState: GenericTxCall<
-      (newChainState: CfChainsChainStateAssethub) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'AssethubChainTracking';
-          palletCall: {
-            name: 'UpdateChainState';
-            params: { newChainState: CfChainsChainStateAssethub };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
      * Apply a list of configuration updates to the pallet.
      *
      * Requires Governance.
@@ -6963,37 +5888,6 @@ export interface ChainTx<
    **/
   assethubVault: {
     /**
-     * The vault's key has been updated externally, outside of the rotation
-     * cycle. This is an unexpected event as far as our chain is concerned, and
-     * the only thing we can do is to update the vault key to be sure we can continue
-     * to properly sign transactions.
-     *
-     * @param {CfChainsDotPolkadotAccountId} newPublicKey
-     * @param {number} blockNumber
-     * @param {CfPrimitivesTxId} txId
-     **/
-    vaultKeyRotatedExternally: GenericTxCall<
-      (
-        newPublicKey: CfChainsDotPolkadotAccountId,
-        blockNumber: number,
-        txId: CfPrimitivesTxId,
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'AssethubVault';
-          palletCall: {
-            name: 'VaultKeyRotatedExternally';
-            params: {
-              newPublicKey: CfChainsDotPolkadotAccountId;
-              blockNumber: number;
-              txId: CfPrimitivesTxId;
-            };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
      * Sets the ChainInitialized flag to true for this chain so that the chain can be
      * initialized on the next epoch rotation
      *
@@ -7002,9 +5896,7 @@ export interface ChainTx<
       () => ChainSubmittableExtrinsic<
         {
           pallet: 'AssethubVault';
-          palletCall: {
-            name: 'InitializeChain';
-          };
+          palletCall: 'InitializeChain';
         },
         ChainKnownTypes
       >
@@ -7052,44 +5944,6 @@ export interface ChainTx<
               broadcastId: number;
               initiatedAt: number;
               shouldBroadcast: boolean;
-            };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
-     * Nodes have witnessed that a signature was accepted on the target chain.
-     *
-     * We add to the deficit to later be refunded, and clean up storage related to
-     * this broadcast, reporting any nodes who failed this particular broadcast before
-     * this success.
-     *
-     * @param {CfChainsDotPolkadotSignature} txOutId
-     * @param {CfChainsDotPolkadotAccountId} signerId
-     * @param {bigint} txFee
-     * @param {[]} txMetadata
-     * @param {CfChainsDotPolkadotTransactionId} transactionRef
-     **/
-    transactionSucceeded: GenericTxCall<
-      (
-        txOutId: CfChainsDotPolkadotSignature,
-        signerId: CfChainsDotPolkadotAccountId,
-        txFee: bigint,
-        txMetadata: [],
-        transactionRef: CfChainsDotPolkadotTransactionId,
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'AssethubBroadcaster';
-          palletCall: {
-            name: 'TransactionSucceeded';
-            params: {
-              txOutId: CfChainsDotPolkadotSignature;
-              signerId: CfChainsDotPolkadotAccountId;
-              txFee: bigint;
-              txMetadata: [];
-              transactionRef: CfChainsDotPolkadotTransactionId;
             };
           };
         },
@@ -7270,65 +6124,6 @@ export interface ChainTx<
     >;
 
     /**
-     * Called when funds have been deposited into the given address.
-     *
-     * Requires `EnsurePrewitnessed` or `EnsureWitnessed` origin.
-     *
-     * We calculate weight assuming the most expensive code path is taken, i.e. the deposit
-     * had been boosted and is now being finalised
-     *
-     * @param {Array<PalletCfIngressEgressDepositWitnessAssethub>} depositWitnesses
-     * @param {number} blockHeight
-     **/
-    processDeposits: GenericTxCall<
-      (
-        depositWitnesses: Array<PalletCfIngressEgressDepositWitnessAssethub>,
-        blockHeight: number,
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'AssethubIngressEgress';
-          palletCall: {
-            name: 'ProcessDeposits';
-            params: {
-              depositWitnesses: Array<PalletCfIngressEgressDepositWitnessAssethub>;
-              blockHeight: number;
-            };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
-     * Stores information on failed Vault transfer.
-     * Requires Witness origin.
-     *
-     * @param {CfPrimitivesChainsAssetsHubAsset} asset
-     * @param {bigint} amount
-     * @param {CfChainsDotPolkadotAccountId} destinationAddress
-     **/
-    vaultTransferFailed: GenericTxCall<
-      (
-        asset: CfPrimitivesChainsAssetsHubAsset,
-        amount: bigint,
-        destinationAddress: CfChainsDotPolkadotAccountId,
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'AssethubIngressEgress';
-          palletCall: {
-            name: 'VaultTransferFailed';
-            params: {
-              asset: CfPrimitivesChainsAssetsHubAsset;
-              amount: bigint;
-              destinationAddress: CfChainsDotPolkadotAccountId;
-            };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
      * Apply a list of configuration updates to the pallet.
      *
      * Requires Governance.
@@ -7361,30 +6156,6 @@ export interface ChainTx<
           palletCall: {
             name: 'MarkTransactionForRejection';
             params: { txId: CfPrimitivesTxId };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
-     *
-     * @param {number} blockHeight
-     * @param {PalletCfIngressEgressVaultDepositWitnessAssethub} deposit
-     **/
-    vaultSwapRequest: GenericTxCall<
-      (
-        blockHeight: number,
-        deposit: PalletCfIngressEgressVaultDepositWitnessAssethub,
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'AssethubIngressEgress';
-          palletCall: {
-            name: 'VaultSwapRequest';
-            params: {
-              blockHeight: number;
-              deposit: PalletCfIngressEgressVaultDepositWitnessAssethub;
-            };
           };
         },
         ChainKnownTypes
@@ -9131,24 +7902,6 @@ export interface ChainTx<
    **/
   tronChainTracking: {
     /**
-     * Logs the latest known state of the external chain defined by [Config::TargetChain].
-     *
-     * @param {CfChainsChainStateTron} newChainState
-     **/
-    updateChainState: GenericTxCall<
-      (newChainState: CfChainsChainStateTron) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'TronChainTracking';
-          palletCall: {
-            name: 'UpdateChainState';
-            params: { newChainState: CfChainsChainStateTron };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
      * Apply a list of configuration updates to the pallet.
      *
      * Requires Governance.
@@ -9178,33 +7931,6 @@ export interface ChainTx<
    **/
   tronVault: {
     /**
-     * The vault's key has been updated externally, outside of the rotation
-     * cycle. This is an unexpected event as far as our chain is concerned, and
-     * the only thing we can do is to update the vault key to be sure we can continue
-     * to properly sign transactions.
-     *
-     * @param {CfChainsEvmAggKey} newPublicKey
-     * @param {bigint} blockNumber
-     * @param {H256} txId
-     **/
-    vaultKeyRotatedExternally: GenericTxCall<
-      (
-        newPublicKey: CfChainsEvmAggKey,
-        blockNumber: bigint,
-        txId: H256,
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'TronVault';
-          palletCall: {
-            name: 'VaultKeyRotatedExternally';
-            params: { newPublicKey: CfChainsEvmAggKey; blockNumber: bigint; txId: H256 };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
      * Sets the ChainInitialized flag to true for this chain so that the chain can be
      * initialized on the next epoch rotation
      *
@@ -9213,9 +7939,7 @@ export interface ChainTx<
       () => ChainSubmittableExtrinsic<
         {
           pallet: 'TronVault';
-          palletCall: {
-            name: 'InitializeChain';
-          };
+          palletCall: 'InitializeChain';
         },
         ChainKnownTypes
       >
@@ -9263,44 +7987,6 @@ export interface ChainTx<
               broadcastId: number;
               initiatedAt: bigint;
               shouldBroadcast: boolean;
-            };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
-     * Nodes have witnessed that a signature was accepted on the target chain.
-     *
-     * We add to the deficit to later be refunded, and clean up storage related to
-     * this broadcast, reporting any nodes who failed this particular broadcast before
-     * this success.
-     *
-     * @param {CfChainsEvmSchnorrVerificationComponents} txOutId
-     * @param {H160} signerId
-     * @param {CfChainsTronTronTransactionFee} txFee
-     * @param {CfChainsTronTronTransactionMetadata} txMetadata
-     * @param {H256} transactionRef
-     **/
-    transactionSucceeded: GenericTxCall<
-      (
-        txOutId: CfChainsEvmSchnorrVerificationComponents,
-        signerId: H160,
-        txFee: CfChainsTronTronTransactionFee,
-        txMetadata: CfChainsTronTronTransactionMetadata,
-        transactionRef: H256,
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'TronBroadcaster';
-          palletCall: {
-            name: 'TransactionSucceeded';
-            params: {
-              txOutId: CfChainsEvmSchnorrVerificationComponents;
-              signerId: H160;
-              txFee: CfChainsTronTronTransactionFee;
-              txMetadata: CfChainsTronTronTransactionMetadata;
-              transactionRef: H256;
             };
           };
         },
@@ -9481,65 +8167,6 @@ export interface ChainTx<
     >;
 
     /**
-     * Called when funds have been deposited into the given address.
-     *
-     * Requires `EnsurePrewitnessed` or `EnsureWitnessed` origin.
-     *
-     * We calculate weight assuming the most expensive code path is taken, i.e. the deposit
-     * had been boosted and is now being finalised
-     *
-     * @param {Array<PalletCfIngressEgressDepositWitnessTron>} depositWitnesses
-     * @param {bigint} blockHeight
-     **/
-    processDeposits: GenericTxCall<
-      (
-        depositWitnesses: Array<PalletCfIngressEgressDepositWitnessTron>,
-        blockHeight: bigint,
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'TronIngressEgress';
-          palletCall: {
-            name: 'ProcessDeposits';
-            params: {
-              depositWitnesses: Array<PalletCfIngressEgressDepositWitnessTron>;
-              blockHeight: bigint;
-            };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
-     * Stores information on failed Vault transfer.
-     * Requires Witness origin.
-     *
-     * @param {CfPrimitivesChainsAssetsTronAsset} asset
-     * @param {bigint} amount
-     * @param {H160} destinationAddress
-     **/
-    vaultTransferFailed: GenericTxCall<
-      (
-        asset: CfPrimitivesChainsAssetsTronAsset,
-        amount: bigint,
-        destinationAddress: H160,
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'TronIngressEgress';
-          palletCall: {
-            name: 'VaultTransferFailed';
-            params: {
-              asset: CfPrimitivesChainsAssetsTronAsset;
-              amount: bigint;
-              destinationAddress: H160;
-            };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
      * Apply a list of configuration updates to the pallet.
      *
      * Requires Governance.
@@ -9570,27 +8197,6 @@ export interface ChainTx<
           palletCall: {
             name: 'MarkTransactionForRejection';
             params: { txId: H256 };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
-     *
-     * @param {bigint} blockHeight
-     * @param {PalletCfIngressEgressVaultDepositWitnessTron} deposit
-     **/
-    vaultSwapRequest: GenericTxCall<
-      (
-        blockHeight: bigint,
-        deposit: PalletCfIngressEgressVaultDepositWitnessTron,
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'TronIngressEgress';
-          palletCall: {
-            name: 'VaultSwapRequest';
-            params: { blockHeight: bigint; deposit: PalletCfIngressEgressVaultDepositWitnessTron };
           };
         },
         ChainKnownTypes
@@ -9959,24 +8565,6 @@ export interface ChainTx<
    **/
   bscChainTracking: {
     /**
-     * Logs the latest known state of the external chain defined by [Config::TargetChain].
-     *
-     * @param {CfChainsChainStateBsc} newChainState
-     **/
-    updateChainState: GenericTxCall<
-      (newChainState: CfChainsChainStateBsc) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'BscChainTracking';
-          palletCall: {
-            name: 'UpdateChainState';
-            params: { newChainState: CfChainsChainStateBsc };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
      * Apply a list of configuration updates to the pallet.
      *
      * Requires Governance.
@@ -10006,33 +8594,6 @@ export interface ChainTx<
    **/
   bscVault: {
     /**
-     * The vault's key has been updated externally, outside of the rotation
-     * cycle. This is an unexpected event as far as our chain is concerned, and
-     * the only thing we can do is to update the vault key to be sure we can continue
-     * to properly sign transactions.
-     *
-     * @param {CfChainsEvmAggKey} newPublicKey
-     * @param {bigint} blockNumber
-     * @param {H256} txId
-     **/
-    vaultKeyRotatedExternally: GenericTxCall<
-      (
-        newPublicKey: CfChainsEvmAggKey,
-        blockNumber: bigint,
-        txId: H256,
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'BscVault';
-          palletCall: {
-            name: 'VaultKeyRotatedExternally';
-            params: { newPublicKey: CfChainsEvmAggKey; blockNumber: bigint; txId: H256 };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
      * Sets the ChainInitialized flag to true for this chain so that the chain can be
      * initialized on the next epoch rotation
      *
@@ -10041,9 +8602,7 @@ export interface ChainTx<
       () => ChainSubmittableExtrinsic<
         {
           pallet: 'BscVault';
-          palletCall: {
-            name: 'InitializeChain';
-          };
+          palletCall: 'InitializeChain';
         },
         ChainKnownTypes
       >
@@ -10091,44 +8650,6 @@ export interface ChainTx<
               broadcastId: number;
               initiatedAt: bigint;
               shouldBroadcast: boolean;
-            };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
-     * Nodes have witnessed that a signature was accepted on the target chain.
-     *
-     * We add to the deficit to later be refunded, and clean up storage related to
-     * this broadcast, reporting any nodes who failed this particular broadcast before
-     * this success.
-     *
-     * @param {CfChainsEvmSchnorrVerificationComponents} txOutId
-     * @param {H160} signerId
-     * @param {CfChainsEvmTransactionFee} txFee
-     * @param {CfChainsEvmEvmTransactionMetadata} txMetadata
-     * @param {H256} transactionRef
-     **/
-    transactionSucceeded: GenericTxCall<
-      (
-        txOutId: CfChainsEvmSchnorrVerificationComponents,
-        signerId: H160,
-        txFee: CfChainsEvmTransactionFee,
-        txMetadata: CfChainsEvmEvmTransactionMetadata,
-        transactionRef: H256,
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'BscBroadcaster';
-          palletCall: {
-            name: 'TransactionSucceeded';
-            params: {
-              txOutId: CfChainsEvmSchnorrVerificationComponents;
-              signerId: H160;
-              txFee: CfChainsEvmTransactionFee;
-              txMetadata: CfChainsEvmEvmTransactionMetadata;
-              transactionRef: H256;
             };
           };
         },
@@ -10309,65 +8830,6 @@ export interface ChainTx<
     >;
 
     /**
-     * Called when funds have been deposited into the given address.
-     *
-     * Requires `EnsurePrewitnessed` or `EnsureWitnessed` origin.
-     *
-     * We calculate weight assuming the most expensive code path is taken, i.e. the deposit
-     * had been boosted and is now being finalised
-     *
-     * @param {Array<PalletCfIngressEgressDepositWitnessBsc>} depositWitnesses
-     * @param {bigint} blockHeight
-     **/
-    processDeposits: GenericTxCall<
-      (
-        depositWitnesses: Array<PalletCfIngressEgressDepositWitnessBsc>,
-        blockHeight: bigint,
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'BscIngressEgress';
-          palletCall: {
-            name: 'ProcessDeposits';
-            params: {
-              depositWitnesses: Array<PalletCfIngressEgressDepositWitnessBsc>;
-              blockHeight: bigint;
-            };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
-     * Stores information on failed Vault transfer.
-     * Requires Witness origin.
-     *
-     * @param {CfPrimitivesChainsAssetsBscAsset} asset
-     * @param {bigint} amount
-     * @param {H160} destinationAddress
-     **/
-    vaultTransferFailed: GenericTxCall<
-      (
-        asset: CfPrimitivesChainsAssetsBscAsset,
-        amount: bigint,
-        destinationAddress: H160,
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'BscIngressEgress';
-          palletCall: {
-            name: 'VaultTransferFailed';
-            params: {
-              asset: CfPrimitivesChainsAssetsBscAsset;
-              amount: bigint;
-              destinationAddress: H160;
-            };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
      * Apply a list of configuration updates to the pallet.
      *
      * Requires Governance.
@@ -10398,27 +8860,6 @@ export interface ChainTx<
           palletCall: {
             name: 'MarkTransactionForRejection';
             params: { txId: H256 };
-          };
-        },
-        ChainKnownTypes
-      >
-    >;
-
-    /**
-     *
-     * @param {bigint} blockHeight
-     * @param {PalletCfIngressEgressVaultDepositWitnessBsc} deposit
-     **/
-    vaultSwapRequest: GenericTxCall<
-      (
-        blockHeight: bigint,
-        deposit: PalletCfIngressEgressVaultDepositWitnessBsc,
-      ) => ChainSubmittableExtrinsic<
-        {
-          pallet: 'BscIngressEgress';
-          palletCall: {
-            name: 'VaultSwapRequest';
-            params: { blockHeight: bigint; deposit: PalletCfIngressEgressVaultDepositWitnessBsc };
           };
         },
         ChainKnownTypes

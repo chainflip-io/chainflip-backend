@@ -16,7 +16,7 @@
 
 //! Attributes the rotation-boundary `on_initialize` cost across pallets, to see whether auction
 //! resolution (the validator pallet, ~5.6 ms) is the bulk of the block or dwarfed by other work
-//! (Witnesser has the largest state; Elections runs consensus every block).
+//! (Elections runs consensus every block).
 //!
 //! Run against the PARENT of the rotation-trigger block (pre-rotation `Idle` state), so
 //! `on_initialize` triggers the real rotation. Each measurement is a single cold sample and is
@@ -25,7 +25,7 @@
 //! CAVEAT: this branch (BSC integration) changed the Elections storage encoding and added new
 //! Elections instances (Tron, Bsc) absent from mainnet state, so the *Elections* numbers here are
 //! indicative only — a faithful Elections measurement needs the runtime version mainnet was
-//! actually running. Witnesser / Reputation / ChainTracking are unaffected and reliable.
+//! actually running. Reputation / ChainTracking are unaffected and reliable.
 
 use super::*;
 use frame_support::traits::OnInitialize;
@@ -106,7 +106,7 @@ impl RuntimeTest for PerPallet {
 		ext.execute_with(|| {
 			use state_chain_runtime::{
 				ArbitrumElections, BitcoinElections, EthereumElections, GenericElections,
-				Reputation, SolanaElections, Witnesser,
+				Reputation, SolanaElections,
 			};
 			println!("\n=== Per-pallet on_initialize breakdown @ {:?} ===", block_hash);
 			let Some(trigger) = rotation_context() else { return };
@@ -115,7 +115,6 @@ impl RuntimeTest for PerPallet {
 			let mut total = Duration::ZERO;
 			// Validator is measured first because it triggers the rotation (matches real order).
 			total += measure::<Validator>("Validator (auction)", trigger);
-			total += measure::<Witnesser>("Witnesser", trigger);
 			total += measure::<Reputation>("Reputation", trigger);
 			total += measure::<GenericElections>("GenericElections*", trigger);
 			total += measure::<EthereumElections>("EthereumElections*", trigger);

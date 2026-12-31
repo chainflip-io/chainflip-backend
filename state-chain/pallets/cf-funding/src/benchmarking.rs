@@ -26,7 +26,6 @@ use frame_support::{
 	traits::{EnsureOrigin, UnfilteredDispatchable},
 };
 use frame_system::RawOrigin;
-use sp_std::vec;
 
 fn fund_with_minimum<T: Config>(account_id: &T::AccountId) {
 	Pallet::<T>::fund_account(
@@ -38,8 +37,6 @@ fn fund_with_minimum<T: Config>(account_id: &T::AccountId) {
 
 #[benchmarks]
 mod benchmarks {
-
-	use cf_traits::INITIAL_FLIP_FUNDING;
 
 	use super::*;
 
@@ -149,33 +146,6 @@ mod benchmarks {
 
 		#[extrinsic_call]
 		rebalance(RawOrigin::Signed(sender), recipient, Default::default(), RedemptionAmount::Max);
-	}
-
-	#[benchmark]
-	fn execute_sc_call() {
-		let caller: EthereumAddress = [0xa4; 20].into();
-		// In reality we derive this from the caller but here we cant convert to the concrete type
-		// AccountId32 since the AccountId type is generic so we create a caller_account_id
-		// separately
-		let caller_account_id: T::AccountId = account("caller", 0, 0);
-		let _operator: T::AccountId = account("operator", 0, 1);
-
-		let call = Call::<T>::execute_sc_call {
-			deposit_and_call: EthereumDepositAndSCCall {
-				deposit: EthereumDeposit::FlipToSCGateway { amount: 10 * INITIAL_FLIP_FUNDING },
-				call: vec![0].try_into().unwrap(), //will correctly decode to EmptyCall
-			},
-			caller,
-			caller_account_id,
-			eth_tx_hash: Default::default(),
-		};
-
-		#[block]
-		{
-			assert_ok!(
-				call.dispatch_bypass_filter(T::EnsureWitnessed::try_successful_origin().unwrap())
-			);
-		}
 	}
 
 	impl_benchmark_test_suite!(Pallet, crate::mock::new_test_ext(), crate::mock::Test,);

@@ -18,4 +18,5 @@
 
 pub mod housekeeping;
 pub mod remove_emissions_storage;
+pub mod remove_witnesser_storage;
 pub mod safe_mode;

@@ -91,7 +91,7 @@ use frame_support::{
 	weights::Weight,
 };
 use sp_core::{bounded_vec, H160};
-use sp_runtime::{DispatchError, DispatchResult};
+use sp_runtime::DispatchError;
 
 const ALICE_ETH_ADDRESS: EthereumAddress = H160([100u8; 20]);
 const BOB_ETH_ADDRESS: EthereumAddress = H160([101u8; 20]);
@@ -1384,12 +1384,11 @@ fn can_store_failed_vault_transfers() {
 		let amount = 1_000_000u128;
 		let destination_address = [0xcf; 20].into();
 
-		assert_ok!(EthereumIngressEgress::vault_transfer_failed(
-			RuntimeOrigin::root(),
+		EthereumIngressEgress::vault_transfer_failed_inner(crate::TransferFailedWitness {
 			asset,
 			amount,
 			destination_address,
-		));
+		});
 
 		let broadcast_id = 1;
 		assert_has_event::<Test>(RuntimeEvent::EthereumIngressEgress(
@@ -1661,12 +1660,11 @@ fn on_finalize_handles_failed_calls() {
 		let destination_address = [0xcf; 20].into();
 		assert_eq!(FailedForeignChainCalls::<Test, Instance1>::get(epoch), vec![]);
 
-		assert_ok!(EthereumIngressEgress::vault_transfer_failed(
-			RuntimeOrigin::root(),
-			EthAsset::Eth,
-			1_000_000,
-			destination_address
-		));
+		EthereumIngressEgress::vault_transfer_failed_inner(crate::TransferFailedWitness {
+			asset: EthAsset::Eth,
+			amount: 1_000_000,
+			destination_address,
+		});
 		// Simulate CCM broadcast aborts via the BroadcastOutcomeHandler.
 		BroadcastActions::<Test, Instance1>::insert(12, BroadcastAction::CcmBroadcast);
 		EthereumIngressEgress::on_broadcast_aborted(12);
@@ -2725,11 +2723,10 @@ fn submit_vault_swap_request(
 	refund_params: ChannelRefundParametersForChain<Ethereum>,
 	dca_params: Option<DcaParameters>,
 	boost_fee: BasisPoints,
-) -> DispatchResult {
-	EthereumIngressEgress::vault_swap_request(
-		RuntimeOrigin::root(),
+) {
+	EthereumIngressEgress::process_vault_swap_request_full_witness(
 		0,
-		Box::new(VaultDepositWitness {
+		VaultDepositWitness {
 			input_asset: input_asset.try_into().unwrap(),
 			deposit_address: Some(deposit_address),
 			channel_id: Some(0),
@@ -2744,7 +2741,7 @@ fn submit_vault_swap_request(
 			refund_params,
 			dca_params,
 			boost_fee,
-		}),
+		},
 	)
 }
 
@@ -2818,7 +2815,7 @@ fn can_request_swap_via_extrinsic() {
 	let output_address = ForeignChainAddress::Eth([1; 20].into());
 
 	new_test_ext().execute_with(|| {
-		assert_ok!(submit_vault_swap_request(
+		submit_vault_swap_request(
 			INPUT_ASSET,
 			OUTPUT_ASSET,
 			INPUT_AMOUNT,
@@ -2831,8 +2828,8 @@ fn can_request_swap_via_extrinsic() {
 			Default::default(),
 			ETH_REFUND_PARAMS,
 			None,
-			0
-		));
+			0,
+		);
 
 		assert_eq!(
 			MockSwapRequestHandler::<Test>::get_swap_requests(),
@@ -2887,7 +2884,7 @@ fn vault_swaps_support_affiliate_fees() {
 		// have no effect on the test:
 		MockAffiliateRegistry::register_affiliate(BROKER + 1, AFFILIATE_2, AFFILIATE_SHORT_1);
 
-		assert_ok!(submit_vault_swap_request(
+		submit_vault_swap_request(
 			INPUT_ASSET,
 			OUTPUT_ASSET,
 			INPUT_AMOUNT,
@@ -2903,8 +2900,8 @@ fn vault_swaps_support_affiliate_fees() {
 			],
 			ETH_REFUND_PARAMS,
 			None,
-			0
-		));
+			0,
+		);
 
 		assert_eq!(
 			MockSwapRequestHandler::<Test>::get_swap_requests(),
@@ -2960,7 +2957,7 @@ fn charge_no_broker_fees_on_unknown_primary_broker() {
 
 		let output_address = ForeignChainAddress::Eth([1; 20].into());
 
-		assert_ok!(submit_vault_swap_request(
+		submit_vault_swap_request(
 			INPUT_ASSET,
 			OUTPUT_ASSET,
 			INPUT_AMOUNT,
@@ -2973,8 +2970,8 @@ fn charge_no_broker_fees_on_unknown_primary_broker() {
 			Default::default(),
 			ETH_REFUND_PARAMS,
 			None,
-			0
-		));
+			0,
+		);
 
 		assert!(MockSwapRequestHandler::<Test>::get_swap_requests().is_empty());
 	});
@@ -3000,7 +2997,7 @@ fn can_request_ccm_swap_via_extrinsic() {
 	let output_address = ForeignChainAddress::Eth([1; 20].into());
 
 	new_test_ext().execute_with(|| {
-		assert_ok!(submit_vault_swap_request(
+		submit_vault_swap_request(
 			INPUT_ASSET,
 			OUTPUT_ASSET,
 			10_000,
@@ -3013,8 +3010,8 @@ fn can_request_ccm_swap_via_extrinsic() {
 			Default::default(),
 			ETH_REFUND_PARAMS,
 			None,
-			0
-		));
+			0,
+		);
 
 		assert_eq!(
 			MockSwapRequestHandler::<Test>::get_swap_requests(),
@@ -3062,7 +3059,7 @@ fn rejects_invalid_swap_by_witnesser() {
 			MockAddressConverter::to_encoded_address(ForeignChainAddress::Btc(script_pubkey));
 
 		// Is valid Bitcoin address, but asset is Dot, so not compatible
-		assert_ok!(submit_vault_swap_request(
+		submit_vault_swap_request(
 			Asset::Eth,
 			Asset::Dot,
 			10000,
@@ -3075,14 +3072,14 @@ fn rejects_invalid_swap_by_witnesser() {
 			Default::default(),
 			ETH_REFUND_PARAMS,
 			None,
-			0
-		));
+			0,
+		);
 
 		// No swap request created -> the call was ignored
 		assert!(MockSwapRequestHandler::<Test>::get_swap_requests().is_empty());
 
 		// Invalid combination of Asset/Destination.
-		assert_ok!(submit_vault_swap_request(
+		submit_vault_swap_request(
 			Asset::Eth,
 			Asset::Dot,
 			10000,
@@ -3095,8 +3092,8 @@ fn rejects_invalid_swap_by_witnesser() {
 			Default::default(),
 			ETH_REFUND_PARAMS,
 			None,
-			0
-		));
+			0,
+		);
 
 		assert!(MockSwapRequestHandler::<Test>::get_swap_requests().is_empty());
 	});
@@ -3110,7 +3107,7 @@ fn vault_swap_minimum_broker_fee_is_enforced() {
 		const MINIMUM_BROKER_FEE_BPS: u16 = 100;
 		MockSwapParameterValidation::set_minimum_broker_fee(BROKER, MINIMUM_BROKER_FEE_BPS);
 
-		assert_ok!(submit_vault_swap_request(
+		submit_vault_swap_request(
 			Asset::Eth,
 			Asset::Flip,
 			10_000,
@@ -3124,8 +3121,8 @@ fn vault_swap_minimum_broker_fee_is_enforced() {
 			Default::default(),
 			ETH_REFUND_PARAMS,
 			None,
-			0
-		));
+			0,
+		);
 
 		assert_eq!(
 			MockSwapRequestHandler::<Test>::get_swap_requests()
@@ -3160,7 +3157,7 @@ fn failed_ccm_deposit_can_deposit_event() {
 
 	new_test_ext().execute_with(|| {
 		// CCM is not supported for Dot:
-		assert_ok!(submit_vault_swap_request(
+		submit_vault_swap_request(
 			Asset::Flip,
 			Asset::Dot,
 			10_000,
@@ -3173,8 +3170,8 @@ fn failed_ccm_deposit_can_deposit_event() {
 			Default::default(),
 			ETH_REFUND_PARAMS,
 			None,
-			0
-		));
+			0,
+		);
 
 		assert_has_matching_event!(
 			Test,
@@ -3190,7 +3187,7 @@ fn failed_ccm_deposit_can_deposit_event() {
 		System::reset_events();
 
 		// Insufficient deposit amount:
-		assert_ok!(submit_vault_swap_request(
+		submit_vault_swap_request(
 			Asset::Flip,
 			Asset::Eth,
 			GAS_BUDGET - 1,
@@ -3203,8 +3200,8 @@ fn failed_ccm_deposit_can_deposit_event() {
 			Default::default(),
 			ETH_REFUND_PARAMS,
 			None,
-			0
-		));
+			0,
+		);
 	});
 }
 
@@ -4014,8 +4011,6 @@ mod evm_transaction_rejection {
 					),
 				]
 			})
-			// we can't use `then_apply_extrinsics` because at the moment there's no way to
-			// distinguish between pre-witness and witness origins.
 			.then_execute_at_next_block(|deposits| {
 				for (_, _, deposit_address) in &deposits {
 					Pallet::<Test, Instance1>::process_channel_deposit_full_witness(
@@ -4194,8 +4189,6 @@ mod evm_transaction_rejection {
 				refund_address: ALICE_ETH_ADDRESS,
 			}])
 			// Simulate a prewitness call.
-			// we can't use `then_apply_extrinsics` because at the moment there's no way to
-			// distinguish between pre-witness and witness origins.
 			.then_execute_at_next_block(|deposits| {
 				for (_, _, deposit_address) in &deposits {
 					assert_ok!(Pallet::<Test, Instance1>::process_channel_deposit_prewitness(
@@ -4330,19 +4323,18 @@ mod evm_transaction_rejection {
 			})
 			.then_execute_with_keep_context(|deposit_details| {
 				let (_, _, deposit_address) = deposit_details[0];
-				assert_ok!(Pallet::<Test, Instance1>::process_deposits(
-					OriginTrait::root(), // defaults to pre-witness origin
-					[TAINTED_TX_ID_1, TAINTED_TX_ID_2]
-						.into_iter()
-						.map(|tx_id| DepositWitness {
+				for tx_id in [TAINTED_TX_ID_1, TAINTED_TX_ID_2] {
+					// The deposit is tainted, so we don't care whether this succeeds.
+					let _ = EthereumIngressEgress::process_channel_deposit_prewitness(
+						DepositWitness {
 							deposit_address,
 							asset: ETH_ETH,
 							amount: DEFAULT_DEPOSIT_AMOUNT,
 							deposit_details: DepositDetails { tx_hashes: Some(vec![tx_id]) },
-						})
-						.collect::<Vec<_>>(),
-					100,
-				));
+						},
+						100,
+					);
+				}
 			})
 			.then_process_events(|_, event| match event {
 				RuntimeEvent::EthereumIngressEgress(PalletEvent::DepositBoosted { .. }) => {
@@ -4404,13 +4396,13 @@ mod evm_transaction_rejection {
 				));
 			})
 			.then_execute_at_next_block(|_| {
-				assert_ok!(submit_vault_swap_request(
+				submit_vault_swap_request(
 					Asset::Eth,
 					Asset::Flip,
 					DEFAULT_DEPOSIT_AMOUNT,
 					Default::default(),
 					MockAddressConverter::to_encoded_address(ForeignChainAddress::Eth(
-						ALICE_ETH_ADDRESS
+						ALICE_ETH_ADDRESS,
 					)),
 					None,
 					tx_id,
@@ -4419,8 +4411,8 @@ mod evm_transaction_rejection {
 					bounded_vec![],
 					ETH_REFUND_PARAMS,
 					None,
-					0
-				));
+					0,
+				);
 				assert!(MockSwapRequestHandler::<Test>::get_swap_requests().is_empty());
 
 				let scheduled_txs = ScheduledTransactionsForRejection::<Test, Instance1>::get(
@@ -4614,18 +4606,17 @@ fn rollback_storage_if_transactional_call_fails() {
 #[test]
 fn vault_swap_with_burn_refund_address_is_ingressed_but_no_action_dispatched() {
 	new_test_ext().execute_with(|| {
-		assert_ok!(EthereumIngressEgress::vault_swap_request(
-			RuntimeOrigin::root(),
+		EthereumIngressEgress::process_vault_swap_request_full_witness(
 			0,
-			Box::new(VaultDepositWitness::unrefundable(
+			VaultDepositWitness::unrefundable(
 				Default::default(),
 				Default::default(),
 				EthAsset::Eth,
 				10_000,
 				Default::default(),
-				DepositDetails { tx_hashes: None }
-			))
-		));
+				DepositDetails { tx_hashes: None },
+			),
+		);
 
 		assert_has_matching_event!(
 			Test,
@@ -4643,16 +4634,15 @@ fn vault_swap_with_burn_refund_address_is_ingressed_but_no_action_dispatched() {
 #[test]
 fn btc_vault_swap_with_non_standard_refund_address_is_unrefundable() {
 	let submit_with_refund_address = |refund_address: ScriptPubkey| {
-		BitcoinIngressEgress::vault_swap_request(
-			RuntimeOrigin::root(),
+		BitcoinIngressEgress::process_vault_swap_request_full_witness(
 			0,
-			Box::new(VaultDepositWitness {
+			VaultDepositWitness {
 				refund_params: ChannelRefundParametersForChain::<Bitcoin> {
 					refund_address,
 					..btc_vault_deposit_witness().refund_params
 				},
 				..btc_vault_deposit_witness()
-			}),
+			},
 		)
 	};
 
@@ -4662,7 +4652,7 @@ fn btc_vault_swap_with_non_standard_refund_address_is_unrefundable() {
 		let non_standard = ScriptPubkey::OtherSegwit { version: 0, program: bounded_vec![1; 5] };
 		assert!(!non_standard.is_standard());
 
-		assert_ok!(submit_with_refund_address(non_standard));
+		submit_with_refund_address(non_standard);
 
 		assert_has_matching_event!(
 			Test,
@@ -4675,7 +4665,7 @@ fn btc_vault_swap_with_non_standard_refund_address_is_unrefundable() {
 
 		// Control: the same deposit with a standard refund address is swapped as usual.
 		System::reset_events();
-		assert_ok!(submit_with_refund_address(ScriptPubkey::P2WPKH([1; 20])));
+		submit_with_refund_address(ScriptPubkey::P2WPKH([1; 20]));
 
 		assert_has_matching_event!(
 			Test,

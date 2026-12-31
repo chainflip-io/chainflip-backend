@@ -44,8 +44,6 @@ import type {
   PalletCfFundingPendingRedemptionInfo,
   CfPrimitivesAccountRole,
   PalletTransactionPaymentReleases,
-  PalletCfWitnesserCallHash,
-  StateChainRuntimeRuntimeCall,
   PalletCfValidatorRotationPhase,
   PalletCfValidatorAuctionResolverSetSizeParameters,
   PalletCfValidatorDelegationOperatorSettings,
@@ -74,6 +72,7 @@ import type {
   PalletCfVaultsVaultActivationStatus003,
   PalletCfThresholdSignatureCeremonyContextEvmCrypto,
   PalletCfThresholdSignatureRequestInstructionEvmCrypto,
+  StateChainRuntimeRuntimeCall,
   PalletCfThresholdSignatureSignerAndSignatureResultEvmCrypto,
   CfChainsEvmAggKey,
   PalletCfThresholdSignatureKeyRotationStatusEvmCrypto,
@@ -1101,76 +1100,6 @@ export interface ChainStorage extends GenericChainStorage {
      * @param {Callback<[] | undefined> =} callback
      **/
     txPaymentCredit: GenericStorageQuery<() => [] | undefined>;
-
-    /**
-     * Generic pallet storage query
-     **/
-    [storage: string]: GenericStorageQuery;
-  };
-  /**
-   * Pallet `Witnesser`'s storage queries
-   **/
-  witnesser: {
-    /**
-     * A lookup mapping (epoch, call_hash) to a bit mask representing the votes for each authority.
-     *
-     * @param {[number, PalletCfWitnesserCallHash]} arg
-     * @param {Callback<Bytes | undefined> =} callback
-     **/
-    votes: GenericStorageQuery<
-      (arg: [number, PalletCfWitnesserCallHash]) => Bytes | undefined,
-      [number, PalletCfWitnesserCallHash]
-    >;
-
-    /**
-     * Stores extra call data for later recomposition.
-     *
-     * @param {[number, PalletCfWitnesserCallHash]} arg
-     * @param {Callback<Array<Bytes> | undefined> =} callback
-     **/
-    extraCallData: GenericStorageQuery<
-      (arg: [number, PalletCfWitnesserCallHash]) => Array<Bytes> | undefined,
-      [number, PalletCfWitnesserCallHash]
-    >;
-
-    /**
-     * A flag indicating that the CallHash has been executed.
-     *
-     * @param {[number, PalletCfWitnesserCallHash]} arg
-     * @param {Callback<[] | undefined> =} callback
-     **/
-    callHashExecuted: GenericStorageQuery<
-      (arg: [number, PalletCfWitnesserCallHash]) => [] | undefined,
-      [number, PalletCfWitnesserCallHash]
-    >;
-
-    /**
-     * This stores (expired) epochs that needs to have its data culled.
-     *
-     * @param {Callback<Array<number>> =} callback
-     **/
-    epochsToCull: GenericStorageQuery<() => Array<number>>;
-
-    /**
-     * This stores Calls that have already been witnessed but not yet dispatched due to safe mode
-     * being on.
-     *
-     * @param {Callback<Array<[number, StateChainRuntimeRuntimeCall, PalletCfWitnesserCallHash]>> =} callback
-     **/
-    witnessedCallsScheduledForDispatch: GenericStorageQuery<
-      () => Array<[number, StateChainRuntimeRuntimeCall, PalletCfWitnesserCallHash]>
-    >;
-
-    /**
-     * Deadline for witnessing a call. Nodes that did not witness are punished.
-     *
-     * @param {number} arg
-     * @param {Callback<Array<[number, PalletCfWitnesserCallHash]>> =} callback
-     **/
-    witnessDeadline: GenericStorageQuery<
-      (arg: number) => Array<[number, PalletCfWitnesserCallHash]>,
-      number
-    >;
 
     /**
      * Generic pallet storage query

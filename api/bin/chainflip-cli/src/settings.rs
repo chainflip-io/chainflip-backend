@@ -15,7 +15,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use chainflip_api::{
-	primitives::{state_chain_runtime, Asset, EpochIndex, ForeignChain},
+	primitives::{Asset, ForeignChain},
 	AccountId32, AddressString, BasisPoints,
 };
 pub use chainflip_engine::settings::StateChain;
@@ -288,13 +288,6 @@ pub enum CliCommand {
 		/// Supply a seed to generate the keys deterministically (restore keys).
 		#[clap(short, long, action)]
 		seed_phrase: Option<String>,
-	},
-	#[clap(about = "Count how many validators witnessed a given callhash")]
-	CountWitnesses {
-		#[clap(help = "The hash representing the call to check")]
-		hash: state_chain_runtime::Hash,
-		#[clap(help = "The epoch to check, default to the current one")]
-		epoch_index: Option<EpochIndex>,
 	},
 }
 

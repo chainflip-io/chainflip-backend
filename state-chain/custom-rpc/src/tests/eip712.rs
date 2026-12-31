@@ -21,41 +21,36 @@ use sp_core::U256;
 use state_chain_runtime::RuntimeCall;
 
 #[test]
-fn test_process_deposits_call() {
-	use cf_chains::sol::VaultSwapOrDepositChannelId;
-	use pallet_cf_ingress_egress::DepositWitness;
-	let hash = test_build_eip712_typed_data(RuntimeCall::SolanaIngressEgress(
-		pallet_cf_ingress_egress::Call::process_deposits {
-			deposit_witnesses: vec![
-				DepositWitness {
-					deposit_address: [3u8; 32].into(),
-					amount: 5000u64,
-					asset: cf_chains::assets::sol::Asset::Sol,
-					deposit_details: VaultSwapOrDepositChannelId::Channel(Default::default()),
+fn test_cancel_orders_batch_call() {
+	use cf_amm::common::Side;
+	use cf_primitives::Asset;
+	use pallet_cf_pools::CloseOrder;
+	let hash = test_build_eip712_typed_data(RuntimeCall::LiquidityPools(
+		pallet_cf_pools::Call::cancel_orders_batch {
+			orders: vec![
+				CloseOrder::Limit {
+					base_asset: Asset::Sol,
+					quote_asset: Asset::Usdc,
+					side: Side::Buy,
+					id: 5000,
 				},
-				DepositWitness {
-					deposit_address: [4u8; 32].into(),
-					amount: 6000u64,
-					asset: cf_chains::assets::sol::Asset::SolUsdc,
-					deposit_details: VaultSwapOrDepositChannelId::Channel(Default::default()),
-				},
-			],
-			block_height: 6u64,
+				CloseOrder::Range { base_asset: Asset::Btc, quote_asset: Asset::Usdc, id: 6000 },
+			]
+			.try_into()
+			.unwrap(),
 		},
 	));
 
-	assert_eq!(hash, "5e1c1cfb8456606615e323b994053074a3fc0c4a4ae22e5c073729303ecd69a8");
+	assert_eq!(hash, "2f8dd74cd7633f61320eb43b946a6d5efe166a02b8b8b0f05a08a676927d106a");
 }
+
 #[test]
-fn test_process_deposits_call_empty() {
-	let hash = test_build_eip712_typed_data(RuntimeCall::SolanaIngressEgress(
-		pallet_cf_ingress_egress::Call::process_deposits {
-			deposit_witnesses: vec![],
-			block_height: 6u64,
-		},
+fn test_cancel_orders_batch_call_empty() {
+	let hash = test_build_eip712_typed_data(RuntimeCall::LiquidityPools(
+		pallet_cf_pools::Call::cancel_orders_batch { orders: Default::default() },
 	));
 
-	assert_eq!(hash, "789c70f8d5c2330d73911bd034de3dcf5fb1e199437c27d71d081ca90f2458b4");
+	assert_eq!(hash, "fd5f6e97b39464062331c45f79e47567c2ce73a1800c49c6ba402323646c155c");
 }
 
 #[test]

@@ -25,7 +25,7 @@ use crate::{
 		fund_authorities_and_join_auction, new_account, register_refund_addresses,
 		setup_account_and_peer_mapping, Cli, Network,
 	},
-	witness_call, BROKER,
+	BROKER,
 };
 use cf_amm::{
 	common::AssetPair,
@@ -69,8 +69,8 @@ use state_chain_runtime::{
 		ChainlinkOracle, EthTransactionBuilder, EvmEnvironment,
 	},
 	AssetBalances, EthereumBroadcaster, EthereumChainTracking, EthereumIngressEgress,
-	EthereumInstance, LiquidityPools, Runtime, RuntimeCall, RuntimeEvent, RuntimeOrigin, Swapping,
-	System, Timestamp, Validator,
+	EthereumInstance, LiquidityPools, Runtime, RuntimeEvent, RuntimeOrigin, Swapping, System,
+	Timestamp, Validator,
 };
 
 const DORIS: AccountId = AccountId::new([0x11; 32]);
@@ -164,17 +164,15 @@ pub fn do_eth_swap(
 		u128::MAX,
 	);
 	System::reset_events();
-	witness_call(RuntimeCall::EthereumIngressEgress(
-		pallet_cf_ingress_egress::Call::process_deposits {
-			deposit_witnesses: vec![DepositWitness {
-				deposit_address,
-				asset: from_eth_asset,
-				amount: amount + ingress_fee,
-				deposit_details: Default::default(),
-			}],
-			block_height: 0,
+	EthereumIngressEgress::process_channel_deposit_full_witness(
+		DepositWitness {
+			deposit_address,
+			asset: from_eth_asset,
+			amount: amount + ingress_fee,
+			deposit_details: Default::default(),
 		},
-	));
+		0,
+	);
 	let swap_request_id = assert_events_match!(Runtime,
 	RuntimeEvent::Swapping(pallet_cf_swapping::Event::SwapRequested {
 		swap_request_id,
@@ -489,17 +487,15 @@ fn can_process_ccm_via_swap_deposit_address() {
 			),
 			u128::MAX,
 		);
-		witness_call(RuntimeCall::EthereumIngressEgress(
-			pallet_cf_ingress_egress::Call::process_deposits {
-				deposit_witnesses: vec![DepositWitness {
-					deposit_address,
-					asset: EthAsset::Flip,
-					amount: (DEPOSIT_AMOUNT + ingress_fee),
-					deposit_details: Default::default(),
-				}],
-				block_height: 0,
+		EthereumIngressEgress::process_channel_deposit_full_witness(
+			DepositWitness {
+				deposit_address,
+				asset: EthAsset::Flip,
+				amount: (DEPOSIT_AMOUNT + ingress_fee),
+				deposit_details: Default::default(),
 			},
-		));
+			0,
+		);
 
 		let swap_request_id = assert_events_match!(
 		Runtime,
@@ -596,12 +592,10 @@ fn can_process_ccm_via_direct_deposit() {
 
 		let deposit_amount = 100_000_000_000;
 
-		witness_call(RuntimeCall::EthereumIngressEgress(
-			pallet_cf_ingress_egress::Call::vault_swap_request {
-				block_height: 0,
-				deposit: Box::new(vault_swap_deposit_witness(deposit_amount, Asset::Usdc)),
-			},
-		));
+		EthereumIngressEgress::process_vault_swap_request_full_witness(
+			0,
+			vault_swap_deposit_witness(deposit_amount, Asset::Usdc),
+		);
 
 		// It is sufficient to check that swap is "requested", the rest is
 		// covered by the `can_process_ccm_via_swap_deposit_address` test
@@ -635,12 +629,10 @@ fn failed_swaps_are_rolled_back() {
 		let eth_pool = get_pool(Asset::Eth);
 		let flip_pool = get_pool(Asset::Flip);
 
-		witness_call(RuntimeCall::EthereumIngressEgress(
-			pallet_cf_ingress_egress::Call::vault_swap_request {
-				block_height: 0,
-				deposit: Box::new(vault_swap_deposit_witness(10_000 * DECIMALS, Asset::Flip)),
-			},
-		));
+		EthereumIngressEgress::process_vault_swap_request_full_witness(
+			0,
+			vault_swap_deposit_witness(10_000 * DECIMALS, Asset::Flip),
+		);
 
 		System::reset_events();
 
@@ -713,11 +705,7 @@ fn ethereum_ccm_can_calculate_gas_limits() {
 			},
 		};
 
-		witness_call(RuntimeCall::EthereumChainTracking(
-			pallet_cf_chain_tracking::Call::update_chain_state {
-				new_chain_state: chain_state.clone(),
-			},
-		));
+		assert_ok!(EthereumChainTracking::inner_update_chain_state(chain_state.clone()));
 		assert_eq!(EthereumChainTracking::chain_state(), Some(chain_state));
 
 		let make_ccm_call = |gas_budget: u128| {
@@ -764,12 +752,10 @@ fn can_resign_failed_ccm() {
 
 			setup_pool_and_accounts(vec![Asset::Eth, Asset::Flip], OrderType::LimitOrder);
 
-			witness_call(RuntimeCall::EthereumIngressEgress(
-				pallet_cf_ingress_egress::Call::vault_swap_request {
-					block_height: 0,
-					deposit: Box::new(vault_swap_deposit_witness(10_000_000_000_000, Asset::Usdc)),
-				},
-			));
+			EthereumIngressEgress::process_vault_swap_request_full_witness(
+				0,
+				vault_swap_deposit_witness(10_000_000_000_000, Asset::Usdc),
+			);
 
 			// Process the swap -> egress -> threshold sign -> broadcast
 			let starting_epoch = Validator::current_epoch();
@@ -878,13 +864,13 @@ fn can_handle_failed_vault_transfer() {
 			let destination_address = [0x00; 20].into();
 			let broadcast_id = 2;
 
-			witness_call(RuntimeCall::EthereumIngressEgress(
-				pallet_cf_ingress_egress::Call::vault_transfer_failed {
+			EthereumIngressEgress::vault_transfer_failed_inner(
+				pallet_cf_ingress_egress::TransferFailedWitness {
 					asset,
 					amount,
 					destination_address,
 				},
-			));
+			);
 
 			System::assert_has_event(RuntimeEvent::EthereumIngressEgress(
 				pallet_cf_ingress_egress::Event::<Runtime, Instance1>::TransferFallbackRequested {

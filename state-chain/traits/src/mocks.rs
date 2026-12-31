@@ -96,9 +96,6 @@ macro_rules! impl_mock_chainflip {
 			type Amount = u128;
 			type ValidatorId = <Self as frame_system::Config>::AccountId;
 			type RuntimeCall = RuntimeCall;
-			type EnsureWitnessed = FailOnNoneOrigin<Self>;
-			type EnsurePrewitnessed = FailOnNoneOrigin<Self>;
-			type EnsureWitnessedAtCurrentEpoch = FailOnNoneOrigin<Self>;
 			type EnsureGovernance =
 				frame_system::EnsureRoot<<Self as frame_system::Config>::AccountId>;
 			type EpochInfo = MockEpochInfo;

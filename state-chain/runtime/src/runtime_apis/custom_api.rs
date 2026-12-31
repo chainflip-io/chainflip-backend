@@ -33,8 +33,7 @@ use cf_chains::{
 };
 use cf_primitives::{
 	chains::Bitcoin, AccountRole, Affiliates, Asset, AssetAmount, BasisPoints, BlockNumber,
-	BroadcastId, ChannelId, DcaParameters, EpochIndex, FlipBalance, ForeignChain,
-	NetworkEnvironment, SemVer,
+	BroadcastId, ChannelId, DcaParameters, FlipBalance, ForeignChain, NetworkEnvironment, SemVer,
 };
 use cf_traits::SwapLimits;
 use core::ops::Range;
@@ -52,7 +51,6 @@ use pallet_cf_pools::{
 	UnidirectionalPoolDepth,
 };
 use pallet_cf_swapping::{AffiliateDetails, SwapLegInfo};
-use pallet_cf_witnesser::CallHash;
 use scale_info::prelude::string::String;
 
 use sp_api::decl_runtime_apis;
@@ -269,10 +267,6 @@ decl_runtime_apis!(
 		) -> Option<<cf_chains::Tron as Chain>::Transaction>;
 		fn cf_ingress_fee(asset: Asset) -> Option<AssetAmount>;
 		fn cf_egress_fee(asset: Asset) -> Option<AssetAmount>;
-		fn cf_witness_count(
-			hash: CallHash,
-			epoch_index: Option<EpochIndex>,
-		) -> Option<FailingWitnessValidators>;
 		fn cf_witness_safety_margin(chain: ForeignChain) -> Option<u64>;
 		fn cf_channel_opening_fee(chain: ForeignChain) -> FlipBalance;
 		fn cf_boost_pools_depth() -> Vec<BoostPoolDepth>;

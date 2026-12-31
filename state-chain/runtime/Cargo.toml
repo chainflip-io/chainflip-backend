@@ -57,7 +57,6 @@ pallet-cf-threshold-signature = { workspace = true }
 pallet-cf-tokenholder-governance = { workspace = true }
 pallet-cf-validator = { workspace = true }
 pallet-cf-vaults = { workspace = true }
-pallet-cf-witnesser = { workspace = true }
 pallet-cf-cfe-interface = { workspace = true }
 pallet-cf-trading-strategy = { workspace = true }
 pallet-cf-lending-pools = { workspace = true }
@@ -161,7 +160,6 @@ runtime-benchmarks = [
 	"pallet-cf-lending-pools/runtime-benchmarks",
 	"pallet-cf-validator/runtime-benchmarks",
 	"pallet-cf-vaults/runtime-benchmarks",
-	"pallet-cf-witnesser/runtime-benchmarks",
 	"pallet-cf-cfe-interface/runtime-benchmarks",
 	"pallet-grandpa/runtime-benchmarks",
 	"pallet-timestamp/runtime-benchmarks",
@@ -206,7 +204,6 @@ std = [
 	"pallet-cf-tokenholder-governance/std",
 	"pallet-cf-validator/std",
 	"pallet-cf-vaults/std",
-	"pallet-cf-witnesser/std",
 	"pallet-cf-trading-strategy/std",
 	"pallet-cf-lending-pools/std",
 	"pallet-grandpa/std",
@@ -259,7 +256,6 @@ try-runtime = [
 	"pallet-cf-tokenholder-governance/try-runtime",
 	"pallet-cf-validator/try-runtime",
 	"pallet-cf-vaults/try-runtime",
-	"pallet-cf-witnesser/try-runtime",
 	"pallet-cf-trading-strategy/try-runtime",
 	"pallet-cf-lending-pools/try-runtime",
 	"pallet-cf-cfe-interface/try-runtime",

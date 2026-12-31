@@ -39,7 +39,6 @@ mod solana;
 mod swapping;
 mod trading_strategy;
 mod unsigned_validation;
-mod witnessing;
 
 use cf_chains::evm::Address as EvmAddress;
 use cf_primitives::{AuthorityCount, BlockNumber, FlipBalance};
@@ -55,7 +54,7 @@ use sp_core::crypto::Pair;
 use state_chain_runtime::{
 	constants::common::*, opaque::SessionKeys, AccountId, BitcoinVault, EthereumVault, Flip,
 	Funding, PolkadotVault, Reputation, Runtime, RuntimeCall, RuntimeOrigin, SolanaVault, System,
-	Timestamp, Validator, Weight, Witnesser,
+	Timestamp, Validator, Weight,
 };
 
 type NodeId = AccountId32;
@@ -85,19 +84,6 @@ pub fn is_current_authority(account_id: &AccountId) -> bool {
 const VAULT_ROTATION_BLOCKS: BlockNumber = 12;
 
 pub type AllVaults = <Runtime as pallet_cf_validator::Config>::KeyRotator;
-
-/// Helper function that dispatches a call that requires EnsureWitnessed origin.
-pub fn witness_call(call: RuntimeCall) {
-	let epoch = Validator::epoch_index();
-	let boxed_call = Box::new(call);
-	for node in Validator::current_authorities() {
-		assert_ok!(Witnesser::witness_at_epoch(
-			RuntimeOrigin::signed(node),
-			boxed_call.clone(),
-			epoch,
-		));
-	}
-}
 
 pub fn advance_blocks(blocks: u32) {
 	for block in System::block_number()..System::block_number() + blocks {

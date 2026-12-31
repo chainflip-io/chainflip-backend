@@ -19,43 +19,46 @@ import {
 import { sendSol, signAndSendTxSol } from 'shared/send_sol';
 import { getSolanaVaultIdl, getKeyManagerAbi } from 'shared/contract_interfaces';
 import { signAndSendTxEvm } from 'shared/send_evm';
-import { submitGovernanceExtrinsic } from 'shared/cf_governance';
+import { submitGovernanceExtrinsicPolkadot } from 'shared/cf_governance';
 import { observeEvent } from 'shared/utils/substrate';
 import { Logger } from 'shared/utils/logger';
 import { TronWeb } from 'tronweb';
 
+// These use polkadot.js because dedot can't encode a call to a pallet where no call takes arguments:
+// it sends `InitializeChain`, but its codec expects `initialize_chain`.
+
 export async function initializeArbitrumChain(logger: Logger) {
   logger.info('Initializing Arbitrum');
   const arbInitializationRequest = observeEvent(logger, 'arbitrumVault:ChainInitialized').event;
-  await submitGovernanceExtrinsic((chainflip) => chainflip.tx.arbitrumVault.initializeChain());
+  await submitGovernanceExtrinsicPolkadot((api) => api.tx.arbitrumVault.initializeChain());
   await arbInitializationRequest;
 }
 
 export async function initializeSolanaChain(logger: Logger) {
   logger.info('Initializing Solana');
   const solInitializationRequest = observeEvent(logger, 'solanaVault:ChainInitialized').event;
-  await submitGovernanceExtrinsic((chainflip) => chainflip.tx.solanaVault.initializeChain());
+  await submitGovernanceExtrinsicPolkadot((api) => api.tx.solanaVault.initializeChain());
   await solInitializationRequest;
 }
 
 export async function initializeTronChain(logger: Logger) {
   logger.info('Initializing Tron');
   const tronInitializationRequest = observeEvent(logger, 'tronVault:ChainInitialized').event;
-  await submitGovernanceExtrinsic((chainflip) => chainflip.tx.tronVault.initializeChain());
+  await submitGovernanceExtrinsicPolkadot((api) => api.tx.tronVault.initializeChain());
   await tronInitializationRequest;
 }
 
 export async function initializeAssethubChain(logger: Logger) {
   logger.info('Initializing Assethub');
   const hubInitializationRequest = observeEvent(logger, 'assethubVault:ChainInitialized').event;
-  await submitGovernanceExtrinsic((chainflip) => chainflip.tx.assethubVault.initializeChain());
+  await submitGovernanceExtrinsicPolkadot((api) => api.tx.assethubVault.initializeChain());
   await hubInitializationRequest;
 }
 
 export async function initializeBscChain(logger: Logger) {
   logger.info('Initializing BSC');
   const bscInitializationRequest = observeEvent(logger, 'bscVault:ChainInitialized').event;
-  await submitGovernanceExtrinsic((chainflip) => chainflip.tx.bscVault.initializeChain());
+  await submitGovernanceExtrinsicPolkadot((api) => api.tx.bscVault.initializeChain());
   await bscInitializationRequest;
 }
 

@@ -601,12 +601,6 @@ impl core::fmt::Display for DispatchErrorWithMessage {
 impl std::error::Error for DispatchErrorWithMessage {}
 
 #[derive(Serialize, Deserialize, Encode, Decode, Eq, PartialEq, TypeInfo, Debug, Clone)]
-pub struct FailingWitnessValidators {
-	pub failing_count: u32,
-	pub validators: Vec<(cf_primitives::AccountId, String, bool)>,
-}
-
-#[derive(Serialize, Deserialize, Encode, Decode, Eq, PartialEq, TypeInfo, Debug, Clone)]
 pub struct ChainAccounts {
 	pub chain_accounts: Vec<(EncodedAddress, Asset)>,
 }

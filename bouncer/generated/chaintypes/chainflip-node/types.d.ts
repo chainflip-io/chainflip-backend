@@ -33,7 +33,6 @@ export type StateChainRuntimeRuntimeCall =
   | { pallet: 'Flip'; palletCall: PalletCfFlipCall }
   | { pallet: 'Funding'; palletCall: PalletCfFundingCall }
   | { pallet: 'AccountRoles'; palletCall: PalletCfAccountRolesCall }
-  | { pallet: 'Witnesser'; palletCall: PalletCfWitnesserCall }
   | { pallet: 'Validator'; palletCall: PalletCfValidatorCall }
   | { pallet: 'Session'; palletCall: PalletSessionCall }
   | { pallet: 'Grandpa'; palletCall: PalletGrandpaCall }
@@ -41,11 +40,11 @@ export type StateChainRuntimeRuntimeCall =
   | { pallet: 'TokenholderGovernance'; palletCall: PalletCfTokenholderGovernanceCall }
   | { pallet: 'Reputation'; palletCall: PalletCfReputationCall }
   | { pallet: 'EthereumChainTracking'; palletCall: PalletCfChainTrackingCall }
-  | { pallet: 'PolkadotChainTracking'; palletCall: PalletCfChainTrackingCall002 }
-  | { pallet: 'BitcoinChainTracking'; palletCall: PalletCfChainTrackingCall003 }
+  | { pallet: 'PolkadotChainTracking'; palletCall: PalletCfChainTrackingCall }
+  | { pallet: 'BitcoinChainTracking'; palletCall: PalletCfChainTrackingCall }
   | { pallet: 'EthereumVault'; palletCall: PalletCfVaultsCall }
-  | { pallet: 'PolkadotVault'; palletCall: PalletCfVaultsCall002 }
-  | { pallet: 'BitcoinVault'; palletCall: PalletCfVaultsCall003 }
+  | { pallet: 'PolkadotVault'; palletCall: PalletCfVaultsCall }
+  | { pallet: 'BitcoinVault'; palletCall: PalletCfVaultsCall }
   | { pallet: 'EvmThresholdSigner'; palletCall: PalletCfThresholdSignatureCall }
   | { pallet: 'PolkadotThresholdSigner'; palletCall: PalletCfThresholdSignatureCall002 }
   | { pallet: 'BitcoinThresholdSigner'; palletCall: PalletCfThresholdSignatureCall003 }
@@ -58,19 +57,19 @@ export type StateChainRuntimeRuntimeCall =
   | { pallet: 'PolkadotIngressEgress'; palletCall: PalletCfIngressEgressCall002 }
   | { pallet: 'BitcoinIngressEgress'; palletCall: PalletCfIngressEgressCall003 }
   | { pallet: 'LiquidityPools'; palletCall: PalletCfPoolsCall }
-  | { pallet: 'ArbitrumChainTracking'; palletCall: PalletCfChainTrackingCall004 }
+  | { pallet: 'ArbitrumChainTracking'; palletCall: PalletCfChainTrackingCall }
   | { pallet: 'ArbitrumVault'; palletCall: PalletCfVaultsCall }
   | { pallet: 'ArbitrumBroadcaster'; palletCall: PalletCfBroadcastCall004 }
   | { pallet: 'ArbitrumIngressEgress'; palletCall: PalletCfIngressEgressCall004 }
-  | { pallet: 'SolanaVault'; palletCall: PalletCfVaultsCall004 }
+  | { pallet: 'SolanaVault'; palletCall: PalletCfVaultsCall }
   | { pallet: 'SolanaThresholdSigner'; palletCall: PalletCfThresholdSignatureCall004 }
   | { pallet: 'SolanaBroadcaster'; palletCall: PalletCfBroadcastCall005 }
   | { pallet: 'SolanaIngressEgress'; palletCall: PalletCfIngressEgressCall005 }
   | { pallet: 'SolanaElections'; palletCall: PalletCfElectionsCall }
-  | { pallet: 'SolanaChainTracking'; palletCall: PalletCfChainTrackingCall005 }
+  | { pallet: 'SolanaChainTracking'; palletCall: PalletCfChainTrackingCall }
   | { pallet: 'AssetBalances'; palletCall: PalletCfAssetBalancesCall }
-  | { pallet: 'AssethubChainTracking'; palletCall: PalletCfChainTrackingCall006 }
-  | { pallet: 'AssethubVault'; palletCall: PalletCfVaultsCall005 }
+  | { pallet: 'AssethubChainTracking'; palletCall: PalletCfChainTrackingCall }
+  | { pallet: 'AssethubVault'; palletCall: PalletCfVaultsCall }
   | { pallet: 'AssethubBroadcaster'; palletCall: PalletCfBroadcastCall006 }
   | { pallet: 'AssethubIngressEgress'; palletCall: PalletCfIngressEgressCall006 }
   | { pallet: 'TradingStrategy'; palletCall: PalletCfTradingStrategyCall }
@@ -79,12 +78,12 @@ export type StateChainRuntimeRuntimeCall =
   | { pallet: 'GenericElections'; palletCall: PalletCfElectionsCall003 }
   | { pallet: 'EthereumElections'; palletCall: PalletCfElectionsCall004 }
   | { pallet: 'ArbitrumElections'; palletCall: PalletCfElectionsCall005 }
-  | { pallet: 'TronChainTracking'; palletCall: PalletCfChainTrackingCall007 }
+  | { pallet: 'TronChainTracking'; palletCall: PalletCfChainTrackingCall }
   | { pallet: 'TronVault'; palletCall: PalletCfVaultsCall }
   | { pallet: 'TronBroadcaster'; palletCall: PalletCfBroadcastCall007 }
   | { pallet: 'TronIngressEgress'; palletCall: PalletCfIngressEgressCall007 }
   | { pallet: 'TronElections'; palletCall: PalletCfElectionsCall006 }
-  | { pallet: 'BscChainTracking'; palletCall: PalletCfChainTrackingCall008 }
+  | { pallet: 'BscChainTracking'; palletCall: PalletCfChainTrackingCall }
   | { pallet: 'BscVault'; palletCall: PalletCfVaultsCall }
   | { pallet: 'BscBroadcaster'; palletCall: PalletCfBroadcastCall008 }
   | { pallet: 'BscIngressEgress'; palletCall: PalletCfIngressEgressCall008 }
@@ -98,7 +97,6 @@ export type StateChainRuntimeRuntimeCallLike =
   | { pallet: 'Flip'; palletCall: PalletCfFlipCallLike }
   | { pallet: 'Funding'; palletCall: PalletCfFundingCallLike }
   | { pallet: 'AccountRoles'; palletCall: PalletCfAccountRolesCallLike }
-  | { pallet: 'Witnesser'; palletCall: PalletCfWitnesserCallLike }
   | { pallet: 'Validator'; palletCall: PalletCfValidatorCallLike }
   | { pallet: 'Session'; palletCall: PalletSessionCallLike }
   | { pallet: 'Grandpa'; palletCall: PalletGrandpaCallLike }
@@ -106,11 +104,11 @@ export type StateChainRuntimeRuntimeCallLike =
   | { pallet: 'TokenholderGovernance'; palletCall: PalletCfTokenholderGovernanceCallLike }
   | { pallet: 'Reputation'; palletCall: PalletCfReputationCallLike }
   | { pallet: 'EthereumChainTracking'; palletCall: PalletCfChainTrackingCallLike }
-  | { pallet: 'PolkadotChainTracking'; palletCall: PalletCfChainTrackingCallLike002 }
-  | { pallet: 'BitcoinChainTracking'; palletCall: PalletCfChainTrackingCallLike003 }
+  | { pallet: 'PolkadotChainTracking'; palletCall: PalletCfChainTrackingCallLike }
+  | { pallet: 'BitcoinChainTracking'; palletCall: PalletCfChainTrackingCallLike }
   | { pallet: 'EthereumVault'; palletCall: PalletCfVaultsCallLike }
-  | { pallet: 'PolkadotVault'; palletCall: PalletCfVaultsCallLike002 }
-  | { pallet: 'BitcoinVault'; palletCall: PalletCfVaultsCallLike003 }
+  | { pallet: 'PolkadotVault'; palletCall: PalletCfVaultsCallLike }
+  | { pallet: 'BitcoinVault'; palletCall: PalletCfVaultsCallLike }
   | { pallet: 'EvmThresholdSigner'; palletCall: PalletCfThresholdSignatureCallLike }
   | { pallet: 'PolkadotThresholdSigner'; palletCall: PalletCfThresholdSignatureCallLike002 }
   | { pallet: 'BitcoinThresholdSigner'; palletCall: PalletCfThresholdSignatureCallLike003 }
@@ -123,19 +121,19 @@ export type StateChainRuntimeRuntimeCallLike =
   | { pallet: 'PolkadotIngressEgress'; palletCall: PalletCfIngressEgressCallLike002 }
   | { pallet: 'BitcoinIngressEgress'; palletCall: PalletCfIngressEgressCallLike003 }
   | { pallet: 'LiquidityPools'; palletCall: PalletCfPoolsCallLike }
-  | { pallet: 'ArbitrumChainTracking'; palletCall: PalletCfChainTrackingCallLike004 }
+  | { pallet: 'ArbitrumChainTracking'; palletCall: PalletCfChainTrackingCallLike }
   | { pallet: 'ArbitrumVault'; palletCall: PalletCfVaultsCallLike }
   | { pallet: 'ArbitrumBroadcaster'; palletCall: PalletCfBroadcastCallLike004 }
   | { pallet: 'ArbitrumIngressEgress'; palletCall: PalletCfIngressEgressCallLike004 }
-  | { pallet: 'SolanaVault'; palletCall: PalletCfVaultsCallLike004 }
+  | { pallet: 'SolanaVault'; palletCall: PalletCfVaultsCallLike }
   | { pallet: 'SolanaThresholdSigner'; palletCall: PalletCfThresholdSignatureCallLike004 }
   | { pallet: 'SolanaBroadcaster'; palletCall: PalletCfBroadcastCallLike005 }
   | { pallet: 'SolanaIngressEgress'; palletCall: PalletCfIngressEgressCallLike005 }
   | { pallet: 'SolanaElections'; palletCall: PalletCfElectionsCallLike }
-  | { pallet: 'SolanaChainTracking'; palletCall: PalletCfChainTrackingCallLike005 }
+  | { pallet: 'SolanaChainTracking'; palletCall: PalletCfChainTrackingCallLike }
   | { pallet: 'AssetBalances'; palletCall: PalletCfAssetBalancesCallLike }
-  | { pallet: 'AssethubChainTracking'; palletCall: PalletCfChainTrackingCallLike006 }
-  | { pallet: 'AssethubVault'; palletCall: PalletCfVaultsCallLike005 }
+  | { pallet: 'AssethubChainTracking'; palletCall: PalletCfChainTrackingCallLike }
+  | { pallet: 'AssethubVault'; palletCall: PalletCfVaultsCallLike }
   | { pallet: 'AssethubBroadcaster'; palletCall: PalletCfBroadcastCallLike006 }
   | { pallet: 'AssethubIngressEgress'; palletCall: PalletCfIngressEgressCallLike006 }
   | { pallet: 'TradingStrategy'; palletCall: PalletCfTradingStrategyCallLike }
@@ -144,12 +142,12 @@ export type StateChainRuntimeRuntimeCallLike =
   | { pallet: 'GenericElections'; palletCall: PalletCfElectionsCallLike003 }
   | { pallet: 'EthereumElections'; palletCall: PalletCfElectionsCallLike004 }
   | { pallet: 'ArbitrumElections'; palletCall: PalletCfElectionsCallLike005 }
-  | { pallet: 'TronChainTracking'; palletCall: PalletCfChainTrackingCallLike007 }
+  | { pallet: 'TronChainTracking'; palletCall: PalletCfChainTrackingCallLike }
   | { pallet: 'TronVault'; palletCall: PalletCfVaultsCallLike }
   | { pallet: 'TronBroadcaster'; palletCall: PalletCfBroadcastCallLike007 }
   | { pallet: 'TronIngressEgress'; palletCall: PalletCfIngressEgressCallLike007 }
   | { pallet: 'TronElections'; palletCall: PalletCfElectionsCallLike006 }
-  | { pallet: 'BscChainTracking'; palletCall: PalletCfChainTrackingCallLike008 }
+  | { pallet: 'BscChainTracking'; palletCall: PalletCfChainTrackingCallLike }
   | { pallet: 'BscVault'; palletCall: PalletCfVaultsCallLike }
   | { pallet: 'BscBroadcaster'; palletCall: PalletCfBroadcastCallLike008 }
   | { pallet: 'BscIngressEgress'; palletCall: PalletCfIngressEgressCallLike008 }
@@ -1982,19 +1980,6 @@ export type PalletCfFundingCall =
         redemptionAddress?: H160 | undefined;
         amount: PalletCfFundingRedemptionAmount;
       };
-    }
-  /**
-   * Processes the deposit and sc call via ethereum. If the call cannot be decoded, we still
-   * process the deposit since those two are independent actions.
-   **/
-  | {
-      name: 'ExecuteScCall';
-      params: {
-        depositAndCall: PalletCfFundingEthereumDepositAndSCCall;
-        caller: H160;
-        callerAccountId: AccountId32;
-        ethTxHash: FixedBytes<32>;
-      };
     };
 
 export type PalletCfFundingCallLike =
@@ -2066,19 +2051,6 @@ export type PalletCfFundingCallLike =
         recipientAccountId: AccountId32Like;
         redemptionAddress?: H160 | undefined;
         amount: PalletCfFundingRedemptionAmount;
-      };
-    }
-  /**
-   * Processes the deposit and sc call via ethereum. If the call cannot be decoded, we still
-   * process the deposit since those two are independent actions.
-   **/
-  | {
-      name: 'ExecuteScCall';
-      params: {
-        depositAndCall: PalletCfFundingEthereumDepositAndSCCall;
-        caller: H160;
-        callerAccountId: AccountId32Like;
-        ethTxHash: FixedBytes<32>;
       };
     };
 
@@ -2166,122 +2138,6 @@ export type PalletCfAccountRolesCallLike =
    * The dispatch origin of this function must be governance.
    **/
   | { name: 'SetSubAccountsEnabled'; params: { enabled: boolean } };
-
-/**
- * Contains a variant per dispatchable extrinsic that this pallet has.
- **/
-export type PalletCfWitnesserCall =
-  /**
-   * Called as a witness of some external event.
-   *
-   * Think of this a vote for some action (represented by a runtime `call`) to be taken. At a
-   * high level:
-   *
-   * 1. Ensure we are not submitting a witness for an expired epoch
-   * 2. Look up the account id in the list of authorities.
-   * 3. Get the list of votes for the epoch and call, or an empty list if this is the first
-   * vote.
-   * 4. Add the account's vote to the list.
-   * 5. Check the number of votes against the required threshold.
-   * 6. The provided `call` will be dispatched when the configured threshold number of
-   * authorities have submitted an identical transaction. This can be thought of as a vote
-   * for the encoded [Call](Config::Call) value.
-   *
-   * This implementation uses a bit mask whereby each index to the bit mask represents an
-   * authority account ID in the current Epoch.
-   *
-   * **Note:**
-   * This implementation currently allows voting to continue even after the vote threshold is
-   * reached.
-   *
-   * ## Events
-   *
-   * - [WitnessExecutionFailed](Event::WitnessExecutionFailed)
-   *
-   * ## Errors
-   *
-   * - [UnauthorisedWitness](Error::UnauthorisedWitness)
-   * - [AuthorityIndexOutOfBounds](Error::AuthorityIndexOutOfBounds)
-   * - [DuplicateWitness](Error::DuplicateWitness)
-   **/
-  | { name: 'WitnessAtEpoch'; params: { call: StateChainRuntimeRuntimeCall; epochIndex: number } }
-  /**
-   * This allows the governance user to force through a witness call.
-   *
-   * This can be useful when votes haven't reached the threshold because of witnesser
-   * check-pointing issues or similar.
-   *
-   * Note this does not protect against replays, so should be used with care.
-   **/
-  | { name: 'ForceWitness'; params: { call: StateChainRuntimeRuntimeCall; epochIndex: number } }
-  /**
-   * Simply emits an event to notify that this call has been witnessed. Implicitly signals
-   * that we expect the same call to be witnessed at a later block.
-   **/
-  | { name: 'Prewitness'; params: { call: StateChainRuntimeRuntimeCall } }
-  /**
-   * Emits an event to notify that this call has been witnessed. Then, it dispatches the call
-   * using the prewitness threshold origin.
-   **/
-  | { name: 'PrewitnessAndExecute'; params: { call: StateChainRuntimeRuntimeCall } };
-
-export type PalletCfWitnesserCallLike =
-  /**
-   * Called as a witness of some external event.
-   *
-   * Think of this a vote for some action (represented by a runtime `call`) to be taken. At a
-   * high level:
-   *
-   * 1. Ensure we are not submitting a witness for an expired epoch
-   * 2. Look up the account id in the list of authorities.
-   * 3. Get the list of votes for the epoch and call, or an empty list if this is the first
-   * vote.
-   * 4. Add the account's vote to the list.
-   * 5. Check the number of votes against the required threshold.
-   * 6. The provided `call` will be dispatched when the configured threshold number of
-   * authorities have submitted an identical transaction. This can be thought of as a vote
-   * for the encoded [Call](Config::Call) value.
-   *
-   * This implementation uses a bit mask whereby each index to the bit mask represents an
-   * authority account ID in the current Epoch.
-   *
-   * **Note:**
-   * This implementation currently allows voting to continue even after the vote threshold is
-   * reached.
-   *
-   * ## Events
-   *
-   * - [WitnessExecutionFailed](Event::WitnessExecutionFailed)
-   *
-   * ## Errors
-   *
-   * - [UnauthorisedWitness](Error::UnauthorisedWitness)
-   * - [AuthorityIndexOutOfBounds](Error::AuthorityIndexOutOfBounds)
-   * - [DuplicateWitness](Error::DuplicateWitness)
-   **/
-  | {
-      name: 'WitnessAtEpoch';
-      params: { call: StateChainRuntimeRuntimeCallLike; epochIndex: number };
-    }
-  /**
-   * This allows the governance user to force through a witness call.
-   *
-   * This can be useful when votes haven't reached the threshold because of witnesser
-   * check-pointing issues or similar.
-   *
-   * Note this does not protect against replays, so should be used with care.
-   **/
-  | { name: 'ForceWitness'; params: { call: StateChainRuntimeRuntimeCallLike; epochIndex: number } }
-  /**
-   * Simply emits an event to notify that this call has been witnessed. Implicitly signals
-   * that we expect the same call to be witnessed at a later block.
-   **/
-  | { name: 'Prewitness'; params: { call: StateChainRuntimeRuntimeCallLike } }
-  /**
-   * Emits an event to notify that this call has been witnessed. Then, it dispatches the call
-   * using the prewitness threshold origin.
-   **/
-  | { name: 'PrewitnessAndExecute'; params: { call: StateChainRuntimeRuntimeCallLike } };
 
 /**
  * Contains a variant per dispatchable extrinsic that this pallet has.
@@ -2837,13 +2693,6 @@ export type PalletCfGovernanceCall =
    **/
   | { name: 'CallAsSudo'; params: { call: StateChainRuntimeRuntimeCall } }
   /**
-   * **Can only be called via the Witnesser Origin**
-   *
-   * Set a whitelisted call hash, to be executed when someone submits a call
-   * via `submit_govkey_call` that matches the hash whitelisted here.
-   **/
-  | { name: 'SetWhitelistedCallHash'; params: { callHash: FixedBytes<32> } }
-  /**
    * **Can only be called via the Governance Origin or a Funded Party**
    *
    * Submit a call to be executed if the gov key has already committed to it.
@@ -2901,13 +2750,6 @@ export type PalletCfGovernanceCallLike =
    * Execute an extrinsic as root
    **/
   | { name: 'CallAsSudo'; params: { call: StateChainRuntimeRuntimeCallLike } }
-  /**
-   * **Can only be called via the Witnesser Origin**
-   *
-   * Set a whitelisted call hash, to be executed when someone submits a call
-   * via `submit_govkey_call` that matches the hash whitelisted here.
-   **/
-  | { name: 'SetWhitelistedCallHash'; params: { callHash: FixedBytes<32> } }
   /**
    * **Can only be called via the Governance Origin or a Funded Party**
    *
@@ -3100,40 +2942,25 @@ export type PalletCfReputationPenalty = { reputation: number; suspension: number
  **/
 export type PalletCfChainTrackingCall =
   /**
-   * Logs the latest known state of the external chain defined by [Config::TargetChain].
-   **/
-  | { name: 'UpdateChainState'; params: { newChainState: CfChainsChainState } }
-  /**
    * Apply a list of configuration updates to the pallet.
    *
    * Requires Governance.
    **/
-  | {
-      name: 'UpdatePalletConfig';
-      params: { updates: Array<PalletCfChainTrackingPalletConfigUpdate> };
-    };
+  {
+    name: 'UpdatePalletConfig';
+    params: { updates: Array<PalletCfChainTrackingPalletConfigUpdate> };
+  };
 
 export type PalletCfChainTrackingCallLike =
   /**
-   * Logs the latest known state of the external chain defined by [Config::TargetChain].
-   **/
-  | { name: 'UpdateChainState'; params: { newChainState: CfChainsChainState } }
-  /**
    * Apply a list of configuration updates to the pallet.
    *
    * Requires Governance.
    **/
-  | {
-      name: 'UpdatePalletConfig';
-      params: { updates: Array<PalletCfChainTrackingPalletConfigUpdate> };
-    };
-
-export type CfChainsChainState = {
-  blockHeight: bigint;
-  trackedData: CfChainsEthEthereumTrackedData;
-};
-
-export type CfPrimitivesChainsEthereum = {};
+  {
+    name: 'UpdatePalletConfig';
+    params: { updates: Array<PalletCfChainTrackingPalletConfigUpdate> };
+  };
 
 export type PalletCfChainTrackingPalletConfigUpdate = {
   type: 'FeeMultiplier';
@@ -3143,210 +2970,19 @@ export type PalletCfChainTrackingPalletConfigUpdate = {
 /**
  * Contains a variant per dispatchable extrinsic that this pallet has.
  **/
-export type PalletCfChainTrackingCall002 =
-  /**
-   * Logs the latest known state of the external chain defined by [Config::TargetChain].
-   **/
-  | { name: 'UpdateChainState'; params: { newChainState: CfChainsChainStatePolkadot } }
-  /**
-   * Apply a list of configuration updates to the pallet.
-   *
-   * Requires Governance.
-   **/
-  | {
-      name: 'UpdatePalletConfig';
-      params: { updates: Array<PalletCfChainTrackingPalletConfigUpdate> };
-    };
-
-export type PalletCfChainTrackingCallLike002 =
-  /**
-   * Logs the latest known state of the external chain defined by [Config::TargetChain].
-   **/
-  | { name: 'UpdateChainState'; params: { newChainState: CfChainsChainStatePolkadot } }
-  /**
-   * Apply a list of configuration updates to the pallet.
-   *
-   * Requires Governance.
-   **/
-  | {
-      name: 'UpdatePalletConfig';
-      params: { updates: Array<PalletCfChainTrackingPalletConfigUpdate> };
-    };
-
-export type CfChainsChainStatePolkadot = {
-  blockHeight: number;
-  trackedData: CfChainsDotPolkadotTrackedData;
-};
-
-export type CfPrimitivesChainsPolkadot = {};
-
-export type CfChainsDotPolkadotTrackedData = {
-  medianTip: bigint;
-  runtimeVersion: CfChainsDotRuntimeVersion;
-};
-
-/**
- * Contains a variant per dispatchable extrinsic that this pallet has.
- **/
-export type PalletCfChainTrackingCall003 =
-  /**
-   * Logs the latest known state of the external chain defined by [Config::TargetChain].
-   **/
-  | { name: 'UpdateChainState'; params: { newChainState: CfChainsChainStateBitcoin } }
-  /**
-   * Apply a list of configuration updates to the pallet.
-   *
-   * Requires Governance.
-   **/
-  | {
-      name: 'UpdatePalletConfig';
-      params: { updates: Array<PalletCfChainTrackingPalletConfigUpdate> };
-    };
-
-export type PalletCfChainTrackingCallLike003 =
-  /**
-   * Logs the latest known state of the external chain defined by [Config::TargetChain].
-   **/
-  | { name: 'UpdateChainState'; params: { newChainState: CfChainsChainStateBitcoin } }
-  /**
-   * Apply a list of configuration updates to the pallet.
-   *
-   * Requires Governance.
-   **/
-  | {
-      name: 'UpdatePalletConfig';
-      params: { updates: Array<PalletCfChainTrackingPalletConfigUpdate> };
-    };
-
-export type CfChainsChainStateBitcoin = {
-  blockHeight: bigint;
-  trackedData: CfChainsBtcBitcoinTrackedData;
-};
-
-export type CfPrimitivesChainsBitcoin = {};
-
-export type CfChainsBtcBitcoinTrackedData = { btcFeeInfo: CfChainsBtcBitcoinFeeInfo };
-
-export type CfChainsBtcBitcoinFeeInfo = { satsPerKilobyte: bigint };
-
-/**
- * Contains a variant per dispatchable extrinsic that this pallet has.
- **/
 export type PalletCfVaultsCall =
-  /**
-   * The vault's key has been updated externally, outside of the rotation
-   * cycle. This is an unexpected event as far as our chain is concerned, and
-   * the only thing we can do is to update the vault key to be sure we can continue
-   * to properly sign transactions.
-   **/
-  | {
-      name: 'VaultKeyRotatedExternally';
-      params: { newPublicKey: CfChainsEvmAggKey; blockNumber: bigint; txId: H256 };
-    }
   /**
    * Sets the ChainInitialized flag to true for this chain so that the chain can be
    * initialized on the next epoch rotation
    **/
-  | { name: 'InitializeChain' };
+  'InitializeChain';
 
 export type PalletCfVaultsCallLike =
   /**
-   * The vault's key has been updated externally, outside of the rotation
-   * cycle. This is an unexpected event as far as our chain is concerned, and
-   * the only thing we can do is to update the vault key to be sure we can continue
-   * to properly sign transactions.
-   **/
-  | {
-      name: 'VaultKeyRotatedExternally';
-      params: { newPublicKey: CfChainsEvmAggKey; blockNumber: bigint; txId: H256 };
-    }
-  /**
    * Sets the ChainInitialized flag to true for this chain so that the chain can be
    * initialized on the next epoch rotation
    **/
-  | { name: 'InitializeChain' };
-
-/**
- * Contains a variant per dispatchable extrinsic that this pallet has.
- **/
-export type PalletCfVaultsCall002 =
-  /**
-   * The vault's key has been updated externally, outside of the rotation
-   * cycle. This is an unexpected event as far as our chain is concerned, and
-   * the only thing we can do is to update the vault key to be sure we can continue
-   * to properly sign transactions.
-   **/
-  | {
-      name: 'VaultKeyRotatedExternally';
-      params: {
-        newPublicKey: CfChainsDotPolkadotAccountId;
-        blockNumber: number;
-        txId: CfPrimitivesTxId;
-      };
-    }
-  /**
-   * Sets the ChainInitialized flag to true for this chain so that the chain can be
-   * initialized on the next epoch rotation
-   **/
-  | { name: 'InitializeChain' };
-
-export type PalletCfVaultsCallLike002 =
-  /**
-   * The vault's key has been updated externally, outside of the rotation
-   * cycle. This is an unexpected event as far as our chain is concerned, and
-   * the only thing we can do is to update the vault key to be sure we can continue
-   * to properly sign transactions.
-   **/
-  | {
-      name: 'VaultKeyRotatedExternally';
-      params: {
-        newPublicKey: CfChainsDotPolkadotAccountId;
-        blockNumber: number;
-        txId: CfPrimitivesTxId;
-      };
-    }
-  /**
-   * Sets the ChainInitialized flag to true for this chain so that the chain can be
-   * initialized on the next epoch rotation
-   **/
-  | { name: 'InitializeChain' };
-
-/**
- * Contains a variant per dispatchable extrinsic that this pallet has.
- **/
-export type PalletCfVaultsCall003 =
-  /**
-   * The vault's key has been updated externally, outside of the rotation
-   * cycle. This is an unexpected event as far as our chain is concerned, and
-   * the only thing we can do is to update the vault key to be sure we can continue
-   * to properly sign transactions.
-   **/
-  | {
-      name: 'VaultKeyRotatedExternally';
-      params: { newPublicKey: CfChainsBtcAggKey; blockNumber: bigint; txId: H256 };
-    }
-  /**
-   * Sets the ChainInitialized flag to true for this chain so that the chain can be
-   * initialized on the next epoch rotation
-   **/
-  | { name: 'InitializeChain' };
-
-export type PalletCfVaultsCallLike003 =
-  /**
-   * The vault's key has been updated externally, outside of the rotation
-   * cycle. This is an unexpected event as far as our chain is concerned, and
-   * the only thing we can do is to update the vault key to be sure we can continue
-   * to properly sign transactions.
-   **/
-  | {
-      name: 'VaultKeyRotatedExternally';
-      params: { newPublicKey: CfChainsBtcAggKey; blockNumber: bigint; txId: H256 };
-    }
-  /**
-   * Sets the ChainInitialized flag to true for this chain so that the chain can be
-   * initialized on the next epoch rotation
-   **/
-  | { name: 'InitializeChain' };
+  'InitializeChain';
 
 /**
  * Contains a variant per dispatchable extrinsic that this pallet has.
@@ -3807,23 +3443,6 @@ export type PalletCfBroadcastCall =
         shouldBroadcast: boolean;
       };
     }
-  /**
-   * Nodes have witnessed that a signature was accepted on the target chain.
-   *
-   * We add to the deficit to later be refunded, and clean up storage related to
-   * this broadcast, reporting any nodes who failed this particular broadcast before
-   * this success.
-   **/
-  | {
-      name: 'TransactionSucceeded';
-      params: {
-        txOutId: CfChainsEvmSchnorrVerificationComponents;
-        signerId: H160;
-        txFee: CfChainsEvmTransactionFee;
-        txMetadata: CfChainsEvmEvmTransactionMetadata;
-        transactionRef: H256;
-      };
-    }
   | { name: 'StressTest'; params: { howMany: number } }
   /**
    * Submitted by the nominated node to signal that they were unable to broadcast the
@@ -3897,23 +3516,6 @@ export type PalletCfBroadcastCallLike =
         broadcastId: number;
         initiatedAt: bigint;
         shouldBroadcast: boolean;
-      };
-    }
-  /**
-   * Nodes have witnessed that a signature was accepted on the target chain.
-   *
-   * We add to the deficit to later be refunded, and clean up storage related to
-   * this broadcast, reporting any nodes who failed this particular broadcast before
-   * this success.
-   **/
-  | {
-      name: 'TransactionSucceeded';
-      params: {
-        txOutId: CfChainsEvmSchnorrVerificationComponents;
-        signerId: H160;
-        txFee: CfChainsEvmTransactionFee;
-        txMetadata: CfChainsEvmEvmTransactionMetadata;
-        transactionRef: H256;
       };
     }
   | { name: 'StressTest'; params: { howMany: number } }
@@ -4117,23 +3719,6 @@ export type PalletCfBroadcastCall002 =
         shouldBroadcast: boolean;
       };
     }
-  /**
-   * Nodes have witnessed that a signature was accepted on the target chain.
-   *
-   * We add to the deficit to later be refunded, and clean up storage related to
-   * this broadcast, reporting any nodes who failed this particular broadcast before
-   * this success.
-   **/
-  | {
-      name: 'TransactionSucceeded';
-      params: {
-        txOutId: CfChainsDotPolkadotSignature;
-        signerId: CfChainsDotPolkadotAccountId;
-        txFee: bigint;
-        txMetadata: [];
-        transactionRef: CfChainsDotPolkadotTransactionId;
-      };
-    }
   | { name: 'StressTest'; params: { howMany: number } }
   /**
    * Submitted by the nominated node to signal that they were unable to broadcast the
@@ -4207,23 +3792,6 @@ export type PalletCfBroadcastCallLike002 =
         broadcastId: number;
         initiatedAt: number;
         shouldBroadcast: boolean;
-      };
-    }
-  /**
-   * Nodes have witnessed that a signature was accepted on the target chain.
-   *
-   * We add to the deficit to later be refunded, and clean up storage related to
-   * this broadcast, reporting any nodes who failed this particular broadcast before
-   * this success.
-   **/
-  | {
-      name: 'TransactionSucceeded';
-      params: {
-        txOutId: CfChainsDotPolkadotSignature;
-        signerId: CfChainsDotPolkadotAccountId;
-        txFee: bigint;
-        txMetadata: [];
-        transactionRef: CfChainsDotPolkadotTransactionId;
       };
     }
   | { name: 'StressTest'; params: { howMany: number } }
@@ -4408,23 +3976,6 @@ export type PalletCfBroadcastCall003 =
         shouldBroadcast: boolean;
       };
     }
-  /**
-   * Nodes have witnessed that a signature was accepted on the target chain.
-   *
-   * We add to the deficit to later be refunded, and clean up storage related to
-   * this broadcast, reporting any nodes who failed this particular broadcast before
-   * this success.
-   **/
-  | {
-      name: 'TransactionSucceeded';
-      params: {
-        txOutId: H256;
-        signerId: CfChainsBtcScriptPubkey;
-        txFee: bigint;
-        txMetadata: [];
-        transactionRef: H256;
-      };
-    }
   | { name: 'StressTest'; params: { howMany: number } }
   /**
    * Submitted by the nominated node to signal that they were unable to broadcast the
@@ -4498,23 +4049,6 @@ export type PalletCfBroadcastCallLike003 =
         broadcastId: number;
         initiatedAt: bigint;
         shouldBroadcast: boolean;
-      };
-    }
-  /**
-   * Nodes have witnessed that a signature was accepted on the target chain.
-   *
-   * We add to the deficit to later be refunded, and clean up storage related to
-   * this broadcast, reporting any nodes who failed this particular broadcast before
-   * this success.
-   **/
-  | {
-      name: 'TransactionSucceeded';
-      params: {
-        txOutId: H256;
-        signerId: CfChainsBtcScriptPubkey;
-        txFee: bigint;
-        txMetadata: [];
-        transactionRef: H256;
       };
     }
   | { name: 'StressTest'; params: { howMany: number } }
@@ -5059,29 +4593,6 @@ export type PalletCfIngressEgressCall =
       params: { asset: CfPrimitivesChainsAssetsEthAsset; setDisabled: boolean };
     }
   /**
-   * Called when funds have been deposited into the given address.
-   *
-   * Requires `EnsurePrewitnessed` or `EnsureWitnessed` origin.
-   *
-   * We calculate weight assuming the most expensive code path is taken, i.e. the deposit
-   * had been boosted and is now being finalised
-   **/
-  | {
-      name: 'ProcessDeposits';
-      params: {
-        depositWitnesses: Array<PalletCfIngressEgressDepositWitnessEthereum>;
-        blockHeight: bigint;
-      };
-    }
-  /**
-   * Stores information on failed Vault transfer.
-   * Requires Witness origin.
-   **/
-  | {
-      name: 'VaultTransferFailed';
-      params: { asset: CfPrimitivesChainsAssetsEthAsset; amount: bigint; destinationAddress: H160 };
-    }
-  /**
    * Apply a list of configuration updates to the pallet.
    *
    * Requires Governance.
@@ -5091,10 +4602,6 @@ export type PalletCfIngressEgressCall =
       params: { updates: Array<PalletCfIngressEgressPalletConfigUpdateEthereum> };
     }
   | { name: 'MarkTransactionForRejection'; params: { txId: H256 } }
-  | {
-      name: 'VaultSwapRequest';
-      params: { blockHeight: bigint; deposit: PalletCfIngressEgressVaultDepositWitnessEthereum };
-    }
   | { name: 'MarkDepositChannelForRejection'; params: { depositAddress: H160 } };
 
 export type PalletCfIngressEgressCallLike =
@@ -5107,29 +4614,6 @@ export type PalletCfIngressEgressCallLike =
       params: { asset: CfPrimitivesChainsAssetsEthAsset; setDisabled: boolean };
     }
   /**
-   * Called when funds have been deposited into the given address.
-   *
-   * Requires `EnsurePrewitnessed` or `EnsureWitnessed` origin.
-   *
-   * We calculate weight assuming the most expensive code path is taken, i.e. the deposit
-   * had been boosted and is now being finalised
-   **/
-  | {
-      name: 'ProcessDeposits';
-      params: {
-        depositWitnesses: Array<PalletCfIngressEgressDepositWitnessEthereum>;
-        blockHeight: bigint;
-      };
-    }
-  /**
-   * Stores information on failed Vault transfer.
-   * Requires Witness origin.
-   **/
-  | {
-      name: 'VaultTransferFailed';
-      params: { asset: CfPrimitivesChainsAssetsEthAsset; amount: bigint; destinationAddress: H160 };
-    }
-  /**
    * Apply a list of configuration updates to the pallet.
    *
    * Requires Governance.
@@ -5139,10 +4623,6 @@ export type PalletCfIngressEgressCallLike =
       params: { updates: Array<PalletCfIngressEgressPalletConfigUpdateEthereum> };
     }
   | { name: 'MarkTransactionForRejection'; params: { txId: H256 } }
-  | {
-      name: 'VaultSwapRequest';
-      params: { blockHeight: bigint; deposit: PalletCfIngressEgressVaultDepositWitnessEthereum };
-    }
   | { name: 'MarkDepositChannelForRejection'; params: { depositAddress: H160 } };
 
 export type PalletCfIngressEgressPalletConfigUpdateEthereum =
@@ -5177,33 +4657,6 @@ export type PalletCfIngressEgressCall002 =
       params: { asset: CfPrimitivesChainsAssetsDotAsset; setDisabled: boolean };
     }
   /**
-   * Called when funds have been deposited into the given address.
-   *
-   * Requires `EnsurePrewitnessed` or `EnsureWitnessed` origin.
-   *
-   * We calculate weight assuming the most expensive code path is taken, i.e. the deposit
-   * had been boosted and is now being finalised
-   **/
-  | {
-      name: 'ProcessDeposits';
-      params: {
-        depositWitnesses: Array<PalletCfIngressEgressDepositWitnessPolkadot>;
-        blockHeight: number;
-      };
-    }
-  /**
-   * Stores information on failed Vault transfer.
-   * Requires Witness origin.
-   **/
-  | {
-      name: 'VaultTransferFailed';
-      params: {
-        asset: CfPrimitivesChainsAssetsDotAsset;
-        amount: bigint;
-        destinationAddress: CfChainsDotPolkadotAccountId;
-      };
-    }
-  /**
    * Apply a list of configuration updates to the pallet.
    *
    * Requires Governance.
@@ -5213,10 +4666,6 @@ export type PalletCfIngressEgressCall002 =
       params: { updates: Array<PalletCfIngressEgressPalletConfigUpdatePolkadot> };
     }
   | { name: 'MarkTransactionForRejection'; params: { txId: CfPrimitivesTxId } }
-  | {
-      name: 'VaultSwapRequest';
-      params: { blockHeight: number; deposit: PalletCfIngressEgressVaultDepositWitnessPolkadot };
-    }
   | {
       name: 'MarkDepositChannelForRejection';
       params: { depositAddress: CfChainsDotPolkadotAccountId };
@@ -5232,33 +4681,6 @@ export type PalletCfIngressEgressCallLike002 =
       params: { asset: CfPrimitivesChainsAssetsDotAsset; setDisabled: boolean };
     }
   /**
-   * Called when funds have been deposited into the given address.
-   *
-   * Requires `EnsurePrewitnessed` or `EnsureWitnessed` origin.
-   *
-   * We calculate weight assuming the most expensive code path is taken, i.e. the deposit
-   * had been boosted and is now being finalised
-   **/
-  | {
-      name: 'ProcessDeposits';
-      params: {
-        depositWitnesses: Array<PalletCfIngressEgressDepositWitnessPolkadot>;
-        blockHeight: number;
-      };
-    }
-  /**
-   * Stores information on failed Vault transfer.
-   * Requires Witness origin.
-   **/
-  | {
-      name: 'VaultTransferFailed';
-      params: {
-        asset: CfPrimitivesChainsAssetsDotAsset;
-        amount: bigint;
-        destinationAddress: CfChainsDotPolkadotAccountId;
-      };
-    }
-  /**
    * Apply a list of configuration updates to the pallet.
    *
    * Requires Governance.
@@ -5269,22 +4691,11 @@ export type PalletCfIngressEgressCallLike002 =
     }
   | { name: 'MarkTransactionForRejection'; params: { txId: CfPrimitivesTxId } }
   | {
-      name: 'VaultSwapRequest';
-      params: { blockHeight: number; deposit: PalletCfIngressEgressVaultDepositWitnessPolkadot };
-    }
-  | {
       name: 'MarkDepositChannelForRejection';
       params: { depositAddress: CfChainsDotPolkadotAccountId };
     };
 
 export type CfPrimitivesChainsAssetsDotAsset = 'Dot';
-
-export type PalletCfIngressEgressDepositWitnessPolkadot = {
-  depositAddress: CfChainsDotPolkadotAccountId;
-  asset: CfPrimitivesChainsAssetsDotAsset;
-  amount: bigint;
-  depositDetails: number;
-};
 
 export type PalletCfIngressEgressPalletConfigUpdatePolkadot =
   | { type: 'ChannelOpeningFeePolkadot'; value: { fee: bigint } }
@@ -5302,31 +4713,6 @@ export type PalletCfIngressEgressPalletConfigUpdatePolkadot =
   | { type: 'SetRejectionDelayPolkadot'; value: { delayBlocks: number } }
   | { type: 'SetChannelCleanupRetryPolkadot'; value: { retryBlocks: number } };
 
-export type PalletCfIngressEgressVaultDepositWitnessPolkadot = {
-  inputAsset: CfPrimitivesChainsAssetsDotAsset;
-  depositAddress?: CfChainsDotPolkadotAccountId | undefined;
-  channelId?: bigint | undefined;
-  depositAmount: bigint;
-  depositDetails: number;
-  outputAsset: CfPrimitivesChainsAssetsAnyAsset;
-  destinationAddress: CfChainsAddressEncodedAddress;
-  depositMetadata?: CfChainsCcmDepositMetadata | undefined;
-  txId: CfPrimitivesTxId;
-  brokerFee?: CfPrimitivesBeneficiary | undefined;
-  affiliateFees: Array<CfPrimitivesBeneficiaryAffiliateShortId>;
-  refundParams: CfChainsRefundParametersChannelRefundParametersPolkadotAccountId;
-  dcaParams?: CfPrimitivesDcaParameters | undefined;
-  boostFee: number;
-};
-
-export type CfChainsRefundParametersChannelRefundParametersPolkadotAccountId = {
-  retryDuration: number;
-  refundAddress: CfChainsDotPolkadotAccountId;
-  minPrice: CfAmmMathPrice;
-  refundCcmMetadata?: CfChainsCcmChannelMetadata | undefined;
-  maxOraclePriceSlippage?: number | undefined;
-};
-
 /**
  * Contains a variant per dispatchable extrinsic that this pallet has.
  **/
@@ -5340,33 +4726,6 @@ export type PalletCfIngressEgressCall003 =
       params: { asset: CfPrimitivesChainsAssetsBtcAsset; setDisabled: boolean };
     }
   /**
-   * Called when funds have been deposited into the given address.
-   *
-   * Requires `EnsurePrewitnessed` or `EnsureWitnessed` origin.
-   *
-   * We calculate weight assuming the most expensive code path is taken, i.e. the deposit
-   * had been boosted and is now being finalised
-   **/
-  | {
-      name: 'ProcessDeposits';
-      params: {
-        depositWitnesses: Array<PalletCfIngressEgressDepositWitnessBitcoin>;
-        blockHeight: bigint;
-      };
-    }
-  /**
-   * Stores information on failed Vault transfer.
-   * Requires Witness origin.
-   **/
-  | {
-      name: 'VaultTransferFailed';
-      params: {
-        asset: CfPrimitivesChainsAssetsBtcAsset;
-        amount: bigint;
-        destinationAddress: CfChainsBtcScriptPubkey;
-      };
-    }
-  /**
    * Apply a list of configuration updates to the pallet.
    *
    * Requires Governance.
@@ -5376,10 +4735,6 @@ export type PalletCfIngressEgressCall003 =
       params: { updates: Array<PalletCfIngressEgressPalletConfigUpdateBitcoin> };
     }
   | { name: 'MarkTransactionForRejection'; params: { txId: H256 } }
-  | {
-      name: 'VaultSwapRequest';
-      params: { blockHeight: bigint; deposit: PalletCfIngressEgressVaultDepositWitnessBitcoin };
-    }
   | { name: 'MarkDepositChannelForRejection'; params: { depositAddress: CfChainsBtcScriptPubkey } };
 
 export type PalletCfIngressEgressCallLike003 =
@@ -5392,33 +4747,6 @@ export type PalletCfIngressEgressCallLike003 =
       params: { asset: CfPrimitivesChainsAssetsBtcAsset; setDisabled: boolean };
     }
   /**
-   * Called when funds have been deposited into the given address.
-   *
-   * Requires `EnsurePrewitnessed` or `EnsureWitnessed` origin.
-   *
-   * We calculate weight assuming the most expensive code path is taken, i.e. the deposit
-   * had been boosted and is now being finalised
-   **/
-  | {
-      name: 'ProcessDeposits';
-      params: {
-        depositWitnesses: Array<PalletCfIngressEgressDepositWitnessBitcoin>;
-        blockHeight: bigint;
-      };
-    }
-  /**
-   * Stores information on failed Vault transfer.
-   * Requires Witness origin.
-   **/
-  | {
-      name: 'VaultTransferFailed';
-      params: {
-        asset: CfPrimitivesChainsAssetsBtcAsset;
-        amount: bigint;
-        destinationAddress: CfChainsBtcScriptPubkey;
-      };
-    }
-  /**
    * Apply a list of configuration updates to the pallet.
    *
    * Requires Governance.
@@ -5428,10 +4756,6 @@ export type PalletCfIngressEgressCallLike003 =
       params: { updates: Array<PalletCfIngressEgressPalletConfigUpdateBitcoin> };
     }
   | { name: 'MarkTransactionForRejection'; params: { txId: H256 } }
-  | {
-      name: 'VaultSwapRequest';
-      params: { blockHeight: bigint; deposit: PalletCfIngressEgressVaultDepositWitnessBitcoin };
-    }
   | { name: 'MarkDepositChannelForRejection'; params: { depositAddress: CfChainsBtcScriptPubkey } };
 
 export type PalletCfIngressEgressPalletConfigUpdateBitcoin =
@@ -5781,44 +5105,6 @@ export type PalletCfPoolsPalletConfigUpdate =
 /**
  * Contains a variant per dispatchable extrinsic that this pallet has.
  **/
-export type PalletCfChainTrackingCall004 =
-  /**
-   * Logs the latest known state of the external chain defined by [Config::TargetChain].
-   **/
-  | { name: 'UpdateChainState'; params: { newChainState: CfChainsChainStateArbitrum } }
-  /**
-   * Apply a list of configuration updates to the pallet.
-   *
-   * Requires Governance.
-   **/
-  | {
-      name: 'UpdatePalletConfig';
-      params: { updates: Array<PalletCfChainTrackingPalletConfigUpdate> };
-    };
-
-export type PalletCfChainTrackingCallLike004 =
-  /**
-   * Logs the latest known state of the external chain defined by [Config::TargetChain].
-   **/
-  | { name: 'UpdateChainState'; params: { newChainState: CfChainsChainStateArbitrum } }
-  /**
-   * Apply a list of configuration updates to the pallet.
-   *
-   * Requires Governance.
-   **/
-  | {
-      name: 'UpdatePalletConfig';
-      params: { updates: Array<PalletCfChainTrackingPalletConfigUpdate> };
-    };
-
-export type CfChainsChainStateArbitrum = {
-  blockHeight: bigint;
-  trackedData: CfChainsArbArbitrumTrackedData;
-};
-
-/**
- * Contains a variant per dispatchable extrinsic that this pallet has.
- **/
 export type PalletCfBroadcastCall004 =
   /**
    * A callback to be used when a threshold signature request completes. Retrieves the
@@ -5835,23 +5121,6 @@ export type PalletCfBroadcastCall004 =
         broadcastId: number;
         initiatedAt: bigint;
         shouldBroadcast: boolean;
-      };
-    }
-  /**
-   * Nodes have witnessed that a signature was accepted on the target chain.
-   *
-   * We add to the deficit to later be refunded, and clean up storage related to
-   * this broadcast, reporting any nodes who failed this particular broadcast before
-   * this success.
-   **/
-  | {
-      name: 'TransactionSucceeded';
-      params: {
-        txOutId: CfChainsEvmSchnorrVerificationComponents;
-        signerId: H160;
-        txFee: CfChainsEvmTransactionFee;
-        txMetadata: CfChainsEvmEvmTransactionMetadata;
-        transactionRef: H256;
       };
     }
   | { name: 'StressTest'; params: { howMany: number } }
@@ -5927,23 +5196,6 @@ export type PalletCfBroadcastCallLike004 =
         broadcastId: number;
         initiatedAt: bigint;
         shouldBroadcast: boolean;
-      };
-    }
-  /**
-   * Nodes have witnessed that a signature was accepted on the target chain.
-   *
-   * We add to the deficit to later be refunded, and clean up storage related to
-   * this broadcast, reporting any nodes who failed this particular broadcast before
-   * this success.
-   **/
-  | {
-      name: 'TransactionSucceeded';
-      params: {
-        txOutId: CfChainsEvmSchnorrVerificationComponents;
-        signerId: H160;
-        txFee: CfChainsEvmTransactionFee;
-        txMetadata: CfChainsEvmEvmTransactionMetadata;
-        transactionRef: H256;
       };
     }
   | { name: 'StressTest'; params: { howMany: number } }
@@ -6023,29 +5275,6 @@ export type PalletCfIngressEgressCall004 =
       params: { asset: CfPrimitivesChainsAssetsArbAsset; setDisabled: boolean };
     }
   /**
-   * Called when funds have been deposited into the given address.
-   *
-   * Requires `EnsurePrewitnessed` or `EnsureWitnessed` origin.
-   *
-   * We calculate weight assuming the most expensive code path is taken, i.e. the deposit
-   * had been boosted and is now being finalised
-   **/
-  | {
-      name: 'ProcessDeposits';
-      params: {
-        depositWitnesses: Array<PalletCfIngressEgressDepositWitnessArbitrum>;
-        blockHeight: bigint;
-      };
-    }
-  /**
-   * Stores information on failed Vault transfer.
-   * Requires Witness origin.
-   **/
-  | {
-      name: 'VaultTransferFailed';
-      params: { asset: CfPrimitivesChainsAssetsArbAsset; amount: bigint; destinationAddress: H160 };
-    }
-  /**
    * Apply a list of configuration updates to the pallet.
    *
    * Requires Governance.
@@ -6055,10 +5284,6 @@ export type PalletCfIngressEgressCall004 =
       params: { updates: Array<PalletCfIngressEgressPalletConfigUpdateArbitrum> };
     }
   | { name: 'MarkTransactionForRejection'; params: { txId: H256 } }
-  | {
-      name: 'VaultSwapRequest';
-      params: { blockHeight: bigint; deposit: PalletCfIngressEgressVaultDepositWitnessArbitrum };
-    }
   | { name: 'MarkDepositChannelForRejection'; params: { depositAddress: H160 } };
 
 export type PalletCfIngressEgressCallLike004 =
@@ -6071,29 +5296,6 @@ export type PalletCfIngressEgressCallLike004 =
       params: { asset: CfPrimitivesChainsAssetsArbAsset; setDisabled: boolean };
     }
   /**
-   * Called when funds have been deposited into the given address.
-   *
-   * Requires `EnsurePrewitnessed` or `EnsureWitnessed` origin.
-   *
-   * We calculate weight assuming the most expensive code path is taken, i.e. the deposit
-   * had been boosted and is now being finalised
-   **/
-  | {
-      name: 'ProcessDeposits';
-      params: {
-        depositWitnesses: Array<PalletCfIngressEgressDepositWitnessArbitrum>;
-        blockHeight: bigint;
-      };
-    }
-  /**
-   * Stores information on failed Vault transfer.
-   * Requires Witness origin.
-   **/
-  | {
-      name: 'VaultTransferFailed';
-      params: { asset: CfPrimitivesChainsAssetsArbAsset; amount: bigint; destinationAddress: H160 };
-    }
-  /**
    * Apply a list of configuration updates to the pallet.
    *
    * Requires Governance.
@@ -6103,10 +5305,6 @@ export type PalletCfIngressEgressCallLike004 =
       params: { updates: Array<PalletCfIngressEgressPalletConfigUpdateArbitrum> };
     }
   | { name: 'MarkTransactionForRejection'; params: { txId: H256 } }
-  | {
-      name: 'VaultSwapRequest';
-      params: { blockHeight: bigint; deposit: PalletCfIngressEgressVaultDepositWitnessArbitrum };
-    }
   | { name: 'MarkDepositChannelForRejection'; params: { depositAddress: H160 } };
 
 export type PalletCfIngressEgressPalletConfigUpdateArbitrum =
@@ -6124,43 +5322,6 @@ export type PalletCfIngressEgressPalletConfigUpdateArbitrum =
   | { type: 'SetIngressDelayArbitrum'; value: { delayBlocks: number } }
   | { type: 'SetRejectionDelayArbitrum'; value: { delayBlocks: number } }
   | { type: 'SetChannelCleanupRetryArbitrum'; value: { retryBlocks: bigint } };
-
-/**
- * Contains a variant per dispatchable extrinsic that this pallet has.
- **/
-export type PalletCfVaultsCall004 =
-  /**
-   * The vault's key has been updated externally, outside of the rotation
-   * cycle. This is an unexpected event as far as our chain is concerned, and
-   * the only thing we can do is to update the vault key to be sure we can continue
-   * to properly sign transactions.
-   **/
-  | {
-      name: 'VaultKeyRotatedExternally';
-      params: { newPublicKey: SolPrimAddress; blockNumber: bigint; txId: [SolPrimAddress, bigint] };
-    }
-  /**
-   * Sets the ChainInitialized flag to true for this chain so that the chain can be
-   * initialized on the next epoch rotation
-   **/
-  | { name: 'InitializeChain' };
-
-export type PalletCfVaultsCallLike004 =
-  /**
-   * The vault's key has been updated externally, outside of the rotation
-   * cycle. This is an unexpected event as far as our chain is concerned, and
-   * the only thing we can do is to update the vault key to be sure we can continue
-   * to properly sign transactions.
-   **/
-  | {
-      name: 'VaultKeyRotatedExternally';
-      params: { newPublicKey: SolPrimAddress; blockNumber: bigint; txId: [SolPrimAddress, bigint] };
-    }
-  /**
-   * Sets the ChainInitialized flag to true for this chain so that the chain can be
-   * initialized on the next epoch rotation
-   **/
-  | { name: 'InitializeChain' };
 
 /**
  * Contains a variant per dispatchable extrinsic that this pallet has.
@@ -6315,23 +5476,6 @@ export type PalletCfBroadcastCall005 =
         shouldBroadcast: boolean;
       };
     }
-  /**
-   * Nodes have witnessed that a signature was accepted on the target chain.
-   *
-   * We add to the deficit to later be refunded, and clean up storage related to
-   * this broadcast, reporting any nodes who failed this particular broadcast before
-   * this success.
-   **/
-  | {
-      name: 'TransactionSucceeded';
-      params: {
-        txOutId: SolPrimSignature;
-        signerId: SolPrimAddress;
-        txFee: bigint;
-        txMetadata: [];
-        transactionRef: SolPrimSignature;
-      };
-    }
   | { name: 'StressTest'; params: { howMany: number } }
   /**
    * Submitted by the nominated node to signal that they were unable to broadcast the
@@ -6405,23 +5549,6 @@ export type PalletCfBroadcastCallLike005 =
         broadcastId: number;
         initiatedAt: bigint;
         shouldBroadcast: boolean;
-      };
-    }
-  /**
-   * Nodes have witnessed that a signature was accepted on the target chain.
-   *
-   * We add to the deficit to later be refunded, and clean up storage related to
-   * this broadcast, reporting any nodes who failed this particular broadcast before
-   * this success.
-   **/
-  | {
-      name: 'TransactionSucceeded';
-      params: {
-        txOutId: SolPrimSignature;
-        signerId: SolPrimAddress;
-        txFee: bigint;
-        txMetadata: [];
-        transactionRef: SolPrimSignature;
       };
     }
   | { name: 'StressTest'; params: { howMany: number } }
@@ -6561,33 +5688,6 @@ export type PalletCfIngressEgressCall005 =
       params: { asset: CfPrimitivesChainsAssetsSolAsset; setDisabled: boolean };
     }
   /**
-   * Called when funds have been deposited into the given address.
-   *
-   * Requires `EnsurePrewitnessed` or `EnsureWitnessed` origin.
-   *
-   * We calculate weight assuming the most expensive code path is taken, i.e. the deposit
-   * had been boosted and is now being finalised
-   **/
-  | {
-      name: 'ProcessDeposits';
-      params: {
-        depositWitnesses: Array<PalletCfIngressEgressDepositWitnessSolana>;
-        blockHeight: bigint;
-      };
-    }
-  /**
-   * Stores information on failed Vault transfer.
-   * Requires Witness origin.
-   **/
-  | {
-      name: 'VaultTransferFailed';
-      params: {
-        asset: CfPrimitivesChainsAssetsSolAsset;
-        amount: bigint;
-        destinationAddress: SolPrimAddress;
-      };
-    }
-  /**
    * Apply a list of configuration updates to the pallet.
    *
    * Requires Governance.
@@ -6597,10 +5697,6 @@ export type PalletCfIngressEgressCall005 =
       params: { updates: Array<PalletCfIngressEgressPalletConfigUpdateSolana> };
     }
   | { name: 'MarkTransactionForRejection'; params: { txId: [SolPrimAddress, bigint] } }
-  | {
-      name: 'VaultSwapRequest';
-      params: { blockHeight: bigint; deposit: PalletCfIngressEgressVaultDepositWitnessSolana };
-    }
   | { name: 'MarkDepositChannelForRejection'; params: { depositAddress: SolPrimAddress } };
 
 export type PalletCfIngressEgressCallLike005 =
@@ -6613,33 +5709,6 @@ export type PalletCfIngressEgressCallLike005 =
       params: { asset: CfPrimitivesChainsAssetsSolAsset; setDisabled: boolean };
     }
   /**
-   * Called when funds have been deposited into the given address.
-   *
-   * Requires `EnsurePrewitnessed` or `EnsureWitnessed` origin.
-   *
-   * We calculate weight assuming the most expensive code path is taken, i.e. the deposit
-   * had been boosted and is now being finalised
-   **/
-  | {
-      name: 'ProcessDeposits';
-      params: {
-        depositWitnesses: Array<PalletCfIngressEgressDepositWitnessSolana>;
-        blockHeight: bigint;
-      };
-    }
-  /**
-   * Stores information on failed Vault transfer.
-   * Requires Witness origin.
-   **/
-  | {
-      name: 'VaultTransferFailed';
-      params: {
-        asset: CfPrimitivesChainsAssetsSolAsset;
-        amount: bigint;
-        destinationAddress: SolPrimAddress;
-      };
-    }
-  /**
    * Apply a list of configuration updates to the pallet.
    *
    * Requires Governance.
@@ -6649,22 +5718,7 @@ export type PalletCfIngressEgressCallLike005 =
       params: { updates: Array<PalletCfIngressEgressPalletConfigUpdateSolana> };
     }
   | { name: 'MarkTransactionForRejection'; params: { txId: [SolPrimAddress, bigint] } }
-  | {
-      name: 'VaultSwapRequest';
-      params: { blockHeight: bigint; deposit: PalletCfIngressEgressVaultDepositWitnessSolana };
-    }
   | { name: 'MarkDepositChannelForRejection'; params: { depositAddress: SolPrimAddress } };
-
-export type PalletCfIngressEgressDepositWitnessSolana = {
-  depositAddress: SolPrimAddress;
-  asset: CfPrimitivesChainsAssetsSolAsset;
-  amount: bigint;
-  depositDetails: CfChainsSolVaultSwapOrDepositChannelId;
-};
-
-export type CfChainsSolVaultSwapOrDepositChannelId =
-  | { type: 'Channel'; value: SolPrimAddress }
-  | { type: 'VaultSwapAccount'; value: [SolPrimAddress, bigint] };
 
 export type PalletCfIngressEgressPalletConfigUpdateSolana =
   | { type: 'ChannelOpeningFeeSolana'; value: { fee: bigint } }
@@ -6681,23 +5735,6 @@ export type PalletCfIngressEgressPalletConfigUpdateSolana =
   | { type: 'SetIngressDelaySolana'; value: { delayBlocks: number } }
   | { type: 'SetRejectionDelaySolana'; value: { delayBlocks: number } }
   | { type: 'SetChannelCleanupRetrySolana'; value: { retryBlocks: bigint } };
-
-export type PalletCfIngressEgressVaultDepositWitnessSolana = {
-  inputAsset: CfPrimitivesChainsAssetsSolAsset;
-  depositAddress?: SolPrimAddress | undefined;
-  channelId?: bigint | undefined;
-  depositAmount: bigint;
-  depositDetails: CfChainsSolVaultSwapOrDepositChannelId;
-  outputAsset: CfPrimitivesChainsAssetsAnyAsset;
-  destinationAddress: CfChainsAddressEncodedAddress;
-  depositMetadata?: CfChainsCcmDepositMetadata | undefined;
-  txId: [SolPrimAddress, bigint];
-  brokerFee?: CfPrimitivesBeneficiary | undefined;
-  affiliateFees: Array<CfPrimitivesBeneficiaryAffiliateShortId>;
-  refundParams: CfChainsRefundParametersChannelRefundParametersAddress;
-  dcaParams?: CfPrimitivesDcaParameters | undefined;
-  boostFee: number;
-};
 
 /**
  * Contains a variant per dispatchable extrinsic that this pallet has.
@@ -6888,46 +5925,6 @@ export type PalletCfElectionsCorruptStorageAdherance = 'Ignore' | 'Heed';
 /**
  * Contains a variant per dispatchable extrinsic that this pallet has.
  **/
-export type PalletCfChainTrackingCall005 =
-  /**
-   * Logs the latest known state of the external chain defined by [Config::TargetChain].
-   **/
-  | { name: 'UpdateChainState'; params: { newChainState: CfChainsChainStateSolana } }
-  /**
-   * Apply a list of configuration updates to the pallet.
-   *
-   * Requires Governance.
-   **/
-  | {
-      name: 'UpdatePalletConfig';
-      params: { updates: Array<PalletCfChainTrackingPalletConfigUpdate> };
-    };
-
-export type PalletCfChainTrackingCallLike005 =
-  /**
-   * Logs the latest known state of the external chain defined by [Config::TargetChain].
-   **/
-  | { name: 'UpdateChainState'; params: { newChainState: CfChainsChainStateSolana } }
-  /**
-   * Apply a list of configuration updates to the pallet.
-   *
-   * Requires Governance.
-   **/
-  | {
-      name: 'UpdatePalletConfig';
-      params: { updates: Array<PalletCfChainTrackingPalletConfigUpdate> };
-    };
-
-export type CfChainsChainStateSolana = {
-  blockHeight: bigint;
-  trackedData: CfChainsSolSolTrackedData;
-};
-
-export type CfChainsSolSolTrackedData = { priorityFee: bigint };
-
-/**
- * Contains a variant per dispatchable extrinsic that this pallet has.
- **/
 export type PalletCfAssetBalancesCall =
   | { name: 'UpdatePalletConfig'; params: { update: PalletCfAssetBalancesPalletConfigUpdate } }
   /**
@@ -6982,89 +5979,6 @@ export type CfChainsRefundParametersAccountOrAddress =
 /**
  * Contains a variant per dispatchable extrinsic that this pallet has.
  **/
-export type PalletCfChainTrackingCall006 =
-  /**
-   * Logs the latest known state of the external chain defined by [Config::TargetChain].
-   **/
-  | { name: 'UpdateChainState'; params: { newChainState: CfChainsChainStateAssethub } }
-  /**
-   * Apply a list of configuration updates to the pallet.
-   *
-   * Requires Governance.
-   **/
-  | {
-      name: 'UpdatePalletConfig';
-      params: { updates: Array<PalletCfChainTrackingPalletConfigUpdate> };
-    };
-
-export type PalletCfChainTrackingCallLike006 =
-  /**
-   * Logs the latest known state of the external chain defined by [Config::TargetChain].
-   **/
-  | { name: 'UpdateChainState'; params: { newChainState: CfChainsChainStateAssethub } }
-  /**
-   * Apply a list of configuration updates to the pallet.
-   *
-   * Requires Governance.
-   **/
-  | {
-      name: 'UpdatePalletConfig';
-      params: { updates: Array<PalletCfChainTrackingPalletConfigUpdate> };
-    };
-
-export type CfChainsChainStateAssethub = {
-  blockHeight: number;
-  trackedData: CfChainsHubAssethubTrackedData;
-};
-
-/**
- * Contains a variant per dispatchable extrinsic that this pallet has.
- **/
-export type PalletCfVaultsCall005 =
-  /**
-   * The vault's key has been updated externally, outside of the rotation
-   * cycle. This is an unexpected event as far as our chain is concerned, and
-   * the only thing we can do is to update the vault key to be sure we can continue
-   * to properly sign transactions.
-   **/
-  | {
-      name: 'VaultKeyRotatedExternally';
-      params: {
-        newPublicKey: CfChainsDotPolkadotAccountId;
-        blockNumber: number;
-        txId: CfPrimitivesTxId;
-      };
-    }
-  /**
-   * Sets the ChainInitialized flag to true for this chain so that the chain can be
-   * initialized on the next epoch rotation
-   **/
-  | { name: 'InitializeChain' };
-
-export type PalletCfVaultsCallLike005 =
-  /**
-   * The vault's key has been updated externally, outside of the rotation
-   * cycle. This is an unexpected event as far as our chain is concerned, and
-   * the only thing we can do is to update the vault key to be sure we can continue
-   * to properly sign transactions.
-   **/
-  | {
-      name: 'VaultKeyRotatedExternally';
-      params: {
-        newPublicKey: CfChainsDotPolkadotAccountId;
-        blockNumber: number;
-        txId: CfPrimitivesTxId;
-      };
-    }
-  /**
-   * Sets the ChainInitialized flag to true for this chain so that the chain can be
-   * initialized on the next epoch rotation
-   **/
-  | { name: 'InitializeChain' };
-
-/**
- * Contains a variant per dispatchable extrinsic that this pallet has.
- **/
 export type PalletCfBroadcastCall006 =
   /**
    * A callback to be used when a threshold signature request completes. Retrieves the
@@ -7081,23 +5995,6 @@ export type PalletCfBroadcastCall006 =
         broadcastId: number;
         initiatedAt: number;
         shouldBroadcast: boolean;
-      };
-    }
-  /**
-   * Nodes have witnessed that a signature was accepted on the target chain.
-   *
-   * We add to the deficit to later be refunded, and clean up storage related to
-   * this broadcast, reporting any nodes who failed this particular broadcast before
-   * this success.
-   **/
-  | {
-      name: 'TransactionSucceeded';
-      params: {
-        txOutId: CfChainsDotPolkadotSignature;
-        signerId: CfChainsDotPolkadotAccountId;
-        txFee: bigint;
-        txMetadata: [];
-        transactionRef: CfChainsDotPolkadotTransactionId;
       };
     }
   | { name: 'StressTest'; params: { howMany: number } }
@@ -7173,23 +6070,6 @@ export type PalletCfBroadcastCallLike006 =
         broadcastId: number;
         initiatedAt: number;
         shouldBroadcast: boolean;
-      };
-    }
-  /**
-   * Nodes have witnessed that a signature was accepted on the target chain.
-   *
-   * We add to the deficit to later be refunded, and clean up storage related to
-   * this broadcast, reporting any nodes who failed this particular broadcast before
-   * this success.
-   **/
-  | {
-      name: 'TransactionSucceeded';
-      params: {
-        txOutId: CfChainsDotPolkadotSignature;
-        signerId: CfChainsDotPolkadotAccountId;
-        txFee: bigint;
-        txMetadata: [];
-        transactionRef: CfChainsDotPolkadotTransactionId;
       };
     }
   | { name: 'StressTest'; params: { howMany: number } }
@@ -8733,33 +7613,6 @@ export type PalletCfIngressEgressCall006 =
       params: { asset: CfPrimitivesChainsAssetsHubAsset; setDisabled: boolean };
     }
   /**
-   * Called when funds have been deposited into the given address.
-   *
-   * Requires `EnsurePrewitnessed` or `EnsureWitnessed` origin.
-   *
-   * We calculate weight assuming the most expensive code path is taken, i.e. the deposit
-   * had been boosted and is now being finalised
-   **/
-  | {
-      name: 'ProcessDeposits';
-      params: {
-        depositWitnesses: Array<PalletCfIngressEgressDepositWitnessAssethub>;
-        blockHeight: number;
-      };
-    }
-  /**
-   * Stores information on failed Vault transfer.
-   * Requires Witness origin.
-   **/
-  | {
-      name: 'VaultTransferFailed';
-      params: {
-        asset: CfPrimitivesChainsAssetsHubAsset;
-        amount: bigint;
-        destinationAddress: CfChainsDotPolkadotAccountId;
-      };
-    }
-  /**
    * Apply a list of configuration updates to the pallet.
    *
    * Requires Governance.
@@ -8769,10 +7622,6 @@ export type PalletCfIngressEgressCall006 =
       params: { updates: Array<PalletCfIngressEgressPalletConfigUpdateAssethub> };
     }
   | { name: 'MarkTransactionForRejection'; params: { txId: CfPrimitivesTxId } }
-  | {
-      name: 'VaultSwapRequest';
-      params: { blockHeight: number; deposit: PalletCfIngressEgressVaultDepositWitnessAssethub };
-    }
   | {
       name: 'MarkDepositChannelForRejection';
       params: { depositAddress: CfChainsDotPolkadotAccountId };
@@ -8788,33 +7637,6 @@ export type PalletCfIngressEgressCallLike006 =
       params: { asset: CfPrimitivesChainsAssetsHubAsset; setDisabled: boolean };
     }
   /**
-   * Called when funds have been deposited into the given address.
-   *
-   * Requires `EnsurePrewitnessed` or `EnsureWitnessed` origin.
-   *
-   * We calculate weight assuming the most expensive code path is taken, i.e. the deposit
-   * had been boosted and is now being finalised
-   **/
-  | {
-      name: 'ProcessDeposits';
-      params: {
-        depositWitnesses: Array<PalletCfIngressEgressDepositWitnessAssethub>;
-        blockHeight: number;
-      };
-    }
-  /**
-   * Stores information on failed Vault transfer.
-   * Requires Witness origin.
-   **/
-  | {
-      name: 'VaultTransferFailed';
-      params: {
-        asset: CfPrimitivesChainsAssetsHubAsset;
-        amount: bigint;
-        destinationAddress: CfChainsDotPolkadotAccountId;
-      };
-    }
-  /**
    * Apply a list of configuration updates to the pallet.
    *
    * Requires Governance.
@@ -8824,10 +7646,6 @@ export type PalletCfIngressEgressCallLike006 =
       params: { updates: Array<PalletCfIngressEgressPalletConfigUpdateAssethub> };
     }
   | { name: 'MarkTransactionForRejection'; params: { txId: CfPrimitivesTxId } }
-  | {
-      name: 'VaultSwapRequest';
-      params: { blockHeight: number; deposit: PalletCfIngressEgressVaultDepositWitnessAssethub };
-    }
   | {
       name: 'MarkDepositChannelForRejection';
       params: { depositAddress: CfChainsDotPolkadotAccountId };
@@ -8848,23 +7666,6 @@ export type PalletCfIngressEgressPalletConfigUpdateAssethub =
   | { type: 'SetIngressDelayAssethub'; value: { delayBlocks: number } }
   | { type: 'SetRejectionDelayAssethub'; value: { delayBlocks: number } }
   | { type: 'SetChannelCleanupRetryAssethub'; value: { retryBlocks: number } };
-
-export type PalletCfIngressEgressVaultDepositWitnessAssethub = {
-  inputAsset: CfPrimitivesChainsAssetsHubAsset;
-  depositAddress?: CfChainsDotPolkadotAccountId | undefined;
-  channelId?: bigint | undefined;
-  depositAmount: bigint;
-  depositDetails: CfPrimitivesTxId;
-  outputAsset: CfPrimitivesChainsAssetsAnyAsset;
-  destinationAddress: CfChainsAddressEncodedAddress;
-  depositMetadata?: CfChainsCcmDepositMetadata | undefined;
-  txId: CfPrimitivesTxId;
-  brokerFee?: CfPrimitivesBeneficiary | undefined;
-  affiliateFees: Array<CfPrimitivesBeneficiaryAffiliateShortId>;
-  refundParams: CfChainsRefundParametersChannelRefundParametersPolkadotAccountId;
-  dcaParams?: CfPrimitivesDcaParameters | undefined;
-  boostFee: number;
-};
 
 /**
  * Contains a variant per dispatchable extrinsic that this pallet has.
@@ -11006,48 +9807,6 @@ export type StateChainRuntimeChainflipWitnessingArbitrumElectionsElectionTypes =
 /**
  * Contains a variant per dispatchable extrinsic that this pallet has.
  **/
-export type PalletCfChainTrackingCall007 =
-  /**
-   * Logs the latest known state of the external chain defined by [Config::TargetChain].
-   **/
-  | { name: 'UpdateChainState'; params: { newChainState: CfChainsChainStateTron } }
-  /**
-   * Apply a list of configuration updates to the pallet.
-   *
-   * Requires Governance.
-   **/
-  | {
-      name: 'UpdatePalletConfig';
-      params: { updates: Array<PalletCfChainTrackingPalletConfigUpdate> };
-    };
-
-export type PalletCfChainTrackingCallLike007 =
-  /**
-   * Logs the latest known state of the external chain defined by [Config::TargetChain].
-   **/
-  | { name: 'UpdateChainState'; params: { newChainState: CfChainsChainStateTron } }
-  /**
-   * Apply a list of configuration updates to the pallet.
-   *
-   * Requires Governance.
-   **/
-  | {
-      name: 'UpdatePalletConfig';
-      params: { updates: Array<PalletCfChainTrackingPalletConfigUpdate> };
-    };
-
-export type CfChainsChainStateTron = {
-  blockHeight: bigint;
-  trackedData: CfChainsTronTronTrackedData;
-};
-
-export type CfPrimitivesChainsTron = {};
-
-export type CfChainsTronTronTrackedData = {};
-
-/**
- * Contains a variant per dispatchable extrinsic that this pallet has.
- **/
 export type PalletCfBroadcastCall007 =
   /**
    * A callback to be used when a threshold signature request completes. Retrieves the
@@ -11064,23 +9823,6 @@ export type PalletCfBroadcastCall007 =
         broadcastId: number;
         initiatedAt: bigint;
         shouldBroadcast: boolean;
-      };
-    }
-  /**
-   * Nodes have witnessed that a signature was accepted on the target chain.
-   *
-   * We add to the deficit to later be refunded, and clean up storage related to
-   * this broadcast, reporting any nodes who failed this particular broadcast before
-   * this success.
-   **/
-  | {
-      name: 'TransactionSucceeded';
-      params: {
-        txOutId: CfChainsEvmSchnorrVerificationComponents;
-        signerId: H160;
-        txFee: CfChainsTronTronTransactionFee;
-        txMetadata: CfChainsTronTronTransactionMetadata;
-        transactionRef: H256;
       };
     }
   | { name: 'StressTest'; params: { howMany: number } }
@@ -11156,23 +9898,6 @@ export type PalletCfBroadcastCallLike007 =
         broadcastId: number;
         initiatedAt: bigint;
         shouldBroadcast: boolean;
-      };
-    }
-  /**
-   * Nodes have witnessed that a signature was accepted on the target chain.
-   *
-   * We add to the deficit to later be refunded, and clean up storage related to
-   * this broadcast, reporting any nodes who failed this particular broadcast before
-   * this success.
-   **/
-  | {
-      name: 'TransactionSucceeded';
-      params: {
-        txOutId: CfChainsEvmSchnorrVerificationComponents;
-        signerId: H160;
-        txFee: CfChainsTronTronTransactionFee;
-        txMetadata: CfChainsTronTronTransactionMetadata;
-        transactionRef: H256;
       };
     }
   | { name: 'StressTest'; params: { howMany: number } }
@@ -11252,33 +9977,6 @@ export type PalletCfIngressEgressCall007 =
       params: { asset: CfPrimitivesChainsAssetsTronAsset; setDisabled: boolean };
     }
   /**
-   * Called when funds have been deposited into the given address.
-   *
-   * Requires `EnsurePrewitnessed` or `EnsureWitnessed` origin.
-   *
-   * We calculate weight assuming the most expensive code path is taken, i.e. the deposit
-   * had been boosted and is now being finalised
-   **/
-  | {
-      name: 'ProcessDeposits';
-      params: {
-        depositWitnesses: Array<PalletCfIngressEgressDepositWitnessTron>;
-        blockHeight: bigint;
-      };
-    }
-  /**
-   * Stores information on failed Vault transfer.
-   * Requires Witness origin.
-   **/
-  | {
-      name: 'VaultTransferFailed';
-      params: {
-        asset: CfPrimitivesChainsAssetsTronAsset;
-        amount: bigint;
-        destinationAddress: H160;
-      };
-    }
-  /**
    * Apply a list of configuration updates to the pallet.
    *
    * Requires Governance.
@@ -11288,10 +9986,6 @@ export type PalletCfIngressEgressCall007 =
       params: { updates: Array<PalletCfIngressEgressPalletConfigUpdateTron> };
     }
   | { name: 'MarkTransactionForRejection'; params: { txId: H256 } }
-  | {
-      name: 'VaultSwapRequest';
-      params: { blockHeight: bigint; deposit: PalletCfIngressEgressVaultDepositWitnessTron };
-    }
   | { name: 'MarkDepositChannelForRejection'; params: { depositAddress: H160 } };
 
 export type PalletCfIngressEgressCallLike007 =
@@ -11304,33 +9998,6 @@ export type PalletCfIngressEgressCallLike007 =
       params: { asset: CfPrimitivesChainsAssetsTronAsset; setDisabled: boolean };
     }
   /**
-   * Called when funds have been deposited into the given address.
-   *
-   * Requires `EnsurePrewitnessed` or `EnsureWitnessed` origin.
-   *
-   * We calculate weight assuming the most expensive code path is taken, i.e. the deposit
-   * had been boosted and is now being finalised
-   **/
-  | {
-      name: 'ProcessDeposits';
-      params: {
-        depositWitnesses: Array<PalletCfIngressEgressDepositWitnessTron>;
-        blockHeight: bigint;
-      };
-    }
-  /**
-   * Stores information on failed Vault transfer.
-   * Requires Witness origin.
-   **/
-  | {
-      name: 'VaultTransferFailed';
-      params: {
-        asset: CfPrimitivesChainsAssetsTronAsset;
-        amount: bigint;
-        destinationAddress: H160;
-      };
-    }
-  /**
    * Apply a list of configuration updates to the pallet.
    *
    * Requires Governance.
@@ -11340,10 +10007,6 @@ export type PalletCfIngressEgressCallLike007 =
       params: { updates: Array<PalletCfIngressEgressPalletConfigUpdateTron> };
     }
   | { name: 'MarkTransactionForRejection'; params: { txId: H256 } }
-  | {
-      name: 'VaultSwapRequest';
-      params: { blockHeight: bigint; deposit: PalletCfIngressEgressVaultDepositWitnessTron };
-    }
   | { name: 'MarkDepositChannelForRejection'; params: { depositAddress: H160 } };
 
 export type PalletCfIngressEgressPalletConfigUpdateTron =
@@ -11826,41 +10489,6 @@ export type StateChainRuntimeChainflipWitnessingTronElectionsElectionTypes =
 /**
  * Contains a variant per dispatchable extrinsic that this pallet has.
  **/
-export type PalletCfChainTrackingCall008 =
-  /**
-   * Logs the latest known state of the external chain defined by [Config::TargetChain].
-   **/
-  | { name: 'UpdateChainState'; params: { newChainState: CfChainsChainStateBsc } }
-  /**
-   * Apply a list of configuration updates to the pallet.
-   *
-   * Requires Governance.
-   **/
-  | {
-      name: 'UpdatePalletConfig';
-      params: { updates: Array<PalletCfChainTrackingPalletConfigUpdate> };
-    };
-
-export type PalletCfChainTrackingCallLike008 =
-  /**
-   * Logs the latest known state of the external chain defined by [Config::TargetChain].
-   **/
-  | { name: 'UpdateChainState'; params: { newChainState: CfChainsChainStateBsc } }
-  /**
-   * Apply a list of configuration updates to the pallet.
-   *
-   * Requires Governance.
-   **/
-  | {
-      name: 'UpdatePalletConfig';
-      params: { updates: Array<PalletCfChainTrackingPalletConfigUpdate> };
-    };
-
-export type CfChainsChainStateBsc = { blockHeight: bigint; trackedData: CfChainsBscBscTrackedData };
-
-/**
- * Contains a variant per dispatchable extrinsic that this pallet has.
- **/
 export type PalletCfBroadcastCall008 =
   /**
    * A callback to be used when a threshold signature request completes. Retrieves the
@@ -11877,23 +10505,6 @@ export type PalletCfBroadcastCall008 =
         broadcastId: number;
         initiatedAt: bigint;
         shouldBroadcast: boolean;
-      };
-    }
-  /**
-   * Nodes have witnessed that a signature was accepted on the target chain.
-   *
-   * We add to the deficit to later be refunded, and clean up storage related to
-   * this broadcast, reporting any nodes who failed this particular broadcast before
-   * this success.
-   **/
-  | {
-      name: 'TransactionSucceeded';
-      params: {
-        txOutId: CfChainsEvmSchnorrVerificationComponents;
-        signerId: H160;
-        txFee: CfChainsEvmTransactionFee;
-        txMetadata: CfChainsEvmEvmTransactionMetadata;
-        transactionRef: H256;
       };
     }
   | { name: 'StressTest'; params: { howMany: number } }
@@ -11969,23 +10580,6 @@ export type PalletCfBroadcastCallLike008 =
         broadcastId: number;
         initiatedAt: bigint;
         shouldBroadcast: boolean;
-      };
-    }
-  /**
-   * Nodes have witnessed that a signature was accepted on the target chain.
-   *
-   * We add to the deficit to later be refunded, and clean up storage related to
-   * this broadcast, reporting any nodes who failed this particular broadcast before
-   * this success.
-   **/
-  | {
-      name: 'TransactionSucceeded';
-      params: {
-        txOutId: CfChainsEvmSchnorrVerificationComponents;
-        signerId: H160;
-        txFee: CfChainsEvmTransactionFee;
-        txMetadata: CfChainsEvmEvmTransactionMetadata;
-        transactionRef: H256;
       };
     }
   | { name: 'StressTest'; params: { howMany: number } }
@@ -12065,29 +10659,6 @@ export type PalletCfIngressEgressCall008 =
       params: { asset: CfPrimitivesChainsAssetsBscAsset; setDisabled: boolean };
     }
   /**
-   * Called when funds have been deposited into the given address.
-   *
-   * Requires `EnsurePrewitnessed` or `EnsureWitnessed` origin.
-   *
-   * We calculate weight assuming the most expensive code path is taken, i.e. the deposit
-   * had been boosted and is now being finalised
-   **/
-  | {
-      name: 'ProcessDeposits';
-      params: {
-        depositWitnesses: Array<PalletCfIngressEgressDepositWitnessBsc>;
-        blockHeight: bigint;
-      };
-    }
-  /**
-   * Stores information on failed Vault transfer.
-   * Requires Witness origin.
-   **/
-  | {
-      name: 'VaultTransferFailed';
-      params: { asset: CfPrimitivesChainsAssetsBscAsset; amount: bigint; destinationAddress: H160 };
-    }
-  /**
    * Apply a list of configuration updates to the pallet.
    *
    * Requires Governance.
@@ -12097,10 +10668,6 @@ export type PalletCfIngressEgressCall008 =
       params: { updates: Array<PalletCfIngressEgressPalletConfigUpdateBsc> };
     }
   | { name: 'MarkTransactionForRejection'; params: { txId: H256 } }
-  | {
-      name: 'VaultSwapRequest';
-      params: { blockHeight: bigint; deposit: PalletCfIngressEgressVaultDepositWitnessBsc };
-    }
   | { name: 'MarkDepositChannelForRejection'; params: { depositAddress: H160 } };
 
 export type PalletCfIngressEgressCallLike008 =
@@ -12113,29 +10680,6 @@ export type PalletCfIngressEgressCallLike008 =
       params: { asset: CfPrimitivesChainsAssetsBscAsset; setDisabled: boolean };
     }
   /**
-   * Called when funds have been deposited into the given address.
-   *
-   * Requires `EnsurePrewitnessed` or `EnsureWitnessed` origin.
-   *
-   * We calculate weight assuming the most expensive code path is taken, i.e. the deposit
-   * had been boosted and is now being finalised
-   **/
-  | {
-      name: 'ProcessDeposits';
-      params: {
-        depositWitnesses: Array<PalletCfIngressEgressDepositWitnessBsc>;
-        blockHeight: bigint;
-      };
-    }
-  /**
-   * Stores information on failed Vault transfer.
-   * Requires Witness origin.
-   **/
-  | {
-      name: 'VaultTransferFailed';
-      params: { asset: CfPrimitivesChainsAssetsBscAsset; amount: bigint; destinationAddress: H160 };
-    }
-  /**
    * Apply a list of configuration updates to the pallet.
    *
    * Requires Governance.
@@ -12145,10 +10689,6 @@ export type PalletCfIngressEgressCallLike008 =
       params: { updates: Array<PalletCfIngressEgressPalletConfigUpdateBsc> };
     }
   | { name: 'MarkTransactionForRejection'; params: { txId: H256 } }
-  | {
-      name: 'VaultSwapRequest';
-      params: { blockHeight: bigint; deposit: PalletCfIngressEgressVaultDepositWitnessBsc };
-    }
   | { name: 'MarkDepositChannelForRejection'; params: { depositAddress: H160 } };
 
 export type PalletCfIngressEgressPalletConfigUpdateBsc =
@@ -13103,7 +11643,6 @@ export type StateChainRuntimeRuntimeEvent =
   | { pallet: 'Funding'; palletEvent: PalletCfFundingEvent }
   | { pallet: 'AccountRoles'; palletEvent: PalletCfAccountRolesEvent }
   | { pallet: 'TransactionPayment'; palletEvent: PalletTransactionPaymentEvent }
-  | { pallet: 'Witnesser'; palletEvent: PalletCfWitnesserEvent }
   | { pallet: 'Validator'; palletEvent: PalletCfValidatorEvent }
   | { pallet: 'Session'; palletEvent: PalletSessionEvent }
   | { pallet: 'Grandpa'; palletEvent: PalletGrandpaEvent }
@@ -13571,46 +12110,6 @@ export type PalletTransactionPaymentEvent =
 /**
  * The `Event` enum of this pallet
  **/
-export type PalletCfWitnesserEvent =
-  /**
-   * A witness call has failed.
-   **/
-  | {
-      name: 'WitnessExecutionFailed';
-      data: { callHash: PalletCfWitnesserCallHash; error: DispatchError };
-    }
-  /**
-   * A an external event has been pre-witnessed.
-   **/
-  | { name: 'Prewitnessed'; data: { call: StateChainRuntimeRuntimeCall } }
-  /**
-   * A witness call has failed.
-   **/
-  | {
-      name: 'PrewitnessExecutionFailed';
-      data: { callHash: PalletCfWitnesserCallHash; error: DispatchError };
-    }
-  /**
-   * One or more node(s) has been reported for the offence of "FailedToWitnessInTime".
-   **/
-  | {
-      name: 'ReportedWitnessingFailures';
-      data: {
-        callHash: PalletCfWitnesserCallHash;
-        blockNumber: number;
-        accounts: Array<AccountId32>;
-      };
-    }
-  /**
-   * A witnessed call has been dispatched.
-   **/
-  | { name: 'CallDispatched'; data: { callHash: PalletCfWitnesserCallHash } };
-
-export type PalletCfWitnesserCallHash = FixedBytes<32>;
-
-/**
- * The `Event` enum of this pallet
- **/
 export type PalletCfValidatorEvent =
   /**
    * The rotation is aborted
@@ -13923,6 +12422,13 @@ export type PalletCfChainTrackingEvent =
    **/
   | { name: 'PalletConfigUpdated'; data: { update: PalletCfChainTrackingPalletConfigUpdate } };
 
+export type CfChainsChainState = {
+  blockHeight: bigint;
+  trackedData: CfChainsEthEthereumTrackedData;
+};
+
+export type CfPrimitivesChainsEthereum = {};
+
 /**
  * The `Event` enum of this pallet
  **/
@@ -13936,6 +12442,18 @@ export type PalletCfChainTrackingEvent002 =
    **/
   | { name: 'PalletConfigUpdated'; data: { update: PalletCfChainTrackingPalletConfigUpdate } };
 
+export type CfChainsChainStatePolkadot = {
+  blockHeight: number;
+  trackedData: CfChainsDotPolkadotTrackedData;
+};
+
+export type CfPrimitivesChainsPolkadot = {};
+
+export type CfChainsDotPolkadotTrackedData = {
+  medianTip: bigint;
+  runtimeVersion: CfChainsDotRuntimeVersion;
+};
+
 /**
  * The `Event` enum of this pallet
  **/
@@ -13948,6 +12466,17 @@ export type PalletCfChainTrackingEvent003 =
    * A pallet config item has been updated.
    **/
   | { name: 'PalletConfigUpdated'; data: { update: PalletCfChainTrackingPalletConfigUpdate } };
+
+export type CfChainsChainStateBitcoin = {
+  blockHeight: bigint;
+  trackedData: CfChainsBtcBitcoinTrackedData;
+};
+
+export type CfPrimitivesChainsBitcoin = {};
+
+export type CfChainsBtcBitcoinTrackedData = { btcFeeInfo: CfChainsBtcBitcoinFeeInfo };
+
+export type CfChainsBtcBitcoinFeeInfo = { satsPerKilobyte: bigint };
 
 /**
  * The `Event` enum of this pallet
@@ -15517,6 +14046,38 @@ export type PalletCfIngressEgressDepositFailedDetailsPolkadot =
       value: { vaultWitness: PalletCfIngressEgressVaultDepositWitnessPolkadot };
     };
 
+export type PalletCfIngressEgressDepositWitnessPolkadot = {
+  depositAddress: CfChainsDotPolkadotAccountId;
+  asset: CfPrimitivesChainsAssetsDotAsset;
+  amount: bigint;
+  depositDetails: number;
+};
+
+export type PalletCfIngressEgressVaultDepositWitnessPolkadot = {
+  inputAsset: CfPrimitivesChainsAssetsDotAsset;
+  depositAddress?: CfChainsDotPolkadotAccountId | undefined;
+  channelId?: bigint | undefined;
+  depositAmount: bigint;
+  depositDetails: number;
+  outputAsset: CfPrimitivesChainsAssetsAnyAsset;
+  destinationAddress: CfChainsAddressEncodedAddress;
+  depositMetadata?: CfChainsCcmDepositMetadata | undefined;
+  txId: CfPrimitivesTxId;
+  brokerFee?: CfPrimitivesBeneficiary | undefined;
+  affiliateFees: Array<CfPrimitivesBeneficiaryAffiliateShortId>;
+  refundParams: CfChainsRefundParametersChannelRefundParametersPolkadotAccountId;
+  dcaParams?: CfPrimitivesDcaParameters | undefined;
+  boostFee: number;
+};
+
+export type CfChainsRefundParametersChannelRefundParametersPolkadotAccountId = {
+  retryDuration: number;
+  refundAddress: CfChainsDotPolkadotAccountId;
+  minPrice: CfAmmMathPrice;
+  refundCcmMetadata?: CfChainsCcmChannelMetadata | undefined;
+  maxOraclePriceSlippage?: number | undefined;
+};
+
 export type CfTraitsScheduledEgressDetailsPolkadot = {
   egressId: [CfPrimitivesChainsForeignChain, bigint];
   egressAmount: bigint;
@@ -15837,6 +14398,11 @@ export type PalletCfChainTrackingEvent004 =
    * A pallet config item has been updated.
    **/
   | { name: 'PalletConfigUpdated'; data: { update: PalletCfChainTrackingPalletConfigUpdate } };
+
+export type CfChainsChainStateArbitrum = {
+  blockHeight: bigint;
+  trackedData: CfChainsArbArbitrumTrackedData;
+};
 
 /**
  * The `Event` enum of this pallet
@@ -16396,6 +14962,10 @@ export type PalletCfIngressEgressEvent005 =
       data: { accountId: AccountId32; depositAddress: SolPrimAddress };
     };
 
+export type CfChainsSolVaultSwapOrDepositChannelId =
+  | { type: 'Channel'; value: SolPrimAddress }
+  | { type: 'VaultSwapAccount'; value: [SolPrimAddress, bigint] };
+
 export type PalletCfIngressEgressDepositAction003 =
   | { type: 'Swap'; value: { swapRequestId: CfPrimitivesSwapRequestId } }
   | { type: 'LiquidityProvision'; value: { lpAccount: AccountId32 } }
@@ -16427,6 +14997,30 @@ export type PalletCfIngressEgressDepositFailedDetailsSolana =
       type: 'DepositFailedVaultVariantSolana';
       value: { vaultWitness: PalletCfIngressEgressVaultDepositWitnessSolana };
     };
+
+export type PalletCfIngressEgressDepositWitnessSolana = {
+  depositAddress: SolPrimAddress;
+  asset: CfPrimitivesChainsAssetsSolAsset;
+  amount: bigint;
+  depositDetails: CfChainsSolVaultSwapOrDepositChannelId;
+};
+
+export type PalletCfIngressEgressVaultDepositWitnessSolana = {
+  inputAsset: CfPrimitivesChainsAssetsSolAsset;
+  depositAddress?: SolPrimAddress | undefined;
+  channelId?: bigint | undefined;
+  depositAmount: bigint;
+  depositDetails: CfChainsSolVaultSwapOrDepositChannelId;
+  outputAsset: CfPrimitivesChainsAssetsAnyAsset;
+  destinationAddress: CfChainsAddressEncodedAddress;
+  depositMetadata?: CfChainsCcmDepositMetadata | undefined;
+  txId: [SolPrimAddress, bigint];
+  brokerFee?: CfPrimitivesBeneficiary | undefined;
+  affiliateFees: Array<CfPrimitivesBeneficiaryAffiliateShortId>;
+  refundParams: CfChainsRefundParametersChannelRefundParametersAddress;
+  dcaParams?: CfPrimitivesDcaParameters | undefined;
+  boostFee: number;
+};
 
 export type CfTraitsScheduledEgressDetailsSolana = {
   egressId: [CfPrimitivesChainsForeignChain, bigint];
@@ -16476,6 +15070,13 @@ export type PalletCfChainTrackingEvent005 =
    * A pallet config item has been updated.
    **/
   | { name: 'PalletConfigUpdated'; data: { update: PalletCfChainTrackingPalletConfigUpdate } };
+
+export type CfChainsChainStateSolana = {
+  blockHeight: bigint;
+  trackedData: CfChainsSolSolTrackedData;
+};
+
+export type CfChainsSolSolTrackedData = { priorityFee: bigint };
 
 /**
  * The `Event` enum of this pallet
@@ -16581,6 +15182,11 @@ export type PalletCfChainTrackingEvent006 =
    * A pallet config item has been updated.
    **/
   | { name: 'PalletConfigUpdated'; data: { update: PalletCfChainTrackingPalletConfigUpdate } };
+
+export type CfChainsChainStateAssethub = {
+  blockHeight: number;
+  trackedData: CfChainsHubAssethubTrackedData;
+};
 
 /**
  * The `Event` enum of this pallet
@@ -16842,6 +15448,23 @@ export type PalletCfIngressEgressDepositFailedDetailsAssethub =
       type: 'DepositFailedVaultVariantAssethub';
       value: { vaultWitness: PalletCfIngressEgressVaultDepositWitnessAssethub };
     };
+
+export type PalletCfIngressEgressVaultDepositWitnessAssethub = {
+  inputAsset: CfPrimitivesChainsAssetsHubAsset;
+  depositAddress?: CfChainsDotPolkadotAccountId | undefined;
+  channelId?: bigint | undefined;
+  depositAmount: bigint;
+  depositDetails: CfPrimitivesTxId;
+  outputAsset: CfPrimitivesChainsAssetsAnyAsset;
+  destinationAddress: CfChainsAddressEncodedAddress;
+  depositMetadata?: CfChainsCcmDepositMetadata | undefined;
+  txId: CfPrimitivesTxId;
+  brokerFee?: CfPrimitivesBeneficiary | undefined;
+  affiliateFees: Array<CfPrimitivesBeneficiaryAffiliateShortId>;
+  refundParams: CfChainsRefundParametersChannelRefundParametersPolkadotAccountId;
+  dcaParams?: CfPrimitivesDcaParameters | undefined;
+  boostFee: number;
+};
 
 export type CfTraitsScheduledEgressDetailsAssethub = {
   egressId: [CfPrimitivesChainsForeignChain, bigint];
@@ -17192,6 +15815,15 @@ export type PalletCfChainTrackingEvent007 =
    **/
   | { name: 'PalletConfigUpdated'; data: { update: PalletCfChainTrackingPalletConfigUpdate } };
 
+export type CfChainsChainStateTron = {
+  blockHeight: bigint;
+  trackedData: CfChainsTronTronTrackedData;
+};
+
+export type CfPrimitivesChainsTron = {};
+
+export type CfChainsTronTronTrackedData = {};
+
 /**
  * The `Event` enum of this pallet
  **/
@@ -17484,6 +16116,8 @@ export type PalletCfChainTrackingEvent008 =
    * A pallet config item has been updated.
    **/
   | { name: 'PalletConfigUpdated'; data: { update: PalletCfChainTrackingPalletConfigUpdate } };
+
+export type CfChainsChainStateBsc = { blockHeight: bigint; trackedData: CfChainsBscBscTrackedData };
 
 /**
  * The `Event` enum of this pallet
@@ -18063,67 +16697,6 @@ export type PalletCfAccountRolesError =
 
 export type PalletTransactionPaymentReleases = 'V1Ancient' | 'V2';
 
-/**
- * The `Error` enum of this pallet.
- **/
-export type PalletCfWitnesserError =
-  /**
-   * CRITICAL: The authority index is out of bounds. This should never happen.
-   **/
-  | 'AuthorityIndexOutOfBounds'
-  /**
-   * Witness is not an authority.
-   **/
-  | 'UnauthorisedWitness'
-  /**
-   * A witness vote was cast twice by the same authority.
-   **/
-  | 'DuplicateWitness'
-  /**
-   * The epoch has expired
-   **/
-  | 'EpochExpired'
-  /**
-   * Invalid epoch
-   **/
-  | 'InvalidEpoch';
-
-export type StateChainRuntimeSafeModeWitnesserCallPermission = {
-  governance: boolean;
-  funding: boolean;
-  swapping: boolean;
-  ethereumBroadcast: boolean;
-  ethereumChainTracking: boolean;
-  ethereumIngressEgress: boolean;
-  ethereumVault: boolean;
-  polkadotBroadcast: boolean;
-  polkadotChainTracking: boolean;
-  polkadotIngressEgress: boolean;
-  polkadotVault: boolean;
-  bitcoinBroadcast: boolean;
-  bitcoinChainTracking: boolean;
-  bitcoinIngressEgress: boolean;
-  bitcoinVault: boolean;
-  arbitrumBroadcast: boolean;
-  arbitrumChainTracking: boolean;
-  arbitrumIngressEgress: boolean;
-  arbitrumVault: boolean;
-  solanaBroadcast: boolean;
-  solanaVault: boolean;
-  assethubBroadcast: boolean;
-  assethubChainTracking: boolean;
-  assethubIngressEgress: boolean;
-  assethubVault: boolean;
-  tronBroadcast: boolean;
-  tronChainTracking: boolean;
-  tronIngressEgress: boolean;
-  tronVault: boolean;
-  bscBroadcast: boolean;
-  bscChainTracking: boolean;
-  bscIngressEgress: boolean;
-  bscVault: boolean;
-};
-
 export type PalletCfValidatorDelegationDelegationSnapshot = {
   operator: AccountId32;
   validators: Array<[AccountId32, bigint]>;
@@ -18501,11 +17074,7 @@ export type PalletCfChainTrackingError =
   /**
    * The submitted data is too old.
    **/
-  | 'StaleDataSubmitted'
-  /**
-   * Block height must be a multiple of the witness period
-   **/
-  | 'InvalidBlockHeight';
+  'StaleDataSubmitted';
 
 export type PalletCfVaultsVaultActivationStatus =
   | { type: 'AwaitingActivation'; value: { newPublicKey: CfChainsEvmAggKey } }
@@ -22242,11 +20811,6 @@ export type StateChainRuntimeRuntimeApisCustomApiTypesBrokerInfo = {
   boundFeeWithdrawalAddress?: H160 | undefined;
 };
 
-export type StateChainRuntimeRuntimeApisCustomApiTypesFailingWitnessValidators = {
-  failingCount: number;
-  validators: Array<[AccountId32, string, boolean]>;
-};
-
 export type StateChainRuntimeRuntimeApisCustomApiTypesBoostPoolDepth = {
   asset: CfPrimitivesChainsAssetsAnyAsset;
   tier: number;
@@ -22898,7 +21462,6 @@ export type StateChainRuntimeRuntimeError =
   | { pallet: 'Flip'; palletError: PalletCfFlipError }
   | { pallet: 'Funding'; palletError: PalletCfFundingError }
   | { pallet: 'AccountRoles'; palletError: PalletCfAccountRolesError }
-  | { pallet: 'Witnesser'; palletError: PalletCfWitnesserError }
   | { pallet: 'Validator'; palletError: PalletCfValidatorError }
   | { pallet: 'Session'; palletError: PalletSessionError }
   | { pallet: 'Grandpa'; palletError: PalletGrandpaError }

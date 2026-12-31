@@ -108,15 +108,6 @@ impl From<pallet_cf_validator::PalletOffence> for Offence {
 	}
 }
 
-impl From<pallet_cf_witnesser::PalletOffence> for Offence {
-	fn from(offences: pallet_cf_witnesser::PalletOffence) -> Self {
-		match offences {
-			pallet_cf_witnesser::PalletOffence::FailedToWitnessInTime =>
-				Self::FailedToWitnessInTime,
-		}
-	}
-}
-
 impl<T> From<EquivocationOffence<T>> for Offence {
 	fn from(_: EquivocationOffence<T>) -> Self {
 		Self::GrandpaEquivocation

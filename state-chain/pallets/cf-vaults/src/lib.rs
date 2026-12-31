@@ -160,29 +160,6 @@ pub mod pallet {
 
 	#[pallet::call]
 	impl<T: Config<I>, I: 'static> Pallet<T, I> {
-		/// The vault's key has been updated externally, outside of the rotation
-		/// cycle. This is an unexpected event as far as our chain is concerned, and
-		/// the only thing we can do is to update the vault key to be sure we can continue
-		/// to properly sign transactions.
-		#[pallet::call_index(4)]
-		#[pallet::weight(T::WeightInfo::vault_key_rotated_externally())]
-		pub fn vault_key_rotated_externally(
-			origin: OriginFor<T>,
-			new_public_key: AggKeyFor<T, I>,
-			block_number: ChainBlockNumberFor<T, I>,
-			tx_id: TransactionInIdFor<T, I>,
-		) -> DispatchResult {
-			T::EnsureWitnessedAtCurrentEpoch::ensure_origin(origin)?;
-
-			Self::inner_vault_key_rotated_externally(VaultKeyRotatedExternally {
-				new_public_key,
-				block_number,
-				tx_id,
-			});
-
-			Ok(())
-		}
-
 		/// Sets the ChainInitialized flag to true for this chain so that the chain can be
 		/// initialized on the next epoch rotation
 		#[pallet::call_index(5)]
@@ -285,6 +262,9 @@ impl<T: Config<I>, I: 'static> Pallet<T, I> {
 		Self::deposit_event(Event::VaultActivationCompleted);
 	}
 
+	/// Completes vault activation when the governance key has set the aggregate key on the
+	/// contract, as happens when initialising a new chain. The State Chain already holds this key,
+	/// so only the activation status and start block need updating.
 	pub fn inner_vault_key_rotated_externally(
 		VaultKeyRotatedExternally { new_public_key, block_number, tx_id: _ }: VaultKeyRotatedExternally<T, I>,
 	) {
