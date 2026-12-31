@@ -386,46 +386,6 @@ pub struct WitnesserCallPermission {
 	pub assethub_vault: bool,
 }
 
-impl From<WitnesserCallPermission> for crate::safe_mode::WitnesserCallPermission {
-	fn from(old: WitnesserCallPermission) -> Self {
-		Self {
-			governance: old.governance,
-			funding: old.funding,
-			swapping: old.swapping,
-			ethereum_broadcast: old.ethereum_broadcast,
-			ethereum_chain_tracking: old.ethereum_chain_tracking,
-			ethereum_ingress_egress: old.ethereum_ingress_egress,
-			ethereum_vault: old.ethereum_vault,
-			polkadot_broadcast: old.polkadot_broadcast,
-			polkadot_chain_tracking: old.polkadot_chain_tracking,
-			polkadot_ingress_egress: old.polkadot_ingress_egress,
-			polkadot_vault: old.polkadot_vault,
-			bitcoin_broadcast: old.bitcoin_broadcast,
-			bitcoin_chain_tracking: old.bitcoin_chain_tracking,
-			bitcoin_ingress_egress: old.bitcoin_ingress_egress,
-			bitcoin_vault: old.bitcoin_vault,
-			arbitrum_broadcast: old.arbitrum_broadcast,
-			arbitrum_chain_tracking: old.arbitrum_chain_tracking,
-			arbitrum_ingress_egress: old.arbitrum_ingress_egress,
-			arbitrum_vault: old.arbitrum_vault,
-			solana_broadcast: old.solana_broadcast,
-			solana_vault: old.solana_vault,
-			assethub_broadcast: old.assethub_broadcast,
-			assethub_chain_tracking: old.assethub_chain_tracking,
-			assethub_ingress_egress: old.assethub_ingress_egress,
-			assethub_vault: old.assethub_vault,
-			tron_broadcast: true,
-			tron_chain_tracking: true,
-			tron_ingress_egress: true,
-			tron_vault: true,
-			bsc_broadcast: true,
-			bsc_chain_tracking: true,
-			bsc_ingress_egress: true,
-			bsc_vault: true,
-		}
-	}
-}
-
 // The v16 LendingPoolsSafeMode, with add_collateral/remove_collateral removed in v17.
 #[derive(Encode, Decode, TypeInfo, Clone, PartialEq, Eq, Debug)]
 pub struct LendingPoolsSafeMode {
@@ -479,7 +439,7 @@ pub struct RuntimeSafeMode {
 	pub broadcast_arbitrum: pallet_cf_broadcast::PalletSafeMode<ArbitrumInstance>,
 	pub broadcast_solana: pallet_cf_broadcast::PalletSafeMode<SolanaInstance>,
 	pub broadcast_assethub: pallet_cf_broadcast::PalletSafeMode<AssethubInstance>,
-	pub witnesser: pallet_cf_witnesser::PalletSafeMode<WitnesserCallPermission>,
+	pub witnesser: super::before_version_20400::WitnesserSafeMode<WitnesserCallPermission>,
 	pub ingress_egress_ethereum: pallet_cf_ingress_egress::PalletSafeMode<EthereumInstance>,
 	pub ingress_egress_bitcoin: pallet_cf_ingress_egress::PalletSafeMode<BitcoinInstance>,
 	pub ingress_egress_polkadot: pallet_cf_ingress_egress::PalletSafeMode<PolkadotInstance>,
@@ -497,14 +457,6 @@ pub struct RuntimeSafeMode {
 impl From<RuntimeSafeMode> for crate::safe_mode::RuntimeSafeMode {
 	fn from(old: RuntimeSafeMode) -> Self {
 		use cf_traits::SafeMode;
-		let witnesser = match old.witnesser {
-			pallet_cf_witnesser::PalletSafeMode::CodeGreen =>
-				pallet_cf_witnesser::PalletSafeMode::CodeGreen,
-			pallet_cf_witnesser::PalletSafeMode::CodeRed =>
-				pallet_cf_witnesser::PalletSafeMode::CodeRed,
-			pallet_cf_witnesser::PalletSafeMode::CodeAmber(old_perms) =>
-				pallet_cf_witnesser::PalletSafeMode::CodeAmber(old_perms.into()),
-		};
 		Self {
 			funding: old.funding,
 			swapping: old.swapping,
@@ -529,7 +481,6 @@ impl From<RuntimeSafeMode> for crate::safe_mode::RuntimeSafeMode {
 				<pallet_cf_broadcast::PalletSafeMode<_> as SafeMode>::code_green(),
 			broadcast_bsc:
 			<pallet_cf_broadcast::PalletSafeMode<_> as SafeMode>::code_green(),
-			witnesser,
 			ingress_egress_ethereum: old.ingress_egress_ethereum,
 			ingress_egress_bitcoin: old.ingress_egress_bitcoin,
 			ingress_egress_polkadot: old.ingress_egress_polkadot,

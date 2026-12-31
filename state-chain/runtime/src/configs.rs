@@ -774,7 +774,8 @@ impl pallet_cf_flip::Config for Runtime {
 impl pallet_cf_witnesser::Config for Runtime {
 	type RuntimeOrigin = RuntimeOrigin;
 	type RuntimeCall = RuntimeCall;
-	type SafeMode = RuntimeSafeMode;
+	// Always code green.
+	type SafeMode = frame_support::traits::GetDefault;
 	type CallDispatchPermission = WitnesserCallPermission;
 	type Offence = chainflip::Offence;
 	type OffenceReporter = Reputation;

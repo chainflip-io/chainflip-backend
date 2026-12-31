@@ -21,8 +21,8 @@ use crate::{safe_mode::RuntimeSafeMode, Runtime};
 
 use crate::runtime_apis::custom_api::types::before_version_20400::RuntimeSafeMode as OldRuntimeSafeMode;
 
-/// Drops the `emissions` entry from the stored runtime safe mode. Without this, the pre-upgrade
-/// encoding would be decoded shifted by one byte, silently scrambling every pallet's safe mode.
+/// Drops the `emissions` and `witnesser` entries from the stored runtime safe mode. Without this,
+/// the pre-upgrade encoding would be decoded shifted, silently scrambling every pallet's safe mode.
 pub struct SafeModeMigration;
 
 impl OnRuntimeUpgrade for SafeModeMigration {
@@ -59,8 +59,57 @@ impl OnRuntimeUpgrade for SafeModeMigration {
 #[cfg(test)]
 mod tests {
 	use super::*;
+	use crate::runtime_apis::custom_api::types::before_version_20400::WitnesserSafeMode;
 	use cf_traits::SafeMode;
 	use codec::Encode;
+	use hex_literal::hex;
+
+	// Raw `Environment::RuntimeSafeMode` storage of the live networks on 2026-12-24 (v2.3).
+	const MAINNET: [u8; 86] = hex!("0101010101000101000001010101010000000000010101000100010101010101010101010101010101010101010100000101010001010100010101000101010001010100010101000101010001010101010101010101");
+	const PERSEVERANCE: [u8; 86] = hex!("0101010101010101010101010101010101010101000000010101010101010101010101010101010101010101010100010101010101010101010101010101010101010101010101010101010101010101010101010101");
+	const SISYPHOS: [u8; 86] = hex!("0101010101010101010101010101010101010101000000010101010101010101010101010101010101010101010100010101010101010101010101010101010101010101010101010101010101010101010101010101");
+
+	#[test]
+	fn translates_live_storage() {
+		for encoded in [MAINNET, PERSEVERANCE, SISYPHOS] {
+			sp_io::TestExternalities::default().execute_with(|| {
+				let storage_key = pallet_cf_environment::RuntimeSafeMode::<Runtime>::hashed_key();
+				unhashed::put_raw(&storage_key, &encoded);
+
+				SafeModeMigration::on_runtime_upgrade();
+
+				// Every remaining entry keeps its exact encoding: only the leading `emissions` bool
+				// and the `witnesser` variant byte are dropped.
+				let old = OldRuntimeSafeMode::decode_all(&mut encoded.as_slice()).unwrap();
+				assert_eq!(old.witnesser, WitnesserSafeMode::CodeGreen);
+				let tail_len = (
+					old.ingress_egress_ethereum,
+					old.ingress_egress_bitcoin,
+					old.ingress_egress_polkadot,
+					old.ingress_egress_arbitrum,
+					old.ingress_egress_solana,
+					old.ingress_egress_assethub,
+					old.ingress_egress_tron,
+					old.ingress_egress_bsc,
+					old.elections_generic,
+					old.ethereum_elections,
+					old.arbitrum_elections,
+					old.tron_elections,
+					old.bsc_elections,
+				)
+					.encoded_size();
+				let witnesser_index = encoded.len() - tail_len - 1;
+				let migrated = unhashed::get_raw(&storage_key).unwrap();
+				assert_eq!(
+					migrated,
+					[&encoded[1..witnesser_index], &encoded[witnesser_index + 1..]].concat()
+				);
+
+				SafeModeMigration::on_runtime_upgrade();
+				assert_eq!(unhashed::get_raw(&storage_key).unwrap(), migrated);
+			});
+		}
+	}
 
 	#[test]
 	fn translates_pre_upgrade_storage() {
@@ -78,7 +127,7 @@ mod tests {
 						flip_to_on_chain_balance_enabled: true,
 					},
 					funding: pallet_cf_funding::PalletSafeMode::code_red(),
-					witnesser: pallet_cf_witnesser::PalletSafeMode::code_green(),
+					witnesser: WitnesserSafeMode::CodeAmber(Default::default()),
 					..Default::default()
 				}
 				.encode(),
@@ -98,7 +147,11 @@ mod tests {
 			);
 			assert_eq!(migrated.funding, pallet_cf_funding::PalletSafeMode::code_red());
 			assert_eq!(migrated.swapping, pallet_cf_swapping::PalletSafeMode::code_green());
-			assert_eq!(migrated.witnesser, pallet_cf_witnesser::PalletSafeMode::code_green());
+			// The entry straight after the removed `witnesser` one.
+			assert_eq!(
+				migrated.ingress_egress_ethereum,
+				pallet_cf_ingress_egress::PalletSafeMode::code_green()
+			);
 		});
 	}
 

@@ -189,51 +189,6 @@ export const palletCfBroadcastPalletSafeMode = z.object({
   egressWitnessingEnabled: z.boolean(),
 });
 
-export const stateChainRuntimeSafeModeWitnesserCallPermission = z.object({
-  governance: z.boolean(),
-  funding: z.boolean(),
-  swapping: z.boolean(),
-  ethereumBroadcast: z.boolean(),
-  ethereumChainTracking: z.boolean(),
-  ethereumIngressEgress: z.boolean(),
-  ethereumVault: z.boolean(),
-  polkadotBroadcast: z.boolean(),
-  polkadotChainTracking: z.boolean(),
-  polkadotIngressEgress: z.boolean(),
-  polkadotVault: z.boolean(),
-  bitcoinBroadcast: z.boolean(),
-  bitcoinChainTracking: z.boolean(),
-  bitcoinIngressEgress: z.boolean(),
-  bitcoinVault: z.boolean(),
-  arbitrumBroadcast: z.boolean(),
-  arbitrumChainTracking: z.boolean(),
-  arbitrumIngressEgress: z.boolean(),
-  arbitrumVault: z.boolean(),
-  solanaBroadcast: z.boolean(),
-  solanaVault: z.boolean(),
-  assethubBroadcast: z.boolean(),
-  assethubChainTracking: z.boolean(),
-  assethubIngressEgress: z.boolean(),
-  assethubVault: z.boolean(),
-  tronBroadcast: z.boolean(),
-  tronChainTracking: z.boolean(),
-  tronIngressEgress: z.boolean(),
-  tronVault: z.boolean(),
-  bscBroadcast: z.boolean(),
-  bscChainTracking: z.boolean(),
-  bscIngressEgress: z.boolean(),
-  bscVault: z.boolean(),
-});
-
-export const palletCfWitnesserPalletSafeMode = z.discriminatedUnion('__kind', [
-  z.object({ __kind: z.literal('CodeGreen') }),
-  z.object({ __kind: z.literal('CodeRed') }),
-  z.object({
-    __kind: z.literal('CodeAmber'),
-    value: stateChainRuntimeSafeModeWitnesserCallPermission,
-  }),
-]);
-
 export const palletCfIngressEgressPalletSafeMode = z.object({
   boostDepositsEnabled: z.boolean(),
   depositChannelCreationEnabled: z.boolean(),
@@ -284,7 +239,6 @@ export const stateChainRuntimeSafeModeInnerRuntimeSafeMode = z.object({
   broadcastAssethub: palletCfBroadcastPalletSafeMode,
   broadcastTron: palletCfBroadcastPalletSafeMode,
   broadcastBsc: palletCfBroadcastPalletSafeMode,
-  witnesser: palletCfWitnesserPalletSafeMode,
   ingressEgressEthereum: palletCfIngressEgressPalletSafeMode,
   ingressEgressBitcoin: palletCfIngressEgressPalletSafeMode,
   ingressEgressPolkadot: palletCfIngressEgressPalletSafeMode,

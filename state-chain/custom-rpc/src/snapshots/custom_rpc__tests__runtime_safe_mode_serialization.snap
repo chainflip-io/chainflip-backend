@@ -345,7 +345,6 @@ expression: val
     "retry_enabled": true,
     "egress_witnessing_enabled": true
   },
-  "witnesser": "CodeGreen",
   "ingress_egress_ethereum": {
     "boost_deposits_enabled": true,
     "deposit_channel_creation_enabled": true,
