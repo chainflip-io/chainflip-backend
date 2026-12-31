@@ -14,62 +14,47 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-use std::marker::PhantomData;
+//! Generic P2P networking layer.
+//!
+//! This crate provides protocol-agnostic peer-to-peer messaging infrastructure.
+//! It handles:
+//! - Peer discovery and connection management
+//! - Encrypted communication using X25519 (ZMQ CURVE)
+//!
+//! Payloads are opaque: framing and routing them for multisig is the engine's job.
 
-use cf_chains::ChainCrypto;
-use cf_primitives::AccountId;
-use multisig::p2p::{OutgoingMultisigStageMessages, VersionedCeremonyMessage};
-use sp_core::ed25519;
-use tokio::sync::mpsc::{Receiver, UnboundedSender};
+// Transport modules
+pub mod zmq;
 
-use crate::core::{ed25519_secret_key_to_x25519_secret_key, X25519KeyPair};
-
-pub mod core;
+// Shared modules
+pub mod admission;
 pub mod fair_channel;
-pub mod muxer;
+pub mod message;
+pub mod peer;
 
-type EdPublicKey = ed25519::Public;
-type XPublicKey = x25519_dalek::PublicKey;
+// Re-export commonly used types
+pub use admission::{PeerAdmission, PeerSet};
+pub use fair_channel::{FairReceiver, FairSender};
+pub use message::{AccountId, OutgoingMessage};
+pub use peer::{PeerInfo, PeerUpdate};
 
-pub fn pk_to_string(pk: &XPublicKey) -> String {
-	hex::encode(pk.as_bytes())
-}
+/// Per-peer in-flight message limit for the incoming-path channels between the
+/// listening thread, the control loop and the muxer. These stages have fast
+/// consumers and stay near-empty in normal operation (~1 message per peer), so
+/// this allowance comfortably absorbs bursts from concurrent ceremonies while
+/// ensuring a single flooding peer can only ever fill its own slots and never
+/// crowd out honest peers. Messages over the limit are dropped rather than
+/// blocking.
+pub const INCOMING_MESSAGE_PER_PEER_LIMIT: usize = 100;
 
+/// Our node's P2P key: the Ed25519 key it registers on the State Chain. Transports derive any
+/// other key material they need from it.
 pub struct P2PKey {
 	pub signing_key: ed25519_dalek::SigningKey,
-	pub encryption_key: X25519KeyPair,
 }
 
 impl P2PKey {
 	pub fn new(ed25519_secret_key: &ed25519_dalek::SecretKey) -> Self {
-		let x_secret_key = ed25519_secret_key_to_x25519_secret_key(ed25519_secret_key);
-		P2PKey {
-			signing_key: ed25519_dalek::SigningKey::from_bytes(ed25519_secret_key),
-			encryption_key: X25519KeyPair {
-				public_key: (&x_secret_key).into(),
-				secret_key: x_secret_key,
-			},
-		}
-	}
-}
-
-pub struct MultisigMessageSender<C: ChainCrypto>(
-	pub UnboundedSender<OutgoingMultisigStageMessages>,
-	PhantomData<C>,
-);
-
-impl<C: ChainCrypto> MultisigMessageSender<C> {
-	pub fn new(sender: UnboundedSender<OutgoingMultisigStageMessages>) -> Self {
-		MultisigMessageSender(sender, PhantomData)
-	}
-}
-pub struct MultisigMessageReceiver<C: ChainCrypto>(
-	pub Receiver<(AccountId, VersionedCeremonyMessage)>,
-	PhantomData<C>,
-);
-
-impl<C: ChainCrypto> MultisigMessageReceiver<C> {
-	pub fn new(receiver: Receiver<(AccountId, VersionedCeremonyMessage)>) -> Self {
-		MultisigMessageReceiver(receiver, PhantomData)
+		P2PKey { signing_key: ed25519_dalek::SigningKey::from_bytes(ed25519_secret_key) }
 	}
 }
