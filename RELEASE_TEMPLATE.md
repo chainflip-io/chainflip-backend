@@ -17,7 +17,6 @@ sudo apt upgrade
 docker pull ghcr.io/chainflip-io/chainflip-node:$CF_NETWORK-$CF_VERSION
 docker pull ghcr.io/chainflip-io/chainflip-engine:$CF_NETWORK-$CF_VERSION
 docker pull ghcr.io/chainflip-io/chainflip-cli:$CF_NETWORK-$CF_VERSION
-docker pull ghcr.io/chainflip-io/chainflip-broker-api:$CF_NETWORK-$CF_VERSION
 ```
 
 ### 🏃‍♀️ Runtime Upgrade

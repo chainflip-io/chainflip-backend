@@ -5,7 +5,7 @@ description: Use for Chainflip bouncer or localnet tasks: run end-to-end tests, 
 
 # Running bouncer tests
 
-The bouncer is a TypeScript end-to-end test suite at `bouncer/`. It runs against a local Chainflip network (state chain node + engine + chainflip-broker-api + chainflip-lp-api + simulated external chains) booted by scripts in `./localnet/`.
+The bouncer is a TypeScript end-to-end test suite at `bouncer/`. It runs against a local Chainflip network (state chain node + engine + simulated external chains) booted by scripts in `./localnet/`.
 
 > ⚠️ **STOP — destructive command rule.**
 >
@@ -67,7 +67,7 @@ If localnet startup/setup fails, check `/tmp/chainflip/debug.log` and `/tmp/chai
 
 `recreate.sh` reuses settings (node count, binary path) from `/tmp/chainflip/settings.sh`, saved by a prior `manage.sh build-localnet`. `-d` falls back to defaults (`./target/debug`, 1 node) when no settings file exists. `manage.sh` interactive options: `1` build-localnet, `2` recreate, `3` destroy, `4` logs.
 
-A fresh boot starts everything: state chain node, engine, chainflip-broker-api, chainflip-lp-api, deposit-monitor, indexer, btc/eth/sol/dot simulators.
+A fresh boot starts everything: state chain node, engine, deposit-monitor, indexer, btc/eth/sol/dot simulators.
 
 ## 3. Setup scripts
 
@@ -231,7 +231,7 @@ Pino levels: 30=info, 40=warn, 50=error.
 
 `BOUNCER_LOG_PATH=/tmp/foo.log` redirects the log file. `BOUNCER_LOG_LEVEL` only affects stdout.
 
-For chain-side issues (engine, state chain), look in `/tmp/chainflip/<service>.log` (`chainflip-node.log`, `chainflip-engine.log`, `chainflip-lp-api.log`, `chainflip-broker-api.log`).
+For chain-side issues (engine, state chain), look in `/tmp/chainflip/<service>.log` (`chainflip-node.log`, `chainflip-engine.log`).
 
 ### Querying the indexer DB
 

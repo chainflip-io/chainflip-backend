@@ -138,10 +138,8 @@ jobs:
     strategy:
       matrix:
         dockerfile:
-          - chainflip-broker-api
           - chainflip-cli
           - chainflip-engine
-          - chainflip-lp-api
           - chainflip-node
         environment:
           - development

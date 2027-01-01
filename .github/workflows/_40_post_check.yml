@@ -15,12 +15,6 @@ on:
       node-count:
         type: number
         default: 1
-      broker-endpoint:
-        type: string
-        default: "http://127.0.0.1:9944"
-      lp-endpoint:
-        type: string
-        default: "http://127.0.0.1:9944"
       log-postfix:
         type: string
         default: "-post-check"
@@ -38,8 +32,6 @@ env:
   FORCE_COLOR: 1
   SOLANA_VERSION: v2.1.13
   NODE_COUNT: "${{ inputs.node-count }}"
-  BROKER_ENDPOINT: "${{ inputs.broker-endpoint }}"
-  LP_ENDPOINT: "${{ inputs.lp-endpoint }}"
   CHAIN: "${{ inputs.chain }}"
 permissions:
   packages: read
@@ -148,7 +140,6 @@ jobs:
           DEBUG_OUTPUT_DESTINATION: /dev/stdout
         run: |
           set -x
-          export BROKER_API_PORT="${BROKER_ENDPOINT##*:}"
           export PATH="$HOME/.local/share/solana/install/active_release/bin:$PATH"
           mkdir -p /tmp/chainflip/bashful
           mkdir -p /tmp/chainflip/doc
@@ -236,18 +227,6 @@ jobs:
         continue-on-error: true
         run: |
           cat /tmp/chainflip/*/chainflip-node.*log
-
-      - name: Print chainflip-broker-api logs 💼
-        if: always()
-        continue-on-error: true
-        run: |
-          cat /tmp/chainflip/chainflip-broker-api.*log
-
-      - name: Print chainflip-lp-api logs 🤑
-        if: always()
-        continue-on-error: true
-        run: |
-          cat /tmp/chainflip/chainflip-lp-api.*log
 
       - name: Print localnet init debug logs 🕵️‍♂️
         if: always()

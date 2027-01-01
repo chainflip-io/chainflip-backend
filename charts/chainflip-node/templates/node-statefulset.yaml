@@ -65,50 +65,6 @@ spec:
               chainflip-node key insert --key-type 'gran' --scheme ed25519 --chain {{ .Values.chain | default .Values.chainspec}} --suri "0x$(cat {{ .Values.basePath }}/keys/signing_key_file)" --base-path {{ .Values.basePath }}/chaindata
         {{- end }}
       containers:
-      {{- if .Values.brokerApi.enabled }}
-        - name: {{ .Chart.Name }}-broker-api
-          image: "{{ .Values.brokerApi.image.repository }}:{{ .Values.brokerApi.image.tag | default "latest" }}"
-          imagePullPolicy: {{ .Values.brokerApi.image.pullPolicy }}
-          command:
-            - /usr/local/bin/chainflip-broker-api
-          args:
-            - --port={{ .Values.brokerApi.containerPort | default 8080 }}
-            - --state_chain.signing_key_file={{ .Values.signingKeyFile }}
-            - --state_chain.ws_endpoint={{ .Values.stateChainWsEndpoint }}
-          ports:
-            - name: broker-api
-              containerPort: {{ .Values.brokerApi.containerPort | default 8080 }}
-              protocol: TCP
-          {{ with .Values.brokerApi.resources }}
-          resources:
-          {{- toYaml .| nindent 12 }}
-          {{ end }}
-          volumeMounts:
-            - name: broker-keys
-              mountPath: {{ .Values.basePath }}/keys
-        {{ end }}
-      {{- if .Values.lpApi.enabled }}
-        - name: {{ .Chart.Name }}-lp-api
-          image: "{{ .Values.lpApi.image.repository }}:{{ .Values.lpApi.image.tag | default "latest" }}"
-          imagePullPolicy: {{ .Values.lpApi.image.pullPolicy }}
-          command:
-            - /usr/local/bin/chainflip-lp-api
-          args:
-            - --port={{ .Values.lpApi.containerPort | default 10589 }}
-            - --state_chain.signing_key_file={{ .Values.signingKeyFile }}
-            - --state_chain.ws_endpoint={{ .Values.stateChainWsEndpoint }}
-          ports:
-            - name: lp-api
-              containerPort: {{ .Values.lpApi.containerPort | default 10589 }}
-              protocol: TCP
-          {{ with .Values.lpApi.resources }}
-          resources:
-          {{- toYaml .| nindent 12 }}
-          {{ end }}
-          volumeMounts:
-            - name: lp-keys
-              mountPath: {{ .Values.basePath }}/keys
-        {{ end }}
         - name: {{ .Chart.Name }}
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default "latest" }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
@@ -187,22 +143,6 @@ spec:
               - key: node-key
                 path: node_key_file
               - key: signing-key
-                path: signing_key_file
-        {{- end }}
-        {{- if .Values.brokerApi.enabled }}
-        - name: broker-keys
-          secret:
-            secretName: {{ include "chainflip-node.fullname" .}}-{{ .Values.secrets.existingOnePasswordSecret }}
-            items:
-              - key: signing-key-broker
-                path: signing_key_file
-        {{- end }}
-        {{- if .Values.lpApi.enabled }}
-        - name: lp-keys
-          secret:
-            secretName: {{ include "chainflip-node.fullname" .}}-{{ .Values.secrets.existingOnePasswordSecret }}
-            items:
-              - key: signing-key-lp
                 path: signing_key_file
         {{- end }}
   volumeClaimTemplates:
