@@ -440,8 +440,19 @@ pub const SNOW_WHITE_ACCOUNT_ID: &str = "cFNYfLm7YEjWenMB7pBRGMTaawyhYLcRxgrNUqs
 pub const SNOW_WHITE_SR25519: [u8; 32] =
 	hex_literal::hex!["ced2e4db6ce71779ac40ccec60bf670f38abbf9e27a718b4412060688a9ad212"];
 
+/// The localnet genesis operator, derived from a public dev seed.
+pub fn operator() -> AccountId {
+	get_account_id_from_seed::<sr25519::Public>("OPERATOR")
+}
+
 pub fn extra_accounts() -> Vec<(AccountId, AccountRole, FlipBalance, Option<Vec<u8>>)> {
 	vec![
+		(
+			operator(),
+			AccountRole::Operator,
+			100 * FLIPPERINOS_PER_FLIP,
+			Some(b"Chainflip Testnet Operator".to_vec()),
+		),
 		(
 			get_account_id_from_seed::<sr25519::Public>("LP_API"),
 			AccountRole::LiquidityProvider,

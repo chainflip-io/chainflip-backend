@@ -746,6 +746,51 @@ fn redemption_expiry_removes_redemption() {
 }
 
 #[test]
+fn capped_redemption_restores_only_the_restricted_funds_it_took() {
+	const BALANCE: u128 = 100;
+	const LOCKED: u128 = 80;
+	const RESTRICTED_ADDRESS: EthereumAddress = EthereumAddress::repeat_byte(0x02);
+
+	// Both the required stake and the bond can cap a `Max` redemption below the restricted balance.
+	for lock in [
+		|| MockRedemptionChecker::set_required_stake(ALICE, LOCKED),
+		|| Bonder::<Test>::update_bond(&ALICE, LOCKED),
+	] {
+		new_test_ext().execute_with(|| {
+			assert_ok!(Funding::update_redemption_tax(RuntimeOrigin::root(), 0));
+			assert_ok!(Funding::update_minimum_funding(RuntimeOrigin::root(), 1));
+			RestrictedAddresses::<Test>::insert(RESTRICTED_ADDRESS, ());
+			Funding::fund_account(
+				ALICE,
+				BALANCE,
+				FundingSource::EthTransaction { tx_hash: TX_HASH, funder: RESTRICTED_ADDRESS },
+			);
+			lock();
+
+			assert_ok!(Funding::redeem(
+				RuntimeOrigin::signed(ALICE),
+				RedemptionAmount::Max,
+				RESTRICTED_ADDRESS,
+				Default::default()
+			));
+			assert_eq!(Flip::total_balance_of(&ALICE), LOCKED);
+			assert_eq!(
+				PendingRedemptions::<Test>::get(ALICE).map(|pending| pending.restricted),
+				Some(BALANCE - LOCKED)
+			);
+
+			assert_ok!(Funding::redemption_expired(ALICE, Default::default()));
+			assert_eq!(Flip::total_balance_of(&ALICE), BALANCE);
+			assert_eq!(
+				RestrictedBalances::<Test>::get(ALICE).get(&RESTRICTED_ADDRESS),
+				Some(&BALANCE)
+			);
+			MockRedemptionChecker::set_required_stake(ALICE, 0);
+		});
+	}
+}
+
+#[test]
 fn restore_restricted_balance_when_redemption_expires() {
 	const TOTAL_FUNDS: u128 = 100;
 	const RESTRICTED_AMOUNT: u128 = 60;
